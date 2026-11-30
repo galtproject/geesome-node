@@ -63,6 +63,23 @@ describe('DeviantArt publication provider', () => {
 		assert.equal(publish.get('mature_level'), 'strict');
 		assert.equal(publish.get('allow_free_download'), 'false');
 	});
+	it('accepts canonical encoded parentheses and Unicode slugs in successful receipts', async () => {
+		for (const slug of ['Jasmine-Princess-%28Aladin%29-from-Aladdin-1416217490', 'Art-%C3%A9tude-123', "Art_(Study)-123"]) {
+			const url = `https://www.deviantart.com/fixture-artist/art/${slug}`;
+			const f = fixture(endpoint => endpoint.endsWith('stash/publish') ? response({status: 'success', deviationid, url}) : undefined);
+			assert.deepEqual(await f.providers.publish('deviantart', f.account, payload()), {remoteId: deviationid, remoteUrl: url});
+		}
+	});
+	it('keeps unsafe receipt paths ambiguous without a second publication', async () => {
+		for (const url of ['https://evil.example/artist/art/Test-123', 'https://secret@www.deviantart.com/artist/art/Test-123',
+			'https://www.deviantart.com/artist/art/Test-123?token=secret', 'https://www.deviantart.com/artist/art/Test-123#fragment',
+			'https://www.deviantart.com/artist/art/Test%2F123', 'https://www.deviantart.com/artist/art/Test%5C-123',
+			'https://www.deviantart.com/artist/art/Test%00-123', 'https://www.deviantart.com/artist/art/Test%XX-123']) {
+			const f = fixture(endpoint => endpoint.endsWith('stash/publish') ? response({status: 'success', deviationid, url}) : undefined);
+			await assert.rejects(f.providers.publish('deviantart', f.account, payload()), (error: any) => error.ambiguous && error.publicationReason === 'deviantart_receipt_url_invalid');
+			assert.equal(f.requests.filter(item => item.url.endsWith('stash/publish')).length, 1);
+		}
+	});
 	it('sets SFW explicitly and preserves affirmative AI disclosure', async () => {
 		const f = fixture();
 		await f.providers.publish('deviantart', f.account, payload({contentType: 'sfw', target: {...target, isAiGenerated: true, noAi: false}}));

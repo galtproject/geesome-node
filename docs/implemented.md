@@ -1,5 +1,24 @@
 # GeeSome Node Implemented Work
 
+## Encoded DeviantArt receipts (#1706)
+
+Successful DeviantArt receipts accept percent-encoded parentheses and Unicode in
+canonical art slugs. Fixed HTTPS origin, UUID receipt, credential/query/fragment
+and decoded path restrictions remain enforced. Receipt URL rejection now has a
+specific bounded explanation without logging provider bodies or credentials.
+
+Production diagnosis: 30 needs_review rows shared a title containing parentheses;
+public gallery RSS showed matching published works with `%28Aladin%29` in their
+URLs. All 30 rows had one matching RSS work by exact title and publication time
+within 15 seconds of the stored result time (120 RSS entries inspected, read-only).
+The former ASCII-only receipt validator rejected them after publication.
+Existing rows are not resent or automatically marked posted: reconcile each work
+against its provider URL and original claim through owner server-result.
+
+Verification: provider regression fixtures cover encoded punctuation/Unicode,
+unsafe encoded separators, malformed encoding, and no retry after receipt errors.
+
+
 ## Publication queue provenance (#1703)
 
 Owned private source metadata now includes `isPublicationQueue`, derived only

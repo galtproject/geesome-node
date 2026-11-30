@@ -55,7 +55,9 @@ export function createServerPublisher(app, module, options: any = {}) {
 						result = {status: 'posted', remoteId: String(published.remoteId), remoteUrl: published.remoteUrl || ''};
 					} catch (error) {
 						result = {status: error.ambiguous === false ? 'failed' : 'needs_review', error: error.ambiguous === false
-							? 'Server publication validation or provider request was rejected.' : 'Server publication outcome is unknown. Check the provider before retrying.'};
+							? 'Server publication validation or provider request was rejected.' : error.publicationReason === 'deviantart_receipt_url_invalid'
+								? 'DeviantArt returned a publication receipt, but its URL was not accepted. Check the published work before confirming; do not resend.'
+								: 'Server publication outcome is unknown. Check the provider before retrying.'};
 					}
 					pending = {userId: job.userId, id: job.id, result: {...result, claimToken: job.claimToken}};
 					await report();
