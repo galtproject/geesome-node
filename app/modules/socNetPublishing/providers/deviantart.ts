@@ -3,6 +3,14 @@ import {normalizeDeviantArtTarget} from '../deviantartTarget.js';
 
 const origin = 'https://www.deviantart.com';
 const api = `${origin}/api/v1/oauth2`;
+function validArtPath(pathname: string) {
+	try {
+		return /^\/[A-Za-z0-9-]+\/art\/[\p{L}\p{M}\p{N}_().!'~-]+-[1-9][0-9]*$/u.test(decodeURIComponent(pathname));
+	} catch {
+		return false;
+	}
+}
+
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function createDeviantArtProvider(transport: any) {
@@ -103,9 +111,12 @@ export function createDeviantArtProvider(transport: any) {
 			try {
 				remoteUrl = new URL(published.url);
 			} catch {
-				throw new ServerPublicationError('DeviantArt publication URL was not confirmed', true);
+				throw Object.assign(new ServerPublicationError('DeviantArt publication URL was not confirmed', true), {publicationReason: 'deviantart_receipt_url_invalid'});
 			}
-			check(remoteUrl.origin === origin && !remoteUrl.username && !remoteUrl.password && !remoteUrl.search && !remoteUrl.hash && /^\/[A-Za-z0-9-]+\/art\/[A-Za-z0-9-]+$/.test(remoteUrl.pathname), 'DeviantArt publication URL was not confirmed', true);
+			const validUrl = remoteUrl.origin === origin && !remoteUrl.username && !remoteUrl.password && !remoteUrl.search && !remoteUrl.hash && validArtPath(remoteUrl.pathname);
+			if (!validUrl) {
+				throw Object.assign(new ServerPublicationError('DeviantArt publication URL was not confirmed', true), {publicationReason: 'deviantart_receipt_url_invalid'});
+			}
 			return {remoteId: published.deviationid.toLowerCase(), remoteUrl: remoteUrl.href};
 		}
 	};
