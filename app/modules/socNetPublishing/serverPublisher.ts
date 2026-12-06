@@ -1,16 +1,15 @@
-import {createMemoryReceiptJournal} from './receiptJournal.js';
 import {createServerProviders} from './providers/index.js';
 import {assertContentPolicy} from './contentPolicy.js';
 
 export function createServerPublisher(app, module, options: any = {}) {
 	const native = options.native;
 	const providers = options.providers || createServerProviders({fetch: options.fetch});
-	const journal = options.receiptJournal || createMemoryReceiptJournal();
+	// Retry only this report while the process lives. After restart the claimed
+	// job remains processing and requires owner reconciliation, never resending.
 	let pending = null;
 	let running = false;
 	let nativeFirst = true;
 	async function report() {
-		await journal.put(pending);
 		try {
 			if (pending.result.status === 'defer') {
 				await module.deferServerJob(pending.userId, pending.id, pending.result);
@@ -21,12 +20,10 @@ export function createServerPublisher(app, module, options: any = {}) {
 			if (![404, 409].includes(error.status)) {
 				throw error;
 			}
-			await journal.conflict(pending);
-			console.error('Unavailable or conflicting publication result quarantined; provider was not called again.');
+			console.error('Publication result unavailable or conflicting; inspect the original claim manually. Provider was not called again.', {userId: pending.userId, jobId: pending.id});
 			pending = null;
 			return;
 		}
-		await journal.remove(pending);
 		pending = null;
 	}
 	return {
@@ -39,14 +36,6 @@ export function createServerPublisher(app, module, options: any = {}) {
 			try {
 				if (pending) {
 					await report();
-				}
-				await journal.prepare?.();
-				for (const receipt of await journal.list()) {
-					pending = receipt;
-					await report();
-				}
-				if ((await journal.list()).length) {
-					return {processed: 0};
 				}
 				const limit = Math.max(1, Math.min(20, Number(options.limit) || 3));
 				for (let index = 0; index < limit; index++) {

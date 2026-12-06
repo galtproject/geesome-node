@@ -1,5 +1,3 @@
-import {fileURLToPath} from 'node:url';
-import {createFileReceiptJournal} from './receiptJournal.js';
 import {createRandomDelayGate} from './randomDelay.js';
 import {createQueuedRequests, runAsAcceptingKey} from '../asyncOperation/requests.js';
 import {CorePermissionName} from '../database/interface.js';
@@ -30,7 +28,7 @@ const statuses = ['queued', 'processing', 'posted', 'failed', 'needs_review', 'c
 export default async function socNetPublishing(app: IGeesomeApp) {
 	app.checkModules(['api', 'database', 'group', 'asset']);
 	const models = await (await import('./models.js')).default(app.ms.database.sequelize);
-	const module = getModule(app, models, {receiptJournal: createFileReceiptJournal(process.env.SOC_NET_PUBLISHING_RECEIPT_DIR || fileURLToPath(new URL('../../../data/publication-receipts/', import.meta.url)))});
+	const module = getModule(app, models);
 	const requests = createQueuedRequests(app, 'publication-compose',
 		(owner, input, context) => runAsAcceptingKey(app, owner, context, ['publishing:local', 'assets:write'], CorePermissionName.UserGroupManagement,
 			() => module.compose(Number(owner), input, context.destinations)));
