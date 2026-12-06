@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {createServerPublisher} from '../app/modules/socNetPublishing/serverPublisher.js';
+import {parseRetryAfterMs} from '../app/modules/socNetPublishing/providers/retryAfter.js';
 import {createTransport} from '../app/modules/socNetPublishing/providers/common.js';
 
 const job = {id: 42, userId: 1, claimToken: 'original-claim', network: 'deviantart', contentType: 'sfw', contentPolicy: 'sfw', payload: {}};
@@ -88,6 +89,16 @@ describe('server publication recovery', () => {
 		assert.equal(sends, 1);
 		assert.deepEqual(deferred[0], deferred[1]);
 		assert.deepEqual(deferred[1], [1, 42, {status: 'defer', retryAfterMs: 120000, claimToken: job.claimToken}]);
+	});
+	it('parses Retry-After deterministically with fallback and lower/upper delay bounds', () => {
+		const now = Date.UTC(2026, 11, 6, 12);
+		assert.equal(parseRetryAfterMs('120', now), 120000);
+		assert.equal(parseRetryAfterMs('0.25', now), 1000);
+		assert.equal(parseRetryAfterMs(new Date(now + 120000).toUTCString(), now), 120000);
+		assert.equal(parseRetryAfterMs('999999999', now), 7 * 86400000);
+		for (const value of [null, '', 'invalid', '0', new Date(now - 1000).toUTCString()]) {
+			assert.equal(parseRetryAfterMs(value, now), 60000);
+		}
 	});
 	it('keeps rate limits distinct from ambiguous publish failures and parses provider Retry-After', async () => {
 		for (const header of ['120', new Date(Date.now() + 120000).toUTCString(), 'invalid']) {
