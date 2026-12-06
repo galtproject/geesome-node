@@ -26,7 +26,12 @@ processing claims before rollback; an older worker does not honor cooldown rows.
 Verification covers in-process acknowledgement retry without resending, restart
 leaving the original processing claim for manual review, permanent report conflicts,
 safe Retry-After parsing and PostgreSQL cooldown across workers, account isolation
-and preserved scheduling order. The unrelated full repository suite was not run.
+and preserved scheduling order. Server candidate selection is isolated in
+`serverCandidate.ts`, using Sequelize joins to filter eligibility and cooldowns
+before selecting one job. Account credentials are not selected by these joins;
+claim locks and transactional rechecks remain in the worker module. PostgreSQL
+regressions cover healthy work behind more than twenty ineligible candidates and
+owner/network isolation of cooldowns. The unrelated full repository suite was not run.
 
 ## Encoded DeviantArt receipts (#1706)
 

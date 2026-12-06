@@ -79,6 +79,29 @@ describe('server social publishing foundation', function () {
 		await later.reportResult(1, first.id, {status: 'posted', claimToken: next.job.claimToken, remoteId: '123'}, 'server');
 		assert.equal(await models.PublicationAccountCooldown.count(), 0);
 	});
+	it('filters ineligible accounts and cooldowns before selecting one candidate without starving healthy work', async () => {
+		const blocked = await registered();
+		await Promise.all(Array.from({length: 25}, (_, index) => queued(blocked, {scheduledAt: new Date(index)})));
+		await models.PublicationAccountCooldown.create({userId: 1, network: 'telegram', accountIdentity: blocked.accountIdentity, until: new Date(Date.now() + 600000)});
+		identity = 'bot:789';
+		const foreign = await registered({requestKey: 'foreign-account'});
+		await queued(foreign);
+		await sequelize.models.socNetAccount.update({userId: 2}, {where: {id: foreign.account}});
+		identity = 'bot:111';
+		const disconnected = await registered({requestKey: 'disconnected-account'});
+		await queued(disconnected);
+		await sequelize.models.socNetAccount.update({serverCredentialsEncrypted: null}, {where: {id: disconnected.account}});
+		identity = 'bot:456';
+		const healthy = await registered({requestKey: 'healthy-account'});
+		const expected = await queued(healthy, {scheduledAt: new Date(1000)});
+		await models.PublicationAccountCooldown.bulkCreate([
+			{userId: 2, network: 'telegram', accountIdentity: healthy.accountIdentity, until: new Date(Date.now() + 600000)},
+			{userId: 1, network: 'discord', accountIdentity: healthy.accountIdentity, until: new Date(Date.now() + 600000)}
+		]);
+		const result = await module.claimServerJob();
+		assert.equal(result.job.id, expected.id);
+		assert.equal(await models.PublicationJob.count({where: {status: 'processing'}}), 1);
+	});
 	it('checks local and server random delays once per minute across workers, keeping queue order and manual override', async () => {
 		const serverDestination = await registered();
 		let clock = Date.now(), draws = 0, value = 9;

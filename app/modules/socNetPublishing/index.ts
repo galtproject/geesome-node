@@ -1,3 +1,4 @@
+import {findServerCandidate} from './serverCandidate.js';
 import {createRandomDelayGate} from './randomDelay.js';
 import {createQueuedRequests, runAsAcceptingKey} from '../asyncOperation/requests.js';
 import {CorePermissionName} from '../database/interface.js';
@@ -165,11 +166,10 @@ export function getModule(app: IGeesomeApp, {PublicationJob, PublicationDestinat
 			if (!Account) {
 				return null;
 			}
-			const quote = table => sequelize.getQueryInterface().queryGenerator.quoteTable(table.getTableName());
-			const cooldownTable = quote(PublicationAccountCooldown);
-			const eligible = literal(`(SELECT d."id" FROM ${quote(PublicationDestination)} d JOIN ${quote(Account)} a ON a."id"=d."socNetAccountId" AND a."userId"=d."userId" AND a."socNet"=d."network" AND a."accountId"=d."accountIdentity" WHERE d."enabled"=true AND d."executionMode"='server' AND a."serverCredentialsEncrypted" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM ${cooldownTable} c WHERE c."userId"=d."userId" AND c."network"=d."network" AND c."accountIdentity"=d."accountIdentity" AND c."until">${sequelize.escape(new Date(now()))}))`);
 			for (let checked = 0; checked < 20; checked++) {
-				const candidate = await PublicationJob.findOne({where: {executionMode: 'server', intentVersion: 6, status: 'queued', destinationId: {[Op.in]: eligible}, [Op.and]: [randomDelay.readyWhere()], scheduledAt: {[Op.lte]: new Date()}, ...(serverScanCursor ? {[Op.or]: [{scheduledAt: {[Op.gt]: serverScanCursor.scheduledAt}}, {scheduledAt: serverScanCursor.scheduledAt, id: {[Op.gt]: serverScanCursor.id}}]} : {})}, order: [['scheduledAt', 'ASC'], ['id', 'ASC']]});
+				const candidate = await findServerCandidate({PublicationJob, PublicationDestination, PublicationAccountCooldown, Account}, {
+					cursor: serverScanCursor, cooldownAt: new Date(now()), randomDelayAt: new Date((options.randomDelayNow || Date.now)())
+				});
 				if (!candidate) {
 					serverScanCursor = null;
 					return null;
