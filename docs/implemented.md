@@ -1,5 +1,37 @@
 # GeeSome Node Implemented Work
 
+## Publication recovery and provider cooldowns (#1708)
+
+Production social workers write completed reports atomically to the private persistent
+`data/publication-receipts` directory before acknowledging them in PostgreSQL. Files
+and directory use private permissions, files and directory entries are fsynced, and
+a worker checks volume writability before claiming work. `SOC_NET_PUBLISHING_RECEIPT_DIR`
+can override the directory; it must remain on a persistent private volume. Recovered
+records replay only reports, never provider mutations. Permanent claim/result conflicts
+move to `conflicts/` and corrupt records to `invalid/`, retaining evidence without
+blocking healthy jobs, including reports for deleted jobs. Inspect these directories and matching claims manually.
+
+A crash before the provider receipt reaches durable storage still leaves an unknown
+processing job. No design can atomically commit an external provider mutation and
+our local disk write. Owners must stop/settle the original execution, verify the
+provider and confirm the original claim. Client recovery controls support claims
+older than fifteen minutes; age alone never proves completion or permits resending.
+
+Explicit HTTP429 rejection defers the original job, preserving its due date, under
+an account-scoped persistent PostgreSQL cooldown. Retry-After seconds/dates and bounded
+exponential backoff are honored; other accounts remain eligible. Ambiguous mutations,
+including publish connection loss or 5xx, are not requeued. The new
+`publicationAccountCooldowns` table is created through model sync; no existing job
+column or schema migration is required. Rollback must stop workers first: an older
+worker does not honor cooldown rows and does not replay the receipt journal. Preserve
+the data directory and reconcile outstanding reports before rollback.
+
+Verification covers persistent receipt replay after database failure/restart, claim
+conflicts, unreadable volume/corrupt records, safe Retry-After parsing and PostgreSQL
+cooldown across worker instances, account isolation and preserved scheduling order.
+109 targeted publication/OAuth/provider and HTTP integration tests pass against
+disposable PostgreSQL and Kubo. The unrelated full repository suite was not run.
+
 ## Encoded DeviantArt receipts (#1706)
 
 Successful DeviantArt receipts accept percent-encoded parentheses and Unicode in
