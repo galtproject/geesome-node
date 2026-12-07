@@ -1,3 +1,4 @@
+import {parseRetryAfterMs} from './retryAfter.js';
 import {Buffer} from 'node:buffer';
 
 export class ServerPublicationError extends Error {
@@ -39,7 +40,7 @@ export function createTransport(fetchImpl: typeof fetch = fetch) {
 				throw new ServerPublicationError('Social provider connection did not confirm completion', mayPublish);
 			}
 			if (!response.ok) {
-				throw Object.assign(new ServerPublicationError(`Social provider rejected request (HTTP ${Number(response.status) || 0})`, mayPublish && (response.status >= 500 || response.status < 400)), {httpStatus: response.status});
+				throw Object.assign(new ServerPublicationError(`Social provider rejected request (HTTP ${Number(response.status) || 0})`, mayPublish && (response.status >= 500 || response.status < 400)), {httpStatus: response.status, ...(response.status === 429 ? {retryAfterMs: parseRetryAfterMs(response.headers.get('retry-after'))} : {})});
 			}
 			try {
 				check(Number(response.headers.get('content-length')) <= 1024 * 1024 && response.body, 'Social provider response is unavailable', mayPublish);

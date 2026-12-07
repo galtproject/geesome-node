@@ -111,5 +111,13 @@ export default async function createModels(sequelize: Sequelize) {
 		error: {type: DataTypes.STRING(100)}
 	}, {indexes: [{name: 'publication_oauth_owner_expiry_idx', fields: ['userId', 'expiresAt']}]});
 	await PublicationOAuthFlow.sync({});
-	return {PublicationJob, PublicationDestination, PublicationDestinationGroup, PublicationQueueShuffle, PublicationOAuthFlow};
+	const PublicationAccountCooldown = sequelize.define('publicationAccountCooldown', {
+		userId: {type: DataTypes.INTEGER, allowNull: false},
+		network: {type: DataTypes.STRING(20), allowNull: false},
+		accountIdentity: {type: DataTypes.STRING(200), allowNull: false},
+		until: {type: DataTypes.DATE, allowNull: false},
+		failures: {type: DataTypes.INTEGER, allowNull: false, defaultValue: 0}
+	}, {indexes: [{name: 'publication_account_cooldown_unique', unique: true, fields: ['userId', 'network', 'accountIdentity']}]});
+	await PublicationAccountCooldown.sync({});
+	return {PublicationJob, PublicationDestination, PublicationDestinationGroup, PublicationQueueShuffle, PublicationOAuthFlow, PublicationAccountCooldown};
 }

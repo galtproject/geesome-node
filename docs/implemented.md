@@ -1,5 +1,57 @@
 # GeeSome Node Implemented Work
 
+## Publication recovery and provider cooldowns (#1708)
+
+Server social workers retain an unacknowledged result only in process memory and
+retry that report before claiming more work. A database outage never triggers a
+second provider call. Permanent claim/result conflicts and deleted jobs are logged
+with safe job/owner IDs and stop blocking the queue; operators reconcile the original
+claim manually. There is no filesystem fallback, journal directory or extra storage
+configuration.
+
+If the process restarts before acknowledgement, the result in memory is lost and the
+claimed job remains processing. Owners must stop/settle the original execution,
+verify the provider and confirm the original claim. Client recovery controls support
+claims older than fifteen minutes; age alone never proves completion or permits
+resending. This is an intentional manual recovery boundary.
+
+Explicit HTTP429 rejection defers the original job, preserving its due date, under
+an account-scoped persistent PostgreSQL cooldown. Retry-After seconds/dates and bounded
+exponential backoff are honored; other accounts remain eligible. Ambiguous mutations,
+including publish connection loss or 5xx, are not requeued. The new
+`publicationAccountCooldowns` table is created through model sync; no existing job
+column or schema migration is required. Stop workers and reconcile outstanding
+processing claims before rollback; an older worker does not honor cooldown rows.
+
+Verification covers in-process acknowledgement retry without resending, restart
+leaving the original processing claim for manual review, permanent report conflicts,
+safe Retry-After parsing and PostgreSQL cooldown across workers, account isolation
+and preserved scheduling order. Server candidate selection is isolated in
+`serverCandidate.ts`, using Sequelize joins to filter eligibility and cooldowns
+before selecting one job. Account credentials are not selected by these joins;
+claim locks and transactional rechecks remain in the worker module. PostgreSQL
+regressions cover healthy work behind more than twenty ineligible candidates and
+owner/network isolation of cooldowns. The unrelated full repository suite was not run.
+
+## Encoded DeviantArt receipts (#1706)
+
+Successful DeviantArt receipts accept percent-encoded parentheses and Unicode in
+canonical art slugs. Fixed HTTPS origin, UUID receipt, credential/query/fragment
+and decoded path restrictions remain enforced. Receipt URL rejection now has a
+specific bounded explanation without logging provider bodies or credentials.
+
+Production diagnosis: 30 needs_review rows shared a title containing parentheses;
+public gallery RSS showed matching published works with `%28Aladin%29` in their
+URLs. All 30 rows had one matching RSS work by exact title and publication time
+within 15 seconds of the stored result time (120 RSS entries inspected, read-only).
+The former ASCII-only receipt validator rejected them after publication.
+Existing rows are not resent or automatically marked posted: reconcile each work
+against its provider URL and original claim through owner server-result.
+
+Verification: provider regression fixtures cover encoded punctuation/Unicode,
+unsafe encoded separators, malformed encoding, and no retry after receipt errors.
+
+
 ## Publication queue provenance (#1703)
 
 Owned private source metadata now includes `isPublicationQueue`, derived only

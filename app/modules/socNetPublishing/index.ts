@@ -1,3 +1,4 @@
+import {findServerCandidate} from './serverCandidate.js';
 import {createRandomDelayGate} from './randomDelay.js';
 import {createQueuedRequests, runAsAcceptingKey} from '../asyncOperation/requests.js';
 import {CorePermissionName} from '../database/interface.js';
@@ -38,12 +39,13 @@ export default async function socNetPublishing(app: IGeesomeApp) {
 	return module;
 }
 
-export function getModule(app: IGeesomeApp, {PublicationJob, PublicationDestination, PublicationDestinationGroup, PublicationQueueShuffle, PublicationOAuthFlow}: any, options: any = {}): ISocNetPublishingModule {
+export function getModule(app: IGeesomeApp, {PublicationJob, PublicationDestination, PublicationDestinationGroup, PublicationQueueShuffle, PublicationOAuthFlow, PublicationAccountCooldown}: any, options: any = {}): ISocNetPublishingModule {
 	const sequelize = PublicationJob.sequelize;
 	const destinations = getDestinationMethods(PublicationDestination, {app, normalizeRequest, problem, boundedInteger, loadServerAccount: (userId, accountId, network, identity) => serverAccounts.loadServerAccount(userId, accountId, network, identity)});
 	const serverAccounts = getServerAccountMethods(app, PublicationDestination, {normalizeRequest, problem, boundedInteger}, options);
 	const randomDelay = createRandomDelayGate(PublicationDestination, options);
 	const deferred = Symbol('random-delay');
+	const now = options.now || Date.now;
 	const native = createNativePublisher(app, {PublicationJob, PublicationDestination}, options);
 	let cronWorker = null;
 	let publisher;
@@ -73,6 +75,7 @@ export function getModule(app: IGeesomeApp, {PublicationJob, PublicationDestinat
 		...getOutboxMethods(app, PublicationJob, {normalizeRequest, snapshot, plain, problem, boundedInteger, groupIds: normalizeGroupIds, jobViews, resolveDestination: destinations.resolveDestination, PublicationDestination}),
 		...getSourceMethods(app, {problem, boundedInteger}),
 		async flushDatabase() {
+			await PublicationAccountCooldown?.destroy({where: {}});
 			await PublicationOAuthFlow?.destroy({where: {}});
 			await PublicationQueueShuffle?.destroy({where: {}});
 			await PublicationJob.destroy({where: {}});
@@ -163,10 +166,10 @@ export function getModule(app: IGeesomeApp, {PublicationJob, PublicationDestinat
 			if (!Account) {
 				return null;
 			}
-			const quote = table => sequelize.getQueryInterface().queryGenerator.quoteTable(table.getTableName());
-			const eligible = literal(`(SELECT d."id" FROM ${quote(PublicationDestination)} d JOIN ${quote(Account)} a ON a."id"=d."socNetAccountId" AND a."userId"=d."userId" AND a."socNet"=d."network" AND a."accountId"=d."accountIdentity" WHERE d."enabled"=true AND d."executionMode"='server' AND a."serverCredentialsEncrypted" IS NOT NULL)`);
 			for (let checked = 0; checked < 20; checked++) {
-				const candidate = await PublicationJob.findOne({where: {executionMode: 'server', intentVersion: 6, status: 'queued', destinationId: {[Op.in]: eligible}, [Op.and]: [randomDelay.readyWhere()], scheduledAt: {[Op.lte]: new Date()}, ...(serverScanCursor ? {[Op.or]: [{scheduledAt: {[Op.gt]: serverScanCursor.scheduledAt}}, {scheduledAt: serverScanCursor.scheduledAt, id: {[Op.gt]: serverScanCursor.id}}]} : {})}, order: [['scheduledAt', 'ASC'], ['id', 'ASC']]});
+				const candidate = await findServerCandidate({PublicationJob, PublicationDestination, PublicationAccountCooldown, Account}, {
+					cursor: serverScanCursor, cooldownAt: new Date(now()), randomDelayAt: new Date((options.randomDelayNow || Date.now)())
+				});
 				if (!candidate) {
 					serverScanCursor = null;
 					return null;
@@ -184,7 +187,7 @@ export function getModule(app: IGeesomeApp, {PublicationJob, PublicationDestinat
 				}
 				const job = await sequelize.transaction(async transaction => {
 					const enabled = await PublicationDestination.findOne({where: {id: destination.id, userId: candidate.userId, executionMode: 'server', enabled: true}, transaction, lock: transaction.LOCK.UPDATE});
-					if (!enabled) {
+					if (!enabled || await PublicationAccountCooldown.findOne({where: {userId: candidate.userId, network: candidate.network, accountIdentity: candidate.accountIdentity, until: {[Op.gt]: new Date(now())}}, transaction})) {
 						return null;
 					}
 					const locked = await PublicationJob.findOne({where: {id: candidate.id, intentVersion: 6, executionMode: 'server', status: 'queued', scheduledAt: {[Op.lte]: new Date()}}, transaction, lock: transaction.LOCK.UPDATE, skipLocked: true});
@@ -305,6 +308,24 @@ export function getModule(app: IGeesomeApp, {PublicationJob, PublicationDestinat
 			}
 			return null;
 		},
+		async deferServerJob(userId, jobId, input) {
+			return sequelize.transaction(async transaction => {
+				const job = await getOwnedJob(userId, jobId, transaction);
+				if (job.executionMode !== 'server' || !job.claimToken || job.claimToken !== input.claimToken || job.status !== 'processing') {
+					throw problem(409, 'local_publication_claim_invalid');
+				}
+				const where = {userId, network: job.network, accountIdentity: job.accountIdentity};
+				await PublicationAccountCooldown.findOrCreate({where, defaults: {...where, until: new Date(0), failures: 0}, transaction});
+				const cooldown = await PublicationAccountCooldown.findOne({where, transaction, lock: transaction.LOCK.UPDATE});
+				const failures = Math.min(10, cooldown.failures + 1);
+				const requested = Number(input.retryAfterMs);
+				const wait = Math.max(60000 * 2 ** (failures - 1), Number.isFinite(requested) ? Math.min(7 * 86400000, Math.max(1000, requested)) : 60000);
+				const until = new Date(Math.max(new Date(cooldown.until).getTime(), now() + wait));
+				await cooldown.update({until, failures}, {transaction});
+				await job.update({status: 'queued', claimToken: null, processingAt: null, error: 'Provider rate limit reached. Sending is deferred automatically.'}, {transaction});
+				return plain(job);
+			});
+		},
 		async reportResult(userId, jobId, input, clientId?) {
 			return sequelize.transaction(async transaction => {
 				const job = await getOwnedJob(userId, jobId, transaction);
@@ -323,6 +344,9 @@ export function getModule(app: IGeesomeApp, {PublicationJob, PublicationDestinat
 				}
 				if (!['processing', 'needs_review'].includes(job.status)) {
 					throw problem(409, 'local_publication_not_processing');
+				}
+				if (job.executionMode === 'server' && result.status === 'posted') {
+					await PublicationAccountCooldown.destroy({where: {userId, network: job.network, accountIdentity: job.accountIdentity, until: {[Op.lte]: new Date(now())}}, transaction});
 				}
 				await job.update({...result, ...(result.status === 'posted' && !job.confirmedAt ? {confirmedAt: new Date()} : {})}, {transaction});
 				return plain(job);

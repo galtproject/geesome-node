@@ -28,7 +28,7 @@ describe('server social publishing foundation', function () {
 	});
 	after(async () => { await sequelize?.dropSchema(schema, {cascade: true}); await sequelize?.close(); });
 	beforeEach(async () => {
-		await models.PublicationJob.destroy({where: {}}); await models.PublicationDestination.destroy({where: {}}); await sequelize.models.socNetAccount.destroy({where: {}});
+		await models.PublicationAccountCooldown.destroy({where: {}}); await models.PublicationJob.destroy({where: {}}); await models.PublicationDestination.destroy({where: {}}); await sequelize.models.socNetAccount.destroy({where: {}});
 		published = [];outcome = 'posted';identity = 'bot:12345';
 		group = {id: 2, creatorId: 1, type: GroupType.Channel, isPublic: false, isOpen: false};
 		app = {config: {apiConfig: {publicUrl: 'https://node.example'}}, ms: {database: {sequelize, models: {}}, group: {
@@ -52,6 +52,56 @@ describe('server social publishing foundation', function () {
 		const row = await models.PublicationDestination.findByPk(result.destination.id);
 		return {...result.destination, account: row.socNetAccountId};
 	}
+	it('persists account cooldown across worker restart, keeps due dates and rejects stale deferrals', async () => {
+		const destination = await registered();
+		const first = await queued(destination);
+		const second = await queued(destination);
+		const claimed = await module.claimServerJob();
+		assert.equal(claimed.job.id, first.id);
+		await assert.rejects(module.deferServerJob(1, first.id, {claimToken: 'wrong', retryAfterMs: 120000}), {status: 409});
+		const result = {claimToken: claimed.job.claimToken, retryAfterMs: 120000};
+		await module.deferServerJob(1, first.id, result);
+		await first.reload();
+		assert.equal(first.status, 'queued');
+		assert.equal(new Date(first.scheduledAt).getTime(), 0);
+		assert.equal(first.claimToken, null);
+		await assert.rejects(module.deferServerJob(1, first.id, result), {status: 409});
+		const restarted = getModule(app, models);
+		assert.equal(await restarted.claimServerJob(), null);
+		await second.reload();
+		assert.equal(second.status, 'queued');
+		identity = 'bot:456';
+		const healthy = await queued(await registered({requestKey: 'healthy-account', target: {chatId: '-67890'}}));
+		assert.equal((await restarted.claimServerJob()).job.id, healthy.id);
+		const later = getModule(app, models, {now: () => Date.now() + 121000});
+		const next = await later.claimServerJob();
+		assert.equal(next.job.id, first.id);
+		await later.reportResult(1, first.id, {status: 'posted', claimToken: next.job.claimToken, remoteId: '123'}, 'server');
+		assert.equal(await models.PublicationAccountCooldown.count(), 0);
+	});
+	it('filters ineligible accounts and cooldowns before selecting one candidate without starving healthy work', async () => {
+		const blocked = await registered();
+		await Promise.all(Array.from({length: 25}, (_, index) => queued(blocked, {scheduledAt: new Date(index)})));
+		await models.PublicationAccountCooldown.create({userId: 1, network: 'telegram', accountIdentity: blocked.accountIdentity, until: new Date(Date.now() + 600000)});
+		identity = 'bot:789';
+		const foreign = await registered({requestKey: 'foreign-account'});
+		await queued(foreign);
+		await sequelize.models.socNetAccount.update({userId: 2}, {where: {id: foreign.account}});
+		identity = 'bot:111';
+		const disconnected = await registered({requestKey: 'disconnected-account'});
+		await queued(disconnected);
+		await sequelize.models.socNetAccount.update({serverCredentialsEncrypted: null}, {where: {id: disconnected.account}});
+		identity = 'bot:456';
+		const healthy = await registered({requestKey: 'healthy-account'});
+		const expected = await queued(healthy, {scheduledAt: new Date(1000)});
+		await models.PublicationAccountCooldown.bulkCreate([
+			{userId: 2, network: 'telegram', accountIdentity: healthy.accountIdentity, until: new Date(Date.now() + 600000)},
+			{userId: 1, network: 'discord', accountIdentity: healthy.accountIdentity, until: new Date(Date.now() + 600000)}
+		]);
+		const result = await module.claimServerJob();
+		assert.equal(result.job.id, expected.id);
+		assert.equal(await models.PublicationJob.count({where: {status: 'processing'}}), 1);
+	});
 	it('checks local and server random delays once per minute across workers, keeping queue order and manual override', async () => {
 		const serverDestination = await registered();
 		let clock = Date.now(), draws = 0, value = 9;
