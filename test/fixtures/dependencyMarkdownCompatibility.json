@@ -1,0 +1,45 @@
+{
+  "description": "Rendering snapshots from apidoc 1.2.0 with markdown-it 12.3.2 before the security upgrade.",
+  "samples": [
+    {
+      "name": "headings and Unicode",
+      "input": "# API: Привет 🦈\n\nText with **bold**, *emphasis* and `inline code`.",
+      "html": "<h1>API: Привет 🦈</h1>\n<p>Text with <strong>bold</strong>, <em>emphasis</em> and <code>inline code</code>.</p>\n"
+    },
+    {
+      "name": "links and entities",
+      "input": "[Endpoint](https://example.test/api?a=1&b=2) &amp; &lt;value&gt;",
+      "html": "<p><a href=\"https://example.test/api?a=1&amp;b=2\">Endpoint</a> &amp; &lt;value&gt;</p>\n"
+    },
+    {
+      "name": "tables",
+      "input": "| Field | Type |\n| --- | --- |\n| `id` | Number |\n| `title` | String |",
+      "html": "<table>\n<thead>\n<tr>\n<th>Field</th>\n<th>Type</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td><code>id</code></td>\n<td>Number</td>\n</tr>\n<tr>\n<td><code>title</code></td>\n<td>String</td>\n</tr>\n</tbody>\n</table>\n"
+    },
+    {
+      "name": "fenced code",
+      "input": "```json\n{\"ok\": true, \"items\": [1, 2]}\n```\n\n```\nplain text\n```",
+      "html": "<pre><code class=\"language-json\">{\"ok\": true, \"items\": [1, 2]}\n</code></pre>\n<pre><code>plain text\n</code></pre>\n"
+    },
+    {
+      "name": "trusted inline HTML",
+      "input": "<span class=\"api-label\">Ready</span>\n\n<br>\n\nParagraph after markup.",
+      "html": "<p><span class=\"api-label\">Ready</span></p>\n<br>\n<p>Paragraph after markup.</p>\n"
+    },
+    {
+      "name": "nested lists and references",
+      "input": "- Parent\n  - Child\n- Next\n\n[reference][docs]\n\n[docs]: https://example.test/docs \"API docs\"",
+      "html": "<ul>\n<li>Parent\n<ul>\n<li>Child</li>\n</ul>\n</li>\n<li>Next</li>\n</ul>\n<p><a href=\"https://example.test/docs\" title=\"API docs\">reference</a></p>\n"
+    },
+    {
+      "name": "bare links stay plain by default",
+      "input": "Visit example.com or email dev@example.com.",
+      "html": "<p>Visit example.com or email dev@example.com.</p>\n"
+    },
+    {
+      "name": "unsafe URL stays inert",
+      "input": "[unsafe](javascript:alert(1)) and [safe](https://example.test)",
+      "html": "<p>[unsafe](javascript:alert(1)) and <a href=\"https://example.test\">safe</a></p>\n"
+    }
+  ]
+}
