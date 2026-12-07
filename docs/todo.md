@@ -360,6 +360,12 @@ Remaining work:
 - Update the remaining legacy `markdown-it` / `linkify-it` chain separately
   from the HTTP/process/browser dependency batch tracked in #1711; verify
   rendering compatibility and untrusted-text processing before delivery.
+- Repair the baseline verification gaps recorded under #1711: align hard-coded
+  image/video HTTP test ports with the runner, provision the schedule test's
+  `geesome_test` database, include the required publication `contentType`,
+  update terminal-retention query mocks for the prepared-image-upload clause,
+  and fix nested offline-post hydration. Keep the two-node attachment delivery
+  investigation in #1616 separate.
 - Keep shared dependency versions aligned across `geesome-node`,
   `geesome-libs`, and `geesome-ui`; treat Vue, ethers, MIME, Sequelize, and
   storage-stack major changes as explicit migrations.
