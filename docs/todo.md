@@ -354,7 +354,7 @@ Remaining work:
 
 - Test Node 24 as the next compatibility target while Node 22 remains the
   supported baseline.
-- Reassess moderate audit findings in legacy wallet/Web3 provider, `request` /
+- Reassess remaining audit findings in legacy wallet/Web3 provider, `request` /
   `tough-cookie`, and Bootstrap/API-doc chains. Prefer replacing or removing the
   owning dependency over blind transitive overrides.
 - Update the remaining legacy `markdown-it` / `linkify-it` chain separately
