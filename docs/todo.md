@@ -357,9 +357,6 @@ Remaining work:
 - Reassess remaining audit findings in legacy wallet/Web3 provider, `request` /
   `tough-cookie`, and Bootstrap/API-doc chains. Prefer replacing or removing the
   owning dependency over blind transitive overrides.
-- Update the remaining legacy `markdown-it` / `linkify-it` chain separately
-  from the HTTP/process/browser dependency batch tracked in #1711; verify
-  rendering compatibility and untrusted-text processing before delivery.
 - Repair the baseline verification gaps recorded under #1711: align hard-coded
   image/video HTTP test ports with the runner, provision the schedule test's
   `geesome_test` database, include the required publication `contentType`,
