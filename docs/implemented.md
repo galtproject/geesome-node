@@ -697,6 +697,28 @@ Tracking: [#1382](https://github.com/galtproject/geesome-node/issues/1382).
 
 ## Dependency Security
 
+- The December 2026 crypto/protobuf/WebSocket batch (#1713) resolves every
+  `node-forge` copy to 1.4.4, `protobufjs` to 7.6.5, and `ws` to 5.2.8, 7.5.14
+  or 8.23.0 within its existing major line. The selected floors cover 22 Forge,
+  11 protobuf and seven WebSocket advisories in the reviewed Dependabot list,
+  including Forge #679. Protobuf's required helper-package updates stay in the
+  same dependency subtree.
+- Public test-only fixtures generated before this batch preserve an RSA peer
+  identity, signatures, password-protected key, encrypted message and protobuf
+  bytes including an above-safe-integer 64-bit counter. The patched libraries
+  read these fixtures and convert the RSA key to OpenPGP without key rotation.
+  Unsupported multi-prime RSA encoding is rejected. Actual legacy Web3,
+  ethers v5/v6 and libp2p WebSocket copies exchange fragmented text, binary
+  messages and automatic pong responses.
+- Verification for #1713: frozen Yarn install, all-copy version-floor audit,
+  43 focused Mocha checks and 17 wallet/RPC/address vectors passed on macOS.
+  The standard Docker test image built; the same focused checks plus PostgreSQL/
+  Kubo chat persistence, restart delivery and static-ID binding checks passed
+  in an isolated Docker project (52 Mocha checks plus 17 wallet/RPC vectors).
+  The node-local dependency overrides preserve shared-library API contracts;
+  no database migration or separate shared-package release is required.
+  The unrelated full-suite limitations recorded under #1711 remain open; the
+  complete general suite was not repeated for this batch.
 - The December 2026 HTTP/process/browser batch (#1711) updates direct Axios to
   a `^1.20.0` floor (locked at 1.22.0) and the legacy wallet-client override to
   1.20.0. All `follow-redirects` copies resolve to 1.16.3; legacy `form-data`
