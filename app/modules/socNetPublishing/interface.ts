@@ -10,6 +10,7 @@ export default interface ISocNetPublishingModule {
 	stop(): Promise<void>;
 	processServerQueue(input?: any): Promise<any>;
 	publishNativeNow(userId: number, jobId: any): Promise<any>;
+	deferServerJob(userId: number, jobId: any, input: any): Promise<any>;
 	claimServerJob(): Promise<any>;
 	updateServerDestinationSettings(userId: number, id: number, input: any): Promise<any>;
 	setupServerDestination(userId: number, input: any): Promise<any>;

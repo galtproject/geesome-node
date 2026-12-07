@@ -4,11 +4,26 @@ import {assertContentPolicy} from './contentPolicy.js';
 export function createServerPublisher(app, module, options: any = {}) {
 	const native = options.native;
 	const providers = options.providers || createServerProviders({fetch: options.fetch});
+	// Retry only this report while the process lives. After restart the claimed
+	// job remains processing and requires owner reconciliation, never resending.
 	let pending = null;
 	let running = false;
 	let nativeFirst = true;
 	async function report() {
-		await module.reportResult(pending.userId, pending.id, pending.result, 'server');
+		try {
+			if (pending.result.status === 'defer') {
+				await module.deferServerJob(pending.userId, pending.id, pending.result);
+			} else {
+				await module.reportResult(pending.userId, pending.id, pending.result, 'server');
+			}
+		} catch (error) {
+			if (![404, 409].includes(error.status)) {
+				throw error;
+			}
+			console.error('Publication result unavailable or conflicting; inspect the original claim manually. Provider was not called again.', {userId: pending.userId, jobId: pending.id});
+			pending = null;
+			return;
+		}
 		pending = null;
 	}
 	return {
@@ -54,8 +69,14 @@ export function createServerPublisher(app, module, options: any = {}) {
 						}
 						result = {status: 'posted', remoteId: String(published.remoteId), remoteUrl: published.remoteUrl || ''};
 					} catch (error) {
-						result = {status: error.ambiguous === false ? 'failed' : 'needs_review', error: error.ambiguous === false
-							? 'Server publication validation or provider request was rejected.' : 'Server publication outcome is unknown. Check the provider before retrying.'};
+						if (error.httpStatus === 429 && error.ambiguous === false && module.deferServerJob) {
+							result = {status: 'defer', retryAfterMs: error.retryAfterMs || 60000};
+						} else {
+							result = {status: error.ambiguous === false ? 'failed' : 'needs_review', error: error.ambiguous === false
+								? 'Server publication validation or provider request was rejected.' : error.publicationReason === 'deviantart_receipt_url_invalid'
+									? 'DeviantArt returned a publication receipt, but its URL was not accepted. Check the published work before confirming; do not resend.'
+									: 'Server publication outcome is unknown. Check the provider before retrying.'};
+						}
 					}
 					pending = {userId: job.userId, id: job.id, result: {...result, claimToken: job.claimToken}};
 					await report();
