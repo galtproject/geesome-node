@@ -697,13 +697,40 @@ Tracking: [#1382](https://github.com/galtproject/geesome-node/issues/1382).
 
 ## Dependency Security
 
+- The December 2026 HTTP/process/browser batch (#1711) updates direct Axios to
+  a `^1.20.0` floor (locked at 1.22.0) and the legacy wallet-client override to
+  1.20.0. All `follow-redirects` copies resolve to 1.16.3; legacy `form-data`
+  stays on compatible 2.x at 2.5.6 while 4.x stays at 4.0.6. `cross-spawn` is
+  pinned at 7.1.1 and the Playwright test/driver packages at 1.55.1.
+- HTTP regression coverage exercises actual multipart uploads and cross-host
+  credential stripping, and rejects multipart field/filename CRLF injection in
+  both installed `form-data` major versions. No database or API migration,
+  shared-repo commit, or deployment-order change is required for this batch.
+- Verification: frozen Yarn install, all-copy lockfile version floors, 38
+  focused HTTP/provider checks, wallet-client import and a macOS process
+  argument round trip passed. The standard Docker test image built successfully.
+  The Docker suite logged 1,012 passing checks before OrbStack stopped; its
+  remaining 35 files were resumed on fresh disposable services and finished
+  with 195 passing, eight pending and six failures. This was an interrupted
+  and resumed verification, not one uninterrupted green suite.
+- Baseline validation limitations for #1711: two chat attachment cases are
+  tracked in #1616. Four other failures/hook errors reproduce with the original
+  `dev` lockfile: hard-coded HTTP port 7782 versus runner `PORT=7772`, missing
+  publication `contentType`, and an absent hard-coded `geesome_test` database.
+  Five stale positional storage-query mock assertions also reproduce with the
+  original lockfile; the sixth resumed failure is the same hard-coded port in
+  video watermark integration. Fresh offline
+  archives time out at nested-post hydration with both Playwright 1.55.0 and
+  1.55.1; gallery/modal steps complete first. Windows-specific injection
+  exploits were not executed locally.
 - Direct unused/deprecated dependencies and stale tooling were removed across
   the API, storage, Telegram, docs, and build paths.
 - Runtime-sensitive packages and shared `geesome-libs` dependency resolutions
   were updated in focused batches.
-- Production dependency audit reached zero high/critical modules.
-- Full audit high/critical findings were cleared through patched development
-  tooling and bounded Yarn resolutions.
+- Earlier cleanup cleared the then-current production and development
+  high/critical audit findings through patched tooling and bounded Yarn
+  resolutions. This is historical evidence, not a claim that the current
+  entire graph is free of newly reported advisories.
 
 Moderate legacy chains and Node 24 compatibility remain in the active plan.
 
