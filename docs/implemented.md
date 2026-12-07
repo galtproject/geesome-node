@@ -697,13 +697,23 @@ Tracking: [#1382](https://github.com/galtproject/geesome-node/issues/1382).
 
 ## Dependency Security
 
+- The December 2026 HTTP/process/browser batch (#1711) updates direct Axios to
+  a `^1.20.0` floor (locked at 1.22.0) and the legacy wallet-client override to
+  1.20.0. All `follow-redirects` copies resolve to 1.16.3; legacy `form-data`
+  stays on compatible 2.x at 2.5.6 while 4.x stays at 4.0.6. `cross-spawn` is
+  pinned at 7.1.1 and the Playwright test/driver packages at 1.55.1.
+- HTTP regression coverage exercises actual multipart uploads and cross-host
+  credential stripping, and rejects multipart field/filename CRLF injection in
+  both installed `form-data` major versions. No database or API migration,
+  shared-repo commit, or deployment-order change is required for this batch.
 - Direct unused/deprecated dependencies and stale tooling were removed across
   the API, storage, Telegram, docs, and build paths.
 - Runtime-sensitive packages and shared `geesome-libs` dependency resolutions
   were updated in focused batches.
-- Production dependency audit reached zero high/critical modules.
-- Full audit high/critical findings were cleared through patched development
-  tooling and bounded Yarn resolutions.
+- Earlier cleanup cleared the then-current production and development
+  high/critical audit findings through patched tooling and bounded Yarn
+  resolutions. This is historical evidence, not a claim that the current
+  entire graph is free of newly reported advisories.
 
 Moderate legacy chains and Node 24 compatibility remain in the active plan.
 

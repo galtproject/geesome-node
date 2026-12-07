@@ -357,6 +357,9 @@ Remaining work:
 - Reassess moderate audit findings in legacy wallet/Web3 provider, `request` /
   `tough-cookie`, and Bootstrap/API-doc chains. Prefer replacing or removing the
   owning dependency over blind transitive overrides.
+- Update the remaining legacy `markdown-it` / `linkify-it` chain separately
+  from the HTTP/process/browser dependency batch tracked in #1711; verify
+  rendering compatibility and untrusted-text processing before delivery.
 - Keep shared dependency versions aligned across `geesome-node`,
   `geesome-libs`, and `geesome-ui`; treat Vue, ethers, MIME, Sequelize, and
   storage-stack major changes as explicit migrations.
