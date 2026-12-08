@@ -354,9 +354,15 @@ Remaining work:
 
 - Test Node 24 as the next compatibility target while Node 22 remains the
   supported baseline.
-- Reassess moderate audit findings in legacy wallet/Web3 provider, `request` /
+- Reassess remaining audit findings in legacy wallet/Web3 provider, `request` /
   `tough-cookie`, and Bootstrap/API-doc chains. Prefer replacing or removing the
   owning dependency over blind transitive overrides.
+- Repair the baseline verification gaps recorded under #1711: align hard-coded
+  image/video HTTP test ports with the runner, provision the schedule test's
+  `geesome_test` database, include the required publication `contentType`,
+  update terminal-retention query mocks for the prepared-image-upload clause,
+  and fix nested offline-post hydration. Keep the two-node attachment delivery
+  investigation in #1616 separate.
 - Keep shared dependency versions aligned across `geesome-node`,
   `geesome-libs`, and `geesome-ui`; treat Vue, ethers, MIME, Sequelize, and
   storage-stack major changes as explicit migrations.

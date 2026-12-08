@@ -697,13 +697,83 @@ Tracking: [#1382](https://github.com/galtproject/geesome-node/issues/1382).
 
 ## Dependency Security
 
+- The December 2026 Markdown batch (#1715) replaces apiDoc's legacy
+  `markdown-it` 12.3.2 / `linkify-it` 3.0.3 chain with 14.3.3 / 5.0.2. The
+  direct Markdown minimum is also 14.3.3. A scoped `apidoc/markdown-it`
+  resolution covers the latest published apiDoc 1.2.0 while preserving the
+  existing fuzzy-link behavior instead of adopting the breaking 15.x/6.x
+  defaults. These packages serve API documentation generation; application
+  routes and shared-repo API contracts are unchanged.
+- Eight pre-upgrade renderer fixtures preserve headings, Unicode, links,
+  entities, tables, code examples, trusted inline HTML, lists and references.
+  Explicit linkify/typographer options retain their existing behavior. Six
+  pathological URL/email/quote/HTML inputs finish in a child process with an
+  eight-second kill bound, so a synchronous parser regression cannot hang the
+  main test process. apiDoc's trusted-HTML and linkify-disabled defaults remain
+  intact.
+- Verification for #1715: frozen Yarn install and all-copy patched-floor audit;
+  ten compatibility/DoS checks on macOS and Linux Node 22; standard Docker image
+  build; successful `npm run generate-docs` on both platforms. Parsed API data
+  for all 338 endpoints matches the pre-upgrade JSON byte-for-byte on the host
+  and structurally in Docker. A local Chromium smoke renders all 338 articles
+  with no JavaScript errors. The full database/Kubo/application suite was not
+  repeated for this documentation-generator dependency change.
+- The December 2026 crypto/protobuf/WebSocket batch (#1713) resolves every
+  `node-forge` copy to 1.4.4, `protobufjs` to 7.6.5, and `ws` to 5.2.8, 7.5.14
+  or 8.23.0 within its existing major line. The selected floors cover 22 Forge,
+  11 protobuf and seven WebSocket advisories in the reviewed Dependabot list,
+  including Forge #679. Protobuf's required helper-package updates stay in the
+  same dependency subtree.
+- Public test-only fixtures generated before this batch preserve an RSA peer
+  identity, signatures, password-protected key, encrypted message and protobuf
+  bytes including an above-safe-integer 64-bit counter. The patched libraries
+  read these fixtures and convert the RSA key to OpenPGP without key rotation.
+  Unsupported multi-prime RSA encoding is rejected. Actual legacy Web3,
+  ethers v5/v6 and libp2p WebSocket copies exchange fragmented text, binary
+  messages and automatic pong responses.
+- Verification for #1713: frozen Yarn install, all-copy version-floor audit,
+  43 focused Mocha checks and 17 wallet/RPC/address vectors passed on macOS.
+  The standard Docker test image built; the same focused checks plus PostgreSQL/
+  Kubo chat persistence, restart delivery and static-ID binding checks passed
+  in an isolated Docker project (52 Mocha checks plus 17 wallet/RPC vectors).
+  The node-local dependency overrides preserve shared-library API contracts;
+  no database migration or separate shared-package release is required.
+  The unrelated full-suite limitations recorded under #1711 remain open; the
+  complete general suite was not repeated for this batch.
+- The December 2026 HTTP/process/browser batch (#1711) updates direct Axios to
+  a `^1.20.0` floor (locked at 1.22.0) and the legacy wallet-client override to
+  1.20.0. All `follow-redirects` copies resolve to 1.16.3; legacy `form-data`
+  stays on compatible 2.x at 2.5.6 while 4.x stays at 4.0.6. `cross-spawn` is
+  pinned at 7.1.1 and the Playwright test/driver packages at 1.55.1.
+- HTTP regression coverage exercises actual multipart uploads and cross-host
+  credential stripping, and rejects multipart field/filename CRLF injection in
+  both installed `form-data` major versions. No database or API migration,
+  shared-repo commit, or deployment-order change is required for this batch.
+- Verification: frozen Yarn install, all-copy lockfile version floors, 38
+  focused HTTP/provider checks, wallet-client import and a macOS process
+  argument round trip passed. The standard Docker test image built successfully.
+  The Docker suite logged 1,012 passing checks before OrbStack stopped; its
+  remaining 35 files were resumed on fresh disposable services and finished
+  with 195 passing, eight pending and six failures. This was an interrupted
+  and resumed verification, not one uninterrupted green suite.
+- Baseline validation limitations for #1711: two chat attachment cases are
+  tracked in #1616. Four other failures/hook errors reproduce with the original
+  `dev` lockfile: hard-coded HTTP port 7782 versus runner `PORT=7772`, missing
+  publication `contentType`, and an absent hard-coded `geesome_test` database.
+  Five stale positional storage-query mock assertions also reproduce with the
+  original lockfile; the sixth resumed failure is the same hard-coded port in
+  video watermark integration. Fresh offline
+  archives time out at nested-post hydration with both Playwright 1.55.0 and
+  1.55.1; gallery/modal steps complete first. Windows-specific injection
+  exploits were not executed locally.
 - Direct unused/deprecated dependencies and stale tooling were removed across
   the API, storage, Telegram, docs, and build paths.
 - Runtime-sensitive packages and shared `geesome-libs` dependency resolutions
   were updated in focused batches.
-- Production dependency audit reached zero high/critical modules.
-- Full audit high/critical findings were cleared through patched development
-  tooling and bounded Yarn resolutions.
+- Earlier cleanup cleared the then-current production and development
+  high/critical audit findings through patched tooling and bounded Yarn
+  resolutions. This is historical evidence, not a claim that the current
+  entire graph is free of newly reported advisories.
 
 Moderate legacy chains and Node 24 compatibility remain in the active plan.
 
