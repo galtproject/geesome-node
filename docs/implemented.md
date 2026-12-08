@@ -697,6 +697,28 @@ Tracking: [#1382](https://github.com/galtproject/geesome-node/issues/1382).
 
 ## Dependency Security
 
+- The December 2026 HTTP middleware batch (#1718) resolves every `qs` copy to
+  6.16.1 and `on-headers` to 1.1.0. Compatible owner updates move
+  `cookie-parser` to 1.4.7 and `express-session` to 1.19.0. Scoped overrides
+  patch the old bearer middleware's cookie/parser dependencies; every legacy
+  cookie copy is now 0.7.2 while libp2p's separate cookie 1.1.1 remains intact.
+  These floors cover the six reviewed query/cookie/header alerts.
+- Public test-only fixtures captured with express-session 1.17.3 preserve an
+  existing signed cookie and session record. HTTP regressions verify restoration
+  across requests, logout, session-ID rotation and tamper rejection; actual
+  middleware defaults keep cookie-based bearer authentication disabled. Query
+  regressions cover comma-array bounds, hostile `toString`/`isBuffer`, null
+  entries, prototype keys, malformed percent input and body parameter limits.
+  Cookie attribute validation and flat-array/object response headers are tested
+  through the actual consumer dependencies.
+- Verification for #1718: frozen Yarn installation, an all-copy patched-floor
+  audit and 26 focused checks passed on macOS Node 22. The standard Docker test
+  image built; all 26 checks plus three actual application login/API-key checks
+  passed against disposable PostgreSQL/Kubo services. Three additional real
+  PostgreSQL/HTTP creator-auth checks passed for Google credential login,
+  cross-site session/origin isolation and nonce/JWT rejection. No database or
+  API migration is required. The unrelated general-suite limitations documented
+  under #1711 remain open; the full general suite was not repeated.
 - The December 2026 Markdown batch (#1715) replaces apiDoc's legacy
   `markdown-it` 12.3.2 / `linkify-it` 3.0.3 chain with 14.3.3 / 5.0.2. The
   direct Markdown minimum is also 14.3.3. A scoped `apidoc/markdown-it`

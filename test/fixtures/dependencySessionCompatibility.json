@@ -1,0 +1,18 @@
+{
+  "description": "PUBLIC TEST-ONLY COOKIE/SECRET/SESSION. Captured with express-session 1.17.3 and cookie 0.4.2; not production credentials.",
+  "name": "geesome.test.sid",
+  "secret": "PUBLIC-session-compatibility-test-secret",
+  "cookieHeader": "geesome.test.sid=s%3AnazNjFPm3KJNw1ZZAqAMygrxVFSLcv_L.pqO4IJM0gTmY47kdfp5aWslCqekgr4bQfSSUG6a%2FUOU",
+  "id": "nazNjFPm3KJNw1ZZAqAMygrxVFSLcv_L",
+  "session": {
+    "cookie": {
+      "originalMaxAge": null,
+      "expires": null,
+      "secure": false,
+      "httpOnly": true,
+      "path": "/",
+      "sameSite": "lax"
+    },
+    "userId": 42
+  }
+}
