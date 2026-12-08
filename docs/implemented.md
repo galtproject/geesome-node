@@ -697,6 +697,27 @@ Tracking: [#1382](https://github.com/galtproject/geesome-node/issues/1382).
 
 ## Dependency Security
 
+- The December 2026 Markdown batch (#1715) replaces apiDoc's legacy
+  `markdown-it` 12.3.2 / `linkify-it` 3.0.3 chain with 14.3.3 / 5.0.2. The
+  direct Markdown minimum is also 14.3.3. A scoped `apidoc/markdown-it`
+  resolution covers the latest published apiDoc 1.2.0 while preserving the
+  existing fuzzy-link behavior instead of adopting the breaking 15.x/6.x
+  defaults. These packages serve API documentation generation; application
+  routes and shared-repo API contracts are unchanged.
+- Eight pre-upgrade renderer fixtures preserve headings, Unicode, links,
+  entities, tables, code examples, trusted inline HTML, lists and references.
+  Explicit linkify/typographer options retain their existing behavior. Six
+  pathological URL/email/quote/HTML inputs finish in a child process with an
+  eight-second kill bound, so a synchronous parser regression cannot hang the
+  main test process. apiDoc's trusted-HTML and linkify-disabled defaults remain
+  intact.
+- Verification for #1715: frozen Yarn install and all-copy patched-floor audit;
+  ten compatibility/DoS checks on macOS and Linux Node 22; standard Docker image
+  build; successful `npm run generate-docs` on both platforms. Parsed API data
+  for all 338 endpoints matches the pre-upgrade JSON byte-for-byte on the host
+  and structurally in Docker. A local Chromium smoke renders all 338 articles
+  with no JavaScript errors. The full database/Kubo/application suite was not
+  repeated for this documentation-generator dependency change.
 - The December 2026 crypto/protobuf/WebSocket batch (#1713) resolves every
   `node-forge` copy to 1.4.4, `protobufjs` to 7.6.5, and `ws` to 5.2.8, 7.5.14
   or 8.23.0 within its existing major line. The selected floors cover 22 Forge,
