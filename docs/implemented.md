@@ -697,6 +697,28 @@ Tracking: [#1382](https://github.com/galtproject/geesome-node/issues/1382).
 
 ## Dependency Security
 
+- The December 2026 key-derivation/BN batch (#1721) resolves every `pbkdf2`
+  copy to 3.1.7 and preserves both `bn.js` major lines at 4.12.5 and 5.2.5.
+  Scoped overrides cover the exact legacy BN pins in `ethjs-unit` and
+  `number-to-bn`; there is no global BN major override. This covers the three
+  reviewed PBKDF2/BN alerts (#656, #455 and #454).
+- Pre-upgrade public fixtures preserve PBKDF2 key bytes across native, async
+  and pure-JS paths, plus integer arithmetic and byte encodings through five
+  actual BN consumers. A bounded child process verifies that long-password
+  HMAC key processing does not grow with the iteration count. Separate children
+  verify canonical, non-blocking zero-bit masks in both BN majors. Existing
+  RSA/PGP, transport, wallet, address and exact wei-conversion vectors remain
+  valid; no key rotation, database migration or API contract change is required.
+- Verification for #1721: frozen Yarn install, an all-copy version audit,
+  33 focused crypto/transport checks and 17 wallet/RPC checks passed on macOS.
+  Linux Node 22 passed 42 crypto/transport/integration checks and 17 wallet/RPC
+  checks against disposable PostgreSQL/Kubo services. This reused the existing
+  test image with a fresh frozen install of the current manifests and mounted
+  new tests; all 564 tracked application source hashes matched. A fresh image
+  was not built. On the original image, all three security regression controls
+  failed as expected (PBKDF2 key-processing budget and both BN mask timeouts).
+  The unrelated full general suite was not repeated; its previously recorded
+  baseline limitations remain open.
 - The December 2026 HTTP middleware batch (#1718) resolves every `qs` copy to
   6.16.1 and `on-headers` to 1.1.0. Compatible owner updates move
   `cookie-parser` to 1.4.7 and `express-session` to 1.19.0. Scoped overrides
