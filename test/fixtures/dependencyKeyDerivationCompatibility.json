@@ -1,0 +1,73 @@
+{
+  "description": "Public deterministic pre-upgrade test vectors; contains no real wallet credentials.",
+  "versions": {
+    "pbkdf2": "3.1.5",
+    "bn": "4.12.0"
+  },
+  "pbkdf2": [
+    {
+      "digest": "sha1",
+      "password": "password",
+      "salt": "salt",
+      "iterations": 1,
+      "keylen": 20,
+      "hex": "0c60c80f961f0e71f3a9b524af6012062fe037a6"
+    },
+    {
+      "digest": "sha256",
+      "password": "пароль 🦈",
+      "salt": "salt:public-fixture",
+      "iterations": 1000,
+      "keylen": 32,
+      "hex": "daf518561096d80823d7c0ce7210b2a0c601323d772df5c66ef1d6e71cc46b0f"
+    },
+    {
+      "digest": "sha512",
+      "password": "public password",
+      "salt": "salty",
+      "iterations": 2048,
+      "keylen": 64,
+      "hex": "775851829f54f5c595ed816ff19bf7779b11f39619d0eede175f342ee84f4808fdd3b5d9d465b18f92ca46abd90d36beb7ca953ae93e5acdd83b665eeabf9712"
+    },
+    {
+      "digest": "sha256",
+      "password": "long:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:élong:é",
+      "salt": "fixed-long-salt",
+      "iterations": 100,
+      "keylen": 48,
+      "hex": "b1eaed399318d9538783d79124b49fc31b62d72f87e009230d8d43c6f31fa21a4a73bbfc455c7225b4e289c272ffafff"
+    }
+  ],
+  "arithmetic": [
+    {
+      "a": "123456789012345678901234567890",
+      "b": "4294967297",
+      "sum": "123456789012345678905529535187",
+      "product": "530242871400653620140065362013476293330",
+      "quotient": "28744523642491818233",
+      "remainder": "431241689",
+      "hex": "18ee90ff6c373e0ee4e3f0ad2",
+      "bytes": "00000000000000000000000000000000000000018ee90ff6c373e0ee4e3f0ad2"
+    },
+    {
+      "a": "340282366920938463463374607431768211455",
+      "b": "65537",
+      "sum": "340282366920938463463374607431768276992",
+      "product": "22301085480897544079999181647255793274126335",
+      "quotient": "5192217631581220737344928932233215",
+      "remainder": "0",
+      "hex": "ffffffffffffffffffffffffffffffff",
+      "bytes": "00000000000000000000000000000000ffffffffffffffffffffffffffffffff"
+    },
+    {
+      "a": "18446744073709551616",
+      "b": "7",
+      "sum": "18446744073709551623",
+      "product": "129127208515966861312",
+      "quotient": "2635249153387078802",
+      "remainder": "2",
+      "hex": "10000000000000000",
+      "bytes": "0000000000000000000000000000000000000000000000010000000000000000"
+    }
+  ]
+}
