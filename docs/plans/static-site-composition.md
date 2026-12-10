@@ -53,7 +53,7 @@ When `latestPosts` is present, the source `index.html` contains exactly one
 empty `posts` slot. Its cards are a bounded slice of the first rendered feed
 page and link to the matching article files in the same revision. With an
 empty group the feed renders its existing empty state and the slot renders
-empty. The owner can style the block in the supplied CSS.
+the link to the full feed. The owner can style the block in the supplied CSS.
 
 ## Reuse and implementation work
 
@@ -178,3 +178,23 @@ implementation decisions and test evidence in this plan as each stage lands.
   current CID update before bind as the main implementation risk. The plan
   now starts with a prepare-and-promote fixture, scopes slot parsing to the
   full document, and gives explicit Docker and browser verification steps.
+
+## Implementation notes
+
+- Tracked in #1725. The existing group render job stages, pins and publishes the
+  exact candidate in one run. The stable binding and active site record update
+  together in a SQL transaction. The existing bind mechanism and schema carry
+  the change. The integration test injects a failure after the binding write
+  to check that the transaction rolls back and the old tree stays available.
+- The root archive is copied directly. Failing a mount collision leaves the
+  current publication in place, and each successful rebuild starts from the
+  uploaded root so obsolete generated pages disappear.
+- The generator uses a public content projection for the new mode. The
+  existing nested layout and slot grammar remain available for creator sites.
+  The blog uses the shared list, article and pagination components, with
+  explicit relative roots for mounted pages and their browser render.
+- Verified in local PostgreSQL and Kubo with the real operation queue, short
+  routes, version-query assets, a prefixed CID URL, public attachment
+  filtering, and transaction rollback. A Chromium run against a local
+  gateway used a copy of the actual portfolio and checked the mobile
+  carousel, article navigation, and the static links with scripting disabled.
