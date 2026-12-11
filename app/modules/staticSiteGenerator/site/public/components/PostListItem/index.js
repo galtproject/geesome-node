@@ -48,7 +48,7 @@ export default {
       <p v-if="post.title" class="post-intro title">{{post.title}}</p>
       <p v-else-if="post.itemTitle" class="post-intro title" v-html="post.itemTitle"></p>
       <p v-if="post.description !== undefined" class="post-intro description">{{post.description}}</p>
-      <p v-else-if="post.itemDescription" class="post-intro description" v-html="post.itemDescription"></p>
+      <div v-else-if="post.itemDescription" class="post-intro description" v-html="post.itemDescription"></div>
   
       <p v-if="post.accessMessage">{{post.accessMessage}}</p>
       <div v-if="postImages.length || postVideos.length">
