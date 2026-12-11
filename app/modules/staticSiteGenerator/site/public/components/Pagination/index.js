@@ -12,6 +12,9 @@ export default {
             if (this.store?.pageUrls) {
                 return this.store.pageUrls[number - 1];
             }
+            if (this.store?.blogRoot) {
+                return number === 1 ? this.store.blogRoot : this.store.blogRoot + number + '/';
+            }
             return number === this.pagesCount ? this.baseHref : this.basePageHref + number + '/';
         },
     },

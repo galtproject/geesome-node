@@ -1,5 +1,6 @@
 import debug from 'debug';
 import pIteration from 'p-iteration';
+import type {Transaction} from 'sequelize';
 import IGeesomeStaticIdModule, {IStaticIdHistoryCompactionOptions, IStaticIdHistoryItem} from "./interface.js";
 import {IGeesomeApp} from "../../interface.js";
 const log = debug('geesome:app');
@@ -38,10 +39,10 @@ function getModule(app: IGeesomeApp, models) {
 			};
 		}
 
-		async setStaticIdBinding(staticIdItem) {
+		async setStaticIdBinding(staticIdItem, transaction?: Transaction) {
 			const bindingData = this.getStaticIdBindingData(staticIdItem);
-			await models.StaticIdBinding.upsert(bindingData);
-			return models.StaticIdBinding.findOne({where: {staticId: bindingData.staticId}}) as IStaticIdHistoryItem;
+			await models.StaticIdBinding.upsert(bindingData, {transaction});
+			return models.StaticIdBinding.findOne({where: {staticId: bindingData.staticId}, transaction}) as IStaticIdHistoryItem;
 		}
 
 		getStaticIdHistoryOrder() {
@@ -60,16 +61,17 @@ function getModule(app: IGeesomeApp, models) {
 			}
 		}
 
-		async addStaticIdHistoryItem(staticIdItem) {
+		async addStaticIdHistoryItem(staticIdItem, transaction?: Transaction) {
 			const [historyItem] = await models.StaticIdHistory.findOrCreate({
 				where: {
 					staticId: staticIdItem.staticId,
 					dynamicId: staticIdItem.dynamicId
 				},
-				defaults: staticIdItem
+				defaults: staticIdItem,
+				transaction
 			});
-			await this.setStaticIdBinding(staticIdItem);
-			if (staticIdItem.staticId) {
+			await this.setStaticIdBinding(staticIdItem, transaction);
+			if (staticIdItem.staticId && !transaction) {
 				await this.compactStaticIdHistory({staticId: staticIdItem.staticId}).catch((e) => {
 					log('compactStaticIdHistory error', e);
 				});
@@ -124,12 +126,12 @@ function getModule(app: IGeesomeApp, models) {
 			return this.setStaticIdBindingFromHistory(latestHistoryItem);
 		}
 
-		async bindToStaticIdByGroup(userId, groupId, dynamicId, staticId) {
+		async bindToStaticIdByGroup(userId, groupId, dynamicId, staticId, transaction?: Transaction) {
 			groupId = await app.ms.group.checkGroupId(groupId);
 			if(!(await app.ms.group.canEditGroup(userId, groupId))) {
 				throw new Error("not_permitted");
 			}
-			return this.bindToStaticId(await this.getGroupCreatorId(groupId), dynamicId, staticId);
+			return this.bindToStaticId(await this.getGroupCreatorId(groupId), dynamicId, staticId, transaction);
 		}
 
 		async getGroupCreatorId(groupId) {
@@ -137,12 +139,16 @@ function getModule(app: IGeesomeApp, models) {
 			return app.ms.group.getGroup(groupId).then(g => g.creatorId);
 		}
 
-		async bindToStaticId(userId, dynamicId, staticId): Promise<IStaticIdHistoryItem> {
+		async bindToStaticId(userId, dynamicId, staticId, transaction?: Transaction): Promise<IStaticIdHistoryItem> {
 			log('bindToStaticId', dynamicId, staticId);
 			const userIdOfAccount = await app.ms.accountStorage.getUserIdOfLocalStaticIdAccount(staticId);
 			log('userIdOfAccount', userIdOfAccount, 'userId', userId);
 			if (userIdOfAccount !== userId) {
 				throw new Error("userId_dont_match");
+			}
+
+			if (transaction) {
+				return this.addStaticIdHistoryItem({staticId, dynamicId, isActive: true, boundAt: new Date()}, transaction);
 			}
 
 			try {
@@ -205,7 +211,7 @@ function getModule(app: IGeesomeApp, models) {
 
 				resolve(dynamicId);
 				alreadyHandled = true;
-				if (dynamicId && dynamicId !== 'null') {
+				if (dynamicId && dynamicId !== 'null' && dynamicId !== staticIdItem?.dynamicId) {
 					return this.addStaticIdHistoryItem({
 						staticId: staticId,
 						dynamicId: dynamicId,

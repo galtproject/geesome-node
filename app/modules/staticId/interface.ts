@@ -9,9 +9,9 @@ export default interface IGeesomeStaticIdModule {
 
 	getStaticIdItemByDynamicId(dynamicId): Promise<IStaticIdHistoryItem>;
 
-	bindToStaticId(userId, dynamicId, staticId): Promise<IStaticIdHistoryItem>;
+	bindToStaticId(userId, dynamicId, staticId, transaction?: import('sequelize').Transaction): Promise<IStaticIdHistoryItem>;
 
-	bindToStaticIdByGroup(userId, groupId, dynamicId, staticId): Promise<IStaticIdHistoryItem>;
+	bindToStaticIdByGroup(userId, groupId, dynamicId, staticId, transaction?: import('sequelize').Transaction): Promise<IStaticIdHistoryItem>;
 
 	resolveStaticId(staticId): Promise<string>;
 

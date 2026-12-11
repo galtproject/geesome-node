@@ -8,27 +8,39 @@ const log = debug('geesome:gateway:api');
 
 export default (app: IGeesomeApp, module: IGeesomeApiModule) => {
 
-	async function getGatewayContentPath(req) {
+	async function getGatewayContentId(req) {
 		const dnsLinkPath = trim(await module.getDnsLinkPathFromRequest(req), '/');
 		const type = dnsLinkPath.split('/')[0];
 		let cid = dnsLinkPath.split('/')[1];
 		if(type === 'ipns') {
 			cid = await app.ms.staticId.resolveStaticId(cid);
 		}
-		return cid + req.route;
+		return cid;
 	}
 
-	module.onGetRequest(async (req, res) => {
-		const contentPath = await getGatewayContentPath(req);
-		app.ms.content.getFileStreamForApiRequest(req, res, contentPath).catch(
-			sendBadRequestOnContentRouteError(log, res, () => ({route: 'gateway', dataPath: contentPath}))
-		);
-	});
+	function serve(head: boolean) {
+		return async (req, res) => {
+			let contentPath;
+			try {
+				const cid = await getGatewayContentId(req);
+				const path = req.route.split('?')[0];
+				const query = req.route.slice(path.length);
+				contentPath = cid + path;
+				if (await app.ms.staticSiteGenerator?.isComposedDirectoryPath(cid, path)) {
+					res.writeHead(308, {Location: path + '/' + query, 'Cache-Control': 'no-cache'});
+					return res.stream.end();
+				}
+				if (head) {
+					await app.ms.content.getContentHead(req, res, contentPath);
+				} else {
+					await app.ms.content.getFileStreamForApiRequest(req, res, contentPath);
+				}
+			} catch (error) {
+				sendBadRequestOnContentRouteError(log, res, () => ({route: head ? 'gateway:head' : 'gateway', dataPath: contentPath}))(error);
+			}
+		};
+	}
 
-	module.onHeadRequest(async (req, res) => {
-		const contentPath = await getGatewayContentPath(req);
-		app.ms.content.getContentHead(req, res, contentPath).catch(
-			sendBadRequestOnContentRouteError(log, res, () => ({route: 'gateway:head', dataPath: contentPath}))
-		);
-	});
+	module.onGetRequest(serve(false));
+	module.onHeadRequest(serve(true));
 }
