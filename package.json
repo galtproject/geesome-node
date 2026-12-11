@@ -60,6 +60,7 @@
     "test": "yarn -W && bash bash/test-run.sh",
     "test:run": "bash bash/test-run.sh",
     "test:ssg-offline": "node --import tsx check/staticSiteOfflineBrowser.ts",
+    "test:ssg-blog-hydration": "node --import tsx check/staticSiteBlogHydration.mjs",
     "test:ssg-creator-types": "vue-tsc --noEmit -p app/modules/staticSiteGenerator/site/tsconfig.json",
     "test:ssg-membership-browser": "bash bash/test-membership-site-browser",
     "test:ssg-subgroup-browser": "bash bash/test-subgroup-feed-browser",
