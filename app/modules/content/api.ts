@@ -437,7 +437,7 @@ export default (app: IGeesomeApp, contentModule: IGeesomeContentModule) => {
      * @apiUse StorageErrors
     */
     app.ms.api.onUnversionGet('/ipfs/*', async (req, res) => {
-        const ipfsPath = req.route.replace('/ipfs/', '');
+        const ipfsPath = req.route.replace('/ipfs/', '').split('?')[0];
         contentModule.getFileStreamForApiRequest(req, res, ipfsPath).catch(
             sendBadRequestOnContentRouteError(log, res, () => ({route: 'ipfs', dataPath: ipfsPath}))
         );
@@ -452,7 +452,7 @@ export default (app: IGeesomeApp, contentModule: IGeesomeContentModule) => {
      * @apiUse StorageErrors
      */
     app.ms.api.onUnversionHead('/ipfs/*', async (req, res) => {
-        const ipfsPath = req.route.replace('/ipfs/', '');
+        const ipfsPath = req.route.replace('/ipfs/', '').split('?')[0];
         contentModule.getContentHead(req, res, ipfsPath).catch(
             sendBadRequestOnContentRouteError(log, res, () => ({route: 'ipfs:head', dataPath: ipfsPath}))
         );

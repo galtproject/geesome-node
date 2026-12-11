@@ -37,7 +37,8 @@ export default {
         </div>
         <main class="content-data" :data-site-entry="store.membership?.entryPath">
           <div class="tabs">
-            <a :href="$site.base" target="_self">Latest posts</a>
+            <a v-if="store.blogRoot" :href="store.blogRoot + '../'" target="_self">Home</a>
+            <a :href="store.blogRoot || $site.base" target="_self">Latest posts</a>
           </div>
           <slot name="page"/>
         </main>

@@ -22,6 +22,29 @@ The `staticSiteGenerator` module renders GeeSome groups and content lists into s
 - Group renders require group-admin rights; content-list renders require a bounded `entityIds` list.
 - Errors must close or mark the async operation so queue rows do not remain stuck.
 
+## Composed public group sites
+
+Upload a prepared static directory using the archive content driver and keep the
+returned Content ID. Include only files intended for public release. Use
+`entityType: "group"`, the public local group ID, and
+`options.composition: { directoryContentId, feedPath: "blog", latestPosts: { limit: 5 } }`
+in the normal render request. Omit `latestPosts` to skip the carousel, or put
+one empty `<geesome-slot name="posts"></geesome-slot>` in the root `index.html`.
+The blog mount must be unused in the source directory.
+
+The generator preserves the supplied static files and emits the feed at
+`/blog/`, subsequent pages at `/blog/2/` and later, and articles at
+`/blog/post/<localId>/`. The public GeeSome gateway redirects requests for
+these directory paths to their trailing-slash URLs. The home carousel and
+articles use the same published posts from the build.
+
+For a composed site, the render operation publishes the complete pinned tree
+to the existing stable site ID in the same SQL transaction that updates the
+active CID. The result includes `storageId` and `staticSiteId`. Serve the site
+from a public gateway origin separate from the authenticated GeeSome UI.
+GeeSome additionally sends an opaque-origin sandbox policy and cache
+revalidation headers for composed content.
+
 ## Restart-interrupted content-list renders (#1554)
 
 An operation marked `node-restart` retains its original receipt. An owner with

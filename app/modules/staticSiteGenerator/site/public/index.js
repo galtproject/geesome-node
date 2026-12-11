@@ -22,7 +22,7 @@ export async function createApp(store, serverRoute = null, creatorApp = null) {
 
     const isServer = typeof window === 'undefined';
     const initialRoute = getInitialRoute(isServer, store, serverRoute);
-    const router = createRouter(isServer ? null : store.defaultRoute, Boolean(store.membership));
+    const router = createRouter(isServer ? null : store.defaultRoute, Boolean(store.membership || store.blogRoot));
     await router.push(initialRoute);
     // await router.isReady();
     app.use(router);
@@ -31,7 +31,7 @@ export async function createApp(store, serverRoute = null, creatorApp = null) {
 }
 
 function getInitialRoute(isServer, store, serverRoute) {
-    if (!isServer && store.membership) {
+    if (!isServer && (store.membership || store.blogRoot)) {
         return getStoreRoute(store);
     }
     if (!isServer) {

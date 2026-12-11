@@ -8,6 +8,7 @@ export interface IStaticSiteRenderArgs {
 }
 export interface IStaticSiteOptions {
     presentation?: import('./site/presentation.js').SitePresentation;
+    composition?: import('./composition.js').SiteComposition;
 	allowSearchIndexing?: boolean;
 	archive?: boolean;
 	baseStorageUri?;
@@ -45,6 +46,8 @@ export default interface IGeesomeStaticSiteGeneratorModule {
 	generateContentListSite(userId: number, renderArgs: IStaticSiteRenderArgs, options?: any): Promise<{storageId, staticSiteId}>;
 
 	isStorageIdAllowed(storageId: string): Promise<boolean>;
+
+	isComposedDirectoryPath(storageId: string, path: string): Promise<boolean>;
 
 	getStaticSiteByStorageId(storageId: string): Promise<IStaticSite>;
 
