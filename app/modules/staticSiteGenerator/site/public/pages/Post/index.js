@@ -57,7 +57,7 @@ export default {
             <div class="post-page-content">
               <div v-for="c in post.contents">
                 <p v-if="c.type === 'text' && c.isPlainText" class="plain-text-content">{{c.text}}</p>
-                <p v-else-if="c.type === 'text' && c.view === 'contents'" v-html="c.text"></p>
+                <div v-else-if="c.type === 'text' && c.view === 'contents'" v-html="c.text"></div>
                 <img v-if="c.type === 'image'" :src="contentUrl(c)">
                 <video v-if="c.type === 'video'" controls>
                   <source :src="contentUrl(c)" :type="c.mimeType || 'video/mp4'">
