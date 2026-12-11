@@ -43,6 +43,10 @@ export default (app: IGeesomeApp, ssgModule: IGeesomeStaticSiteGeneratorModule) 
 	 * @apiBody {String} [entityId] Group id for group rendering.
 	 * @apiBody {Number[]} [entityIds] Ordered content ids for content-list rendering.
 	 * @apiBody {Object} [options] Render options.
+	 * @apiBody {Object} [options.composition] Compose an owned static directory with a public local group. The successful operation publishes the exact new CID to the site's stable ID and returns storageId and staticSiteId.
+	 * @apiBody {Number} options.composition.directoryContentId Owned directory Content ID, for example from an archive upload.
+	 * @apiBody {String} options.composition.feedPath Unused lowercase path segment for the feed. Older pages use /SEGMENT/2/ and articles use /SEGMENT/post/LOCAL_ID/.
+	 * @apiBody {Number{1-20}} [options.composition.latestPosts.limit] Populate one empty posts slot in the supplied index.html from the first feed page.
 	 * @apiBody {Boolean} [options.archive=false] Queue a public tar.gz archive after rendering and show its top-right download control. Requires archive module and save permission. Rendering does not wait for compression. Generated controls use /api/v1/archive on the current page origin; gateway hosts must proxy that API path.
 	 * @apiSuccess {Number} id Render queue id; poll the existing user operation-queue endpoint.
 	 */

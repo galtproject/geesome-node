@@ -20,13 +20,15 @@ export default {
             return this.store.posts[this.store.indexById[this.$route.params.postId]];
         },
         contentRoot() {
-            return getRelativeRoot(this.$route.path) + 'content/';
+            return (this.store.blogRoot || getRelativeRoot(this.$route.path)) + 'content/';
         },
     },
     methods: {
         contentUrl(content) {
             const extension = content.extension ? `.${content.extension}` : '';
-            return content.url || this.contentRoot + content.storageId + extension;
+            return content.url && content.url !== content.storageId
+                ? content.url
+                : this.contentRoot + content.storageId + extension;
         },
     },
     template: `
@@ -39,7 +41,7 @@ export default {
               itemtype="https://schema.org/BlogPosting"
           >
             <header>
-              <h1 v-if="post.title">{{post.title}}</h1>
+              <h1 v-if="post.title || (store.blogRoot && post.pageTitle)">{{post.title || post.pageTitle}}</h1>
               <p v-if="post.description" class="post-description">{{post.description}}</p>
               <p v-if="post.accessMessage">{{post.accessMessage}}</p>
               <!--            <h1 class="post-title" itemprop="name headline">-->

@@ -1,0 +1,46 @@
+.geesome-latest-track {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: min(100%, 24rem);
+    gap: 1rem;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+}
+
+.geesome-latest-card {
+    scroll-snap-align: start;
+    overflow-wrap: anywhere;
+    border: 1px solid currentColor;
+    border-radius: 0.5rem;
+}
+
+.geesome-latest-card a {
+    display: block;
+    padding: 1rem;
+    color: inherit;
+}
+
+.geesome-latest-card img {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+}
+
+.geesome-latest-controls {
+    margin-block-end: 0.5rem;
+}
+
+.geesome-latest-controls button {
+    margin-inline-end: 0.25rem;
+    padding: 0.3rem 0.7rem;
+    border: 1px solid currentColor;
+    border-radius: 0.3rem;
+    color: inherit;
+    background: transparent;
+    cursor: pointer;
+}
+
+.geesome-all-posts {
+    display: inline-block;
+    margin-block: 0.5rem 1rem;
+}

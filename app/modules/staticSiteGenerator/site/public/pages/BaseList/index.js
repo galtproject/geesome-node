@@ -53,7 +53,7 @@ export default {
               <post-list-item v-for="post in postsList" :post="post"></post-list-item>
             </div>
             <div v-if="pagesCount">
-              <pagination :pages-count="pagesCount" :cur-page="curPage" :display-pages="10" :reverse="1"></pagination>
+              <pagination :pages-count="pagesCount" :cur-page="curPage" :display-pages="10" :reverse="!store.blogRoot"></pagination>
             </div>
           </div>
         </template>

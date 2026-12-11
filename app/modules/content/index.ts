@@ -1548,11 +1548,11 @@ function getModule(app: IGeesomeApp) {
 			}
 			return {
 				...contentData,
+				'cache-control': 'public, max-age=31536000, immutable',
 				...extraHeaders,
 				...getContentServingSecurityHeaders(mimeType),
 				'Accept-Ranges': 'bytes',
 				'Cross-Origin-Resource-Policy': 'cross-origin',
-				'cache-control': 'public, max-age=31536000, immutable',
 				'ETag': `"${storageId}"`,
 				'X-Geesome-Storage-Id': storageId,
 				'Strict-Transport-Security': 'max-age=31536000; includeSubDomains; preload',

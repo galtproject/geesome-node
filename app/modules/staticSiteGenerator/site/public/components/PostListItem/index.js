@@ -3,6 +3,7 @@ import {getRelativeRoot} from '../../helpers.js';
 export default {
   name: 'post-list-item',
   props: ['post', 'store', 'type'],
+  inject: {siteStore: 'store'},
   mixins: [],
   created() {
   },
@@ -17,16 +18,18 @@ export default {
       return new Date(this.post.date).toISOString().slice(0, 19).replace('T', ' ');
     },
     postPath() {
-      return this.post.path || getRelativeRoot(this.$route.path) + 'post/' + this.post.id + '/';
+      return this.post.path || (this.siteStore.blogRoot || getRelativeRoot(this.$route.path)) + 'post/' + this.post.id + '/';
     },
     contentRoot() {
-      return getRelativeRoot(this.$route.path) + 'content/';
+      return (this.siteStore.blogRoot || getRelativeRoot(this.$route.path)) + 'content/';
     },
   },
   methods: {
     contentUrl(content) {
       const extension = content.extension ? `.${content.extension}` : '';
-      return content.url || this.contentRoot + content.storageId + extension;
+      return content.url && content.url !== content.storageId
+        ? content.url
+        : this.contentRoot + content.storageId + extension;
     },
   },
   template: `

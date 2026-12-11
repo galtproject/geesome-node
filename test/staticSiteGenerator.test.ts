@@ -9,6 +9,8 @@
 
 import {assertArchiveMatchesStorage, readArchive} from './helpers/archive.js';
 import fs from "fs";
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import sharp from 'sharp';
 import {Script} from 'node:vm';
 import assert from "assert";
@@ -18,6 +20,7 @@ import ssgHelpers from '../app/modules/staticSiteGenerator/helpers.js';
 import {IGroup, PostStatus} from "../app/modules/group/interface.js";
 import resourcesHelper from './helpers/resources.js';
 import {IGeesomeApp} from "../app/interface.js";
+import type IGeesomeGatewayModule from '../app/modules/gateway/interface.js';
 const {getTitleAndDescription} = ssgHelpers;
 
 describe("staticSiteGenerator", function () {
@@ -55,6 +58,127 @@ describe("staticSiteGenerator", function () {
 	afterEach(async () => {
 		await app.stop();
 	});
+
+    it('composes a static directory with an ascending blog and publishes the exact ready CID', async () => {
+        const directory = fs.mkdtempSync(join(tmpdir(), 'geesome-composed-site-'));
+        let source;
+        try {
+            fs.writeFileSync(join(directory, 'index.html'), '<!doctype html><link rel="stylesheet" href="local.css?v=1"><h1>Owner HTML</h1><geesome-slot name="posts"></geesome-slot>');
+            fs.writeFileSync(join(directory, 'local.css'), 'h1{color:blue}');
+            fs.mkdirSync(join(directory, 'articles'));
+            fs.writeFileSync(join(directory, 'articles', 'info.txt'), 'Existing directory');
+            source = await app.ms.content.saveDirectoryToStorage(testUser.id, directory);
+        } finally {
+            fs.rmSync(directory, {recursive: true, force: true});
+        }
+        const privateContent = await app.ms.content.saveData(testUser.id, 'PRIVATE-ATTACHMENT-CANARY', 'private.txt');
+        const imageBytes = await sharp({create: {width: 480, height: 270, channels: 3, background: '#555599'}}).png().toBuffer();
+        const image = await app.ms.content.saveData(testUser.id, imageBytes, 'cover.png', {waitForPin: true});
+        const posts = [];
+        for (const title of ['Oldest post', 'Middle post', 'Newest post']) {
+            const publicContent = await app.ms.content.saveData(testUser.id, title, 'post.md', {mimeType: 'text/markdown'});
+            posts.push(await app.ms.group.createPost(testUser.id, {
+                groupId: testGroup.id,
+                status: PostStatus.Published,
+                contents: [{id: publicContent.id, view: ContentView.Contents}, ...(title === 'Newest post' ? [{id: image.id, view: ContentView.Media}] : []),
+                    {id: privateContent.id, view: ContentView.Contents, isPrivate: true}]
+            }));
+        }
+        await app.ms.group.createPost(testUser.id, {groupId: testGroup.id, status: PostStatus.Draft, contents: [{id: privateContent.id}]});
+        const renderArgs = {entityType: 'group', entityId: testGroup.id};
+        const options = {site: {name: 'composed_blog', title: 'Composed'},
+            post: {titleLength: 70}, postList: {postsPerPage: 1},
+            composition: {directoryContentId: source.id, feedPath: 'blog', latestPosts: {limit: 4}}};
+        const job = await staticSiteGenerator.addRenderToQueueAndProcess(testUser.id, null, renderArgs, options);
+        let queue = await app.ms.asyncOperation.getUserOperationQueue(testUser.id, job.id);
+        for (let attempt = 0; attempt < 200 && (!queue.asyncOperation || queue.asyncOperation.inProcess); attempt++) {
+            await new Promise(resolve => setTimeout(resolve, 100));
+            queue = await app.ms.asyncOperation.getUserOperationQueue(testUser.id, job.id);
+        }
+        assert.equal(queue.asyncOperation?.errorMessage, null);
+        const {storageId: cid, staticSiteId} = JSON.parse(queue.asyncOperation.output);
+        const read = async (path: string, root = cid) => Buffer.from((await app.ms.storage.getFileData(`${root}/${path}`)).slice()).toString('utf8');
+        const home = await read('index.html');
+        assert.match(home, /<h1>Owner HTML<\/h1>/);
+        assert(home.includes(`href="blog/post/${posts[2].localId}/"`));
+        assert(!home.includes('Middle post'));
+        assert(!home.includes('<geesome-slot'));
+        const imagePath = `blog/content/${image.storageId}.png`;
+        assert(home.includes(`src="${imagePath}"`));
+        assert.deepEqual((await app.ms.storage.getFileData(`${cid}/${imagePath}`)).slice(),
+            (await app.ms.storage.getFileData(image.storageId)).slice());
+        assert.equal(await read('local.css'), 'h1{color:blue}');
+        const firstPage = await read('blog/index.html');
+        const secondPage = await read('blog/2/index.html');
+        const post = await read(`blog/post/${posts[1].localId}/index.html`);
+        assert(firstPage.includes('href="./2/"'));
+        assert(secondPage.includes('href="../3/"'));
+        assert(secondPage.includes('href="../style.css"'));
+        assert(secondPage.includes(`href="../post/${posts[1].localId}/"`));
+        assert(post.includes('src="../../public/client.js"'));
+        assert(post.includes('Middle post'));
+        assert(!post.includes('PRIVATE-ATTACHMENT-CANARY'));
+        assert.equal(await staticSiteGenerator.isComposedDirectoryPath(cid, '/blog/2'), true);
+        assert.equal(await staticSiteGenerator.isComposedDirectoryPath(cid, '/blog/22'), false);
+        const site = await staticSiteGenerator.getStaticSiteInfo(testUser.id, renderArgs);
+        assert.equal(staticSiteId, site.id);
+        assert.equal(await app.ms.staticId.resolveStaticId(site.staticId), cid);
+        assert.equal(await staticSiteGenerator.isStorageIdAllowed(cid), true);
+        assert.equal((await staticSiteGenerator.getStorageResponseHeaders(cid))['cache-control'], 'no-cache');
+
+        const gateway: IGeesomeGatewayModule = app.ms['gateway'];
+        const getDnsLinkPathFromRequest = gateway.getDnsLinkPathFromRequest;
+        gateway.getDnsLinkPathFromRequest = async () => `/ipns/${site.staticId}`;
+        try {
+            const url = `http://127.0.0.1:${gateway.port}/blog/2`;
+            for (const method of ['GET', 'HEAD']) {
+                const response = await fetch(url + '?view=list', {method, redirect: 'manual'});
+                assert.equal(response.status, 308);
+                assert.equal(response.headers.get('location'), '/blog/2/?view=list');
+            }
+            const response = await fetch(url + '/');
+            assert.equal(response.status, 200);
+            assert.equal(response.headers.get('cache-control'), 'no-cache');
+            assert.equal(await response.text(), secondPage);
+            const stylesheet = await fetch(`http://127.0.0.1:${gateway.port}/local.css?v=1`);
+            assert.equal(stylesheet.status, 200);
+            assert.match(stylesheet.headers.get('content-type'), /^text\/css/);
+            assert.equal(await stylesheet.text(), 'h1{color:blue}');
+        } finally {
+            gateway.getDnsLinkPathFromRequest = getDnsLinkPathFromRequest;
+        }
+        const prefixed = `http://127.0.0.1:${process.env.PORT || 7771}/ipfs/${cid}`;
+        assert.equal(await (await fetch(prefixed + '/local.css?v=1')).text(), 'h1{color:blue}');
+        assert.equal(await (await fetch(prefixed + '/blog/2/')).text(), secondPage);
+
+        await assert.rejects(() => staticSiteGenerator.generateGroupSite(testUser.id, renderArgs, {
+            ...options,
+            composition: {...options.composition, feedPath: 'articles'},
+        }), /site_composition_mount_exists/);
+        assert.equal(await app.ms.staticId.resolveStaticId(site.staticId), cid);
+        assert.equal(await staticSiteGenerator.isStorageIdAllowed(cid), true);
+        await app.ms.group.deletePosts(testUser.id, [posts[0].id]);
+        const bind = app.ms.staticId.bindToStaticIdByGroup;
+        app.ms.staticId.bindToStaticIdByGroup = async (...args) => {
+            await bind.apply(app.ms.staticId, args);
+            throw new Error('publication transaction interrupted');
+        };
+        try {
+            await assert.rejects(() => staticSiteGenerator.generateGroupSite(testUser.id, renderArgs, options), /publication transaction interrupted/);
+            assert.equal(await app.ms.staticId.resolveStaticId(site.staticId), cid);
+            assert.equal(await staticSiteGenerator.isStorageIdAllowed(cid), true);
+        } finally {
+            app.ms.staticId.bindToStaticIdByGroup = bind;
+        }
+        const nextCid = await staticSiteGenerator.generateGroupSite(testUser.id, renderArgs, {
+            ...options,
+            composition: {directoryContentId: source.id, feedPath: 'blog'}
+        });
+        assert.notEqual(nextCid, cid);
+        assert.equal(await app.ms.staticId.resolveStaticId(site.staticId), nextCid);
+        assert.equal(await staticSiteGenerator.isComposedDirectoryPath(nextCid, '/blog/3'), false);
+        assert(!(await read('index.html', nextCid)).includes('geesome-latest-card'));
+    });
 
 	it('archives a standalone gallery client and inline data for offline browsers', async () => {
         const contents = [];
