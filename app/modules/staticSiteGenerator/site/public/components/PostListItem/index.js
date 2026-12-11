@@ -27,7 +27,9 @@ export default {
   methods: {
     contentUrl(content) {
       const extension = content.extension ? `.${content.extension}` : '';
-      return (!this.siteStore.blogRoot && content.url) || this.contentRoot + content.storageId + extension;
+      return content.url && content.url !== content.storageId
+        ? content.url
+        : this.contentRoot + content.storageId + extension;
     },
   },
   template: `
