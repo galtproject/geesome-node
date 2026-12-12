@@ -12,11 +12,13 @@ cleanup() {
     docker logs "$legacy" 2>&1 | tail -30 || true
     docker logs "$modern" 2>&1 | tail -40 || true
   fi
-  docker rm -f "$legacy" "$modern" >/dev/null 2>&1 || true
+  docker rm -fv "$legacy" "$modern" >/dev/null 2>&1 || true
   docker volume rm "$old_volume" "$new_volume" >/dev/null 2>&1 || true
   exit "$result"
 }
 trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 wait_ready() {
   for attempt in $(seq 1 150); do
     if docker exec --user ipfs "$1" ipfs id >/dev/null 2>&1; then
