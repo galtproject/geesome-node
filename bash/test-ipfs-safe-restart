@@ -4,8 +4,10 @@ cd "$(dirname "$0")/.."
 node --test test/ipfsSafeRestart.test.mjs
 name="geesome-restart-test-$$"
 ipfs="$name-ipfs"
-cleanup() { docker rm -f "$name" "$ipfs" >/dev/null 2>&1 || true; }
+cleanup() { docker rm -fv "$name" "$ipfs" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 docker run --detach --name "$name" --publish 127.0.0.1::5432 \
   --env POSTGRES_PASSWORD=disposable_test_only --env POSTGRES_USER=restart_test \
   --env POSTGRES_DB=geesome_restart_test postgres:14-alpine >/dev/null
