@@ -35,8 +35,12 @@ export function membershipRenderData(site: SnapshotSite, posts: SnapshotPost[], 
 		snapshot: {full, entryPath: site.entryPath || membershipBase + '/', homePath: site.homeUrl || membershipBase + '/',
 			...(site.canonicalPath ? {canonicalPath: site.canonicalPath} : {}), accountPath: site.relativeRoot ? relativeRoot + 'account/' : single ? '../account.html' : 'account.html', nextPage, ...(site.navigation ? {navigation: site.navigation} : {})}
 	};
+	const bodyEnd = !full && site.domain && site.canonicalPath && site.canonicalPath !== '/account/' && brand.bodyEndHtml
+		? {origin: `https://${site.domain}`, path: site.canonicalPath, html: brand.bodyEndHtml}
+		: undefined;
 	return {
 		creator,
+		bodyEnd,
 		creatorMetadata: creatorMetadata(site, posts, single),
 		options: {view: 'blog', site: {title: site.title, base: site.homeUrl || membershipBase + '/', postsCount: site.postsCount ?? posts.length}},
 		membership: {entryPath: site.entryPath || membershipBase + '/', scriptUrl: membershipBase + '/client.js'},

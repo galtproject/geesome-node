@@ -25,6 +25,9 @@ export default function siteSettings(app, M, group, owner, publicBrand, invalida
                 siteProblem(400, 'membership_presentation_invalid');
             }
         }
+		if (body?.bodyEndHtml !== undefined && (typeof body.bodyEndHtml !== 'string' || Buffer.byteLength(body.bodyEndHtml) > 32768)) {
+			siteProblem(400, 'membership_site_body_end_invalid');
+		}
 		if (!body || !Number.isSafeInteger(body.version) || body.version < 0
 			|| typeof body.enabled !== 'boolean' || typeof body.registrationEnabled !== 'boolean'
 			|| typeof body.postsEnabled !== 'boolean' || typeof body.googleClientId !== 'string'
@@ -40,7 +43,13 @@ export default function siteSettings(app, M, group, owner, publicBrand, invalida
 			googleClientId: settings?.googleClientId || '', registrationEnabled: settings?.registrationEnabled === true,
 			version: settings?.version || 0 };
 	}
-	async function write(row, body, transaction) {
+	function canEditBodyEnd(userId) {
+		return app.isAdminCan(userId, CorePermissionName.AdminMembershipSiteBodyEnd);
+	}
+	function ownerView(row, settings, canEditBodyEndHtml) {
+		return {...view(row, settings), bodyEndHtml: row.data?.bodyEndHtml || '', canEditBodyEndHtml};
+	}
+	async function write(row, body, canEditBodyEndHtml, transaction) {
 		const current = await M.site_settings.findByPk(row.id, { transaction, lock: transaction.LOCK.UPDATE });
 		if (body.version !== (current?.version || 0)) {
 			siteProblem(409, 'membership_site_version_conflict');
@@ -53,16 +62,21 @@ export default function siteSettings(app, M, group, owner, publicBrand, invalida
 		if (body.displayDescription !== undefined) {
 			body = {...body, displayDescription: body.displayDescription.trim()};
 		}
+		const previousBodyEnd = row.data?.bodyEndHtml || '';
+		const bodyEndHtml = body.bodyEndHtml?.trim() ?? previousBodyEnd;
+		if (bodyEndHtml !== previousBodyEnd && !canEditBodyEndHtml) {
+			siteProblem(403, 'not_permitted');
+		}
 		const brandingChanged = JSON.stringify(publicBrand(row.data)) !== JSON.stringify(publicBrand(body));
-		await row.update({ postsEnabled: body.postsEnabled, data: {...publicBrand(body), ...(row.data?.publication ? {publication: row.data.publication} : {})} }, { transaction });
+		await row.update({ postsEnabled: body.postsEnabled, data: {...publicBrand(body), ...(bodyEndHtml ? {bodyEndHtml} : {}), ...(row.data?.publication ? {publication: row.data.publication} : {})} }, { transaction });
 		const values = { googleClientId: body.googleClientId, enabled: body.enabled,
 			registrationEnabled: body.registrationEnabled, version: body.version + 1 };
 		const settings = current ? await current.update(values, { transaction })
 			: await M.site_settings.create({ resourceId: row.id, ...values }, { transaction });
-		if (brandingChanged) {
+		if (brandingChanged || bodyEndHtml !== previousBodyEnd) {
 			await invalidateGroup(row.groupId, transaction);
 		}
-		return view(row, settings);
+		return ownerView(row, settings, canEditBodyEndHtml);
 	}
 	return {
 		async resolveSite(host) {
@@ -75,21 +89,22 @@ export default function siteSettings(app, M, group, owner, publicBrand, invalida
 		},
 		async siteSettings(userId, id) {
 			const row = await owner(userId, id);
-			return view(row, await M.site_settings.findByPk(id));
+			return ownerView(row, await M.site_settings.findByPk(id), await canEditBodyEnd(userId));
 		},
 		async saveSiteSettings(userId, id, body) {
 			await owner(userId, id);
 			validate(body);
-			if (Object.keys(body).some(key => !['version', 'enabled', 'googleClientId', 'registrationEnabled', 'postsEnabled', 'displayTitle', 'displayDescription', 'presentation', 'seo', 'coverUrl', 'avatarUrl', 'links', 'patreonUrl', 'legalLinks'].includes(key))) {
+			if (Object.keys(body).some(key => !['version', 'enabled', 'googleClientId', 'registrationEnabled', 'postsEnabled', 'displayTitle', 'displayDescription', 'presentation', 'seo', 'bodyEndHtml', 'canEditBodyEndHtml', 'coverUrl', 'avatarUrl', 'links', 'patreonUrl', 'legalLinks'].includes(key))) {
 				siteProblem(400, 'membership_site_invalid');
 			}
+			const canEditBodyEndHtml = await canEditBodyEnd(userId);
 			return sequelize.transaction(async transaction => {
 				const row = await M.resources.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
 				if (!row || row.ownerId !== userId) {
 					siteProblem(403, 'owner_required');
 				}
 				await group(row);
-				return write(row, body, transaction);
+				return write(row, body, canEditBodyEndHtml, transaction);
 			});
 		},
 		async provisionSite(userId, body) {
@@ -113,6 +128,7 @@ export default function siteSettings(app, M, group, owner, publicBrand, invalida
 				}
 			}
 			await group({ ownerId: body.ownerId, groupId: String(body.groupId) });
+			const canEditBodyEndHtml = await canEditBodyEnd(userId);
 			return sequelize.transaction(async transaction => {
 				// Provisioning is rare; serialize uniqueness checks including previously unseen IDs.
 				await sequelize.query("SELECT pg_advisory_xact_lock(hashtextextended('membership:sites', 0))", { transaction });
@@ -130,7 +146,7 @@ export default function siteSettings(app, M, group, owner, publicBrand, invalida
 					await M.options.bulkCreate(['month', 'halfyear'].map((period, i) => ({ id: randomUUID(), resourceId: row.id,
 						period, label: i ? '6 months' : '1 month', amountCents: i ? 2000 : 400, currency: 'USD', enabled: true, version: 1 })), { transaction });
 				}
-				return write(row, body, transaction);
+				return write(row, body, canEditBodyEndHtml, transaction);
 			});
 		}
 	};

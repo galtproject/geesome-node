@@ -132,3 +132,21 @@ Validator adversarial tests, SSR public/full escaping, actual owner settings API
 and desktop/narrow browser JS/no-JS cases cover the contract. The default creator
 layout retains its existing regression/parity suite. Results are in the task plan.
 Block editor and preview UI remain explicitly backlog.
+
+## Trusted body-end HTML
+
+The owner site settings API exposes `bodyEndHtml` and the read-only capability
+`canEditBodyEndHtml`. Provisioning and owner updates require
+`admin:membership:site_body_end` on both the account and active API key to change
+the fragment. Omit it to preserve it or send an empty string to remove it from
+the next publication. The limit is 32 KiB of UTF-8. Saving queues a rebuild for
+an already published website. A new site still needs its first publication.
+
+The setting is independent of the visible footer slot. The renderer serializes
+the fragment as inert data. The browser mounts it at the end of the document
+only on the exact HTTPS origin and path of a canonical public page. Account
+pages, subscriber snapshots and copies served through IPFS gateways do not
+activate the fragment. Use asynchronous tags or scripts designed for dynamic
+insertion. Only publish code you trust to run with the creator site's origin.
+A removed fragment may still be present as inert data in older IPFS snapshots,
+so do not include secrets.
