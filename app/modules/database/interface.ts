@@ -525,6 +525,7 @@ export enum CorePermissionName {
   AdminAll = 'admin:all',
   AdminRead = 'admin:read',
   AdminMembershipSites = 'admin:membership:sites',
+  AdminMembershipSiteBodyEnd = 'admin:membership:site_body_end',
   AdminAddUser = 'admin:add_user',
   AdminSetPermissions = 'admin:set_permissions',
   AdminSetUserLimit = 'admin:set_user_limit',

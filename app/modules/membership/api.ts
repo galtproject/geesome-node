@@ -16,6 +16,7 @@ export default function (app, module) {
 	* @apiBody {Boolean} postsEnabled Enable public preview feed.
 	* @apiBody {Object} [seo] Optional title (200), description (500), postTitleTemplate (200), postDescriptionTemplate (500) with {siteTitle}, {postTitle}, {postDescription} placeholders, imageUrl, faviconUrl (HTTPS or root-relative), imageAlt (300), adult (boolean). Use a public share image; no private media. Omission preserves existing SEO; an empty object resets defaults.
 	* @apiBody {Object} [presentation] Versioned presentation; creator/1 or restricted html-shell/1 with template.html. Same schema as mutable site settings; no arbitrary CSS/scripts or executable templates.
+	* @apiBody {String} [bodyEndHtml] Trusted HTML fragment (up to 32768 UTF-8 bytes) for public pages on the bound origin. Changes require AdminMembershipSiteBodyEnd on the account and active key. Omission preserves; empty clears.
 	* @apiSuccess {Object} result Persisted site settings including incremented version.
 	* @apiError (403) not_permitted AdminMembershipSites on account and active key required; delegated credentials also require UserGroupManagement and own group.
 	* @apiError (409) membership_site_binding_changed Resource identity is immutable.
@@ -30,7 +31,7 @@ export default function (app, module) {
 	* @apiGroup Membership
 	* @apiUse ApiKey
 	* @apiParam {String} resource Site id.
-	* @apiSuccess {Object} result Binding, branding, Google client ID, registration/enable flags and current version.
+	* @apiSuccess {Object} result Binding, branding, bodyEndHtml, canEditBodyEndHtml for the active key, Google client ID, registration/enable flags and current version.
 	* @apiError (403) owner_required Group creator and UserGroupManagement required.
 	*/
 	app.ms.api.onAuthorizedGet('membership/admin/:resource/site', creatorSiteEndpoint(async (req, res) => {
@@ -56,7 +57,10 @@ export default function (app, module) {
 	* @apiBody {Object[]} [links] Public links with label, url and optional iconUrl (/ipfs/CID of an uploaded image).
 	* @apiBody {String} [patreonUrl] Patreon URL.
 	* @apiBody {Object[]} [legalLinks] Public legal links.
-	* @apiSuccess {Object} result Settings with incremented version; applies without restart.
+	* @apiBody {String} [bodyEndHtml] Trusted HTML fragment (up to 32768 UTF-8 bytes) for public pages on the bound origin. Changes require AdminMembershipSiteBodyEnd on the account and active key. Omission preserves; empty clears.
+	* @apiSuccess {Object} result Settings with incremented version. HTML changes queue a new publication.
+	* @apiError (403) not_permitted Changing bodyEndHtml requires AdminMembershipSiteBodyEnd.
+	* @apiError (400) membership_site_body_end_invalid Fragment is not a string or exceeds 32768 UTF-8 bytes.
 	* @apiError (403) owner_required Group creator and UserGroupManagement required.
 	* @apiError (400) membership_seo_invalid Unsupported SEO fields, invalid limits or unsafe image URLs.
 	* @apiError (400) membership_presentation_invalid Unsupported or unsafe presentation manifest; HTML-shell errors include field=presentation.template.html and a bounded reason code.

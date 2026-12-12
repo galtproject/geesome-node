@@ -348,6 +348,29 @@ suite('creator modules with real PostgreSQL and HTTP', function () {
 		assert.equal(await authApp.isAdminCan(delegated.id, CorePermissionName.AdminSetPermissions), false);
 		assert.equal((await request('membership/sites', { token: 'test-delegated', body: { ...input, origin: 'https://different.test', version: 1 } })).status, 409);
 	});
+	it('requires body-end permission on both the account and active credential', async () => {
+		const route = 'membership/admin/wave/site';
+		const token = 'test-owner';
+		const {id, origin, groupId, ownerId, canEditBodyEndHtml, bodyEndHtml, ...settings} = (await request(route, {token})).body;
+		assert.equal(canEditBodyEndHtml, true);
+		assert.equal(bodyEndHtml, '');
+		assert.equal((await request(route, {token: 'test-owner-user-only'})).body.canEditBodyEndHtml, false);
+		const html = '<script async src="https://example.test/tag.js"></script>';
+		assert.equal((await request(route, {token: 'test-owner-user-only', body: {...settings, bodyEndHtml: html, canEditBodyEndHtml: true}})).status, 403);
+		assert.equal((await request('membership/sites', {token: 'test-owner-delegated', body: {...settings, id, origin, groupId, ownerId, bodyEndHtml: html}})).status, 403);
+		assert.equal((await request(route, {token, body: {...settings, bodyEndHtml: 'é'.repeat(16385)}})).status, 400);
+		const saved = await request(route, {token, body: {...settings, bodyEndHtml: html}});
+		assert.equal(saved.status, 200);
+		assert.equal(saved.body.bodyEndHtml, html);
+		assert.equal((await request('membership/resource')).body.bodyEndHtml, undefined);
+		const preserved = await request(route, {token: 'test-owner-user-only', body: {...settings, version: saved.body.version}});
+		assert.equal(preserved.status, 200);
+		assert.equal(preserved.body.bodyEndHtml, html);
+		assert.equal((await request(route, {token: 'test-owner-user-only', body: {...settings, version: preserved.body.version, bodyEndHtml: ''}})).status, 403);
+		const cleared = await request(route, {token, body: {...settings, version: preserved.body.version, bodyEndHtml: ''}});
+		assert.equal(cleared.status, 200);
+		assert.equal(cleared.body.bodyEndHtml, '');
+	});
 	it('reserves domain bindings for node operators and imports existing resources without repricing', async () => {
 		const current = (await request('membership/admin/wave/site', { token: 'test-owner' })).body;
 		assert.equal((await request('membership/sites', { token: 'test-other-owner', body: current })).status, 403);
@@ -764,6 +787,24 @@ suite('creator modules with real PostgreSQL and HTTP', function () {
         assert(shellHtml.includes('Owner shell publication'));
         assert(!shellHtml.includes('<geesome-slot'));
         assert(await membershipModels.publication_artifacts.findByPk(shellAsset),'literal owner assets are retained without traversing directories');
+
+		const bodyEndSettings = await membership.siteSettings(owner.id, 'snapshots');
+		const {version, enabled, registrationEnabled, googleClientId, postsEnabled} = bodyEndSettings;
+		const bodyEndHtml = '<script>window.creatorTagLoaded = true</script>';
+		const beforeBodyEnd = (await membership.resource('snapshots')).data.publication.sourceVersion;
+		await membership.saveSiteSettings(owner.id, 'snapshots', {version, enabled, registrationEnabled, googleClientId, postsEnabled, bodyEndHtml});
+		assert.equal((await membership.resource('snapshots')).data.publication.sourceVersion, beforeBodyEnd + 1);
+		await membership.runPublications();
+		const bodyEndSelection = await get('membership/site/');
+		const bodyEndPage = (await request(new URL(bodyEndSelection.headers.get('location')).pathname)).body;
+		assert(bodyEndPage.includes('id="site-body-end" type="application/json"'));
+		assert(!bodyEndPage.includes(bodyEndHtml));
+		const bodyEndAccount = (await request(new URL('account/', bodyEndSelection.headers.get('location')).pathname)).body;
+		assert(!bodyEndAccount.includes('site-body-end'));
+		await membership.saveSiteSettings(owner.id, 'snapshots', {version: version + 1, enabled, registrationEnabled, googleClientId, postsEnabled, bodyEndHtml: ''});
+		await membership.runPublications();
+		const clearedSelection = await get('membership/site/');
+		assert(!(await request(new URL(clearedSelection.headers.get('location')).pathname)).body.includes('site-body-end'));
 
 		const month = await membershipModels.options.findOne({where:{resourceId:'snapshots',period:'month'}});
 		const beforeTariff = (await membership.resource('snapshots')).data.publication;

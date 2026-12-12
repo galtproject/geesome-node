@@ -25,6 +25,9 @@ export default function siteSettings(app, M, group, owner, publicBrand, invalida
                 siteProblem(400, 'membership_presentation_invalid');
             }
         }
+		if (body?.bodyEndHtml !== undefined && (typeof body.bodyEndHtml !== 'string' || Buffer.byteLength(body.bodyEndHtml) > 32768)) {
+			siteProblem(400, 'membership_site_body_end_invalid');
+		}
 		if (!body || !Number.isSafeInteger(body.version) || body.version < 0
 			|| typeof body.enabled !== 'boolean' || typeof body.registrationEnabled !== 'boolean'
 			|| typeof body.postsEnabled !== 'boolean' || typeof body.googleClientId !== 'string'
@@ -40,7 +43,11 @@ export default function siteSettings(app, M, group, owner, publicBrand, invalida
 			googleClientId: settings?.googleClientId || '', registrationEnabled: settings?.registrationEnabled === true,
 			version: settings?.version || 0 };
 	}
-	async function write(row, body, transaction) {
+	async function ownerView(userId, row, settings) {
+		return {...view(row, settings), bodyEndHtml: row.data?.bodyEndHtml || '',
+			canEditBodyEndHtml: await app.isAdminCan(userId, CorePermissionName.AdminMembershipSiteBodyEnd)};
+	}
+	async function write(userId, row, body, transaction) {
 		const current = await M.site_settings.findByPk(row.id, { transaction, lock: transaction.LOCK.UPDATE });
 		if (body.version !== (current?.version || 0)) {
 			siteProblem(409, 'membership_site_version_conflict');
@@ -53,16 +60,21 @@ export default function siteSettings(app, M, group, owner, publicBrand, invalida
 		if (body.displayDescription !== undefined) {
 			body = {...body, displayDescription: body.displayDescription.trim()};
 		}
+		const previousBodyEnd = row.data?.bodyEndHtml || '';
+		const bodyEndHtml = body.bodyEndHtml?.trim() ?? previousBodyEnd;
+		if (bodyEndHtml !== previousBodyEnd) {
+			await app.checkUserCan(userId, CorePermissionName.AdminMembershipSiteBodyEnd);
+		}
 		const brandingChanged = JSON.stringify(publicBrand(row.data)) !== JSON.stringify(publicBrand(body));
-		await row.update({ postsEnabled: body.postsEnabled, data: {...publicBrand(body), ...(row.data?.publication ? {publication: row.data.publication} : {})} }, { transaction });
+		await row.update({ postsEnabled: body.postsEnabled, data: {...publicBrand(body), ...(bodyEndHtml ? {bodyEndHtml} : {}), ...(row.data?.publication ? {publication: row.data.publication} : {})} }, { transaction });
 		const values = { googleClientId: body.googleClientId, enabled: body.enabled,
 			registrationEnabled: body.registrationEnabled, version: body.version + 1 };
 		const settings = current ? await current.update(values, { transaction })
 			: await M.site_settings.create({ resourceId: row.id, ...values }, { transaction });
-		if (brandingChanged) {
+		if (brandingChanged || bodyEndHtml !== previousBodyEnd) {
 			await invalidateGroup(row.groupId, transaction);
 		}
-		return view(row, settings);
+		return ownerView(userId, row, settings);
 	}
 	return {
 		async resolveSite(host) {
@@ -75,12 +87,12 @@ export default function siteSettings(app, M, group, owner, publicBrand, invalida
 		},
 		async siteSettings(userId, id) {
 			const row = await owner(userId, id);
-			return view(row, await M.site_settings.findByPk(id));
+			return ownerView(userId, row, await M.site_settings.findByPk(id));
 		},
 		async saveSiteSettings(userId, id, body) {
 			await owner(userId, id);
 			validate(body);
-			if (Object.keys(body).some(key => !['version', 'enabled', 'googleClientId', 'registrationEnabled', 'postsEnabled', 'displayTitle', 'displayDescription', 'presentation', 'seo', 'coverUrl', 'avatarUrl', 'links', 'patreonUrl', 'legalLinks'].includes(key))) {
+			if (Object.keys(body).some(key => !['version', 'enabled', 'googleClientId', 'registrationEnabled', 'postsEnabled', 'displayTitle', 'displayDescription', 'presentation', 'seo', 'bodyEndHtml', 'canEditBodyEndHtml', 'coverUrl', 'avatarUrl', 'links', 'patreonUrl', 'legalLinks'].includes(key))) {
 				siteProblem(400, 'membership_site_invalid');
 			}
 			return sequelize.transaction(async transaction => {
@@ -89,7 +101,7 @@ export default function siteSettings(app, M, group, owner, publicBrand, invalida
 					siteProblem(403, 'owner_required');
 				}
 				await group(row);
-				return write(row, body, transaction);
+				return write(userId, row, body, transaction);
 			});
 		},
 		async provisionSite(userId, body) {
@@ -130,7 +142,7 @@ export default function siteSettings(app, M, group, owner, publicBrand, invalida
 					await M.options.bulkCreate(['month', 'halfyear'].map((period, i) => ({ id: randomUUID(), resourceId: row.id,
 						period, label: i ? '6 months' : '1 month', amountCents: i ? 2000 : 400, currency: 'USD', enabled: true, version: 1 })), { transaction });
 				}
-				return write(row, body, transaction);
+				return write(userId, row, body, transaction);
 			});
 		}
 	};

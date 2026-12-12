@@ -104,6 +104,9 @@ function notesFor(route: RouteRow, block: string): string[] {
         : routeLower === '/v1/user/payments/payout'
         ? 'bearer only; self req.user.id; UserGroupManagement and active key permission required; no browser cookie authorization'
         : 'bearer only; membership.owner checks group creator and UserGroupManagement; no browser cookie authorization');
+      if (route.method === 'POST' && ['/v1/membership/sites', '/v1/membership/admin/:resource/site'].includes(routeLower)) {
+        notes.add('changes to trusted bodyEndHtml require AdminMembershipSiteBodyEnd on account and active key');
+      }
     } else {
       notes.add(routeLower.startsWith('/v1/membership/site/:alias')
         ? 'membership HTTPS Host allowlist; declared public subgroup paths only; verified parent public snapshot CID; no reader/session selection; safe external GET/HEAD document navigation allowed; cross-site API fetches rejected; private no-store, Vary Cookie/Host'
