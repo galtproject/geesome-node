@@ -24,7 +24,7 @@ import {getOutboxMethods} from './outbox.js';
 import {getSourceMethods, isOwnedQueueGroup} from './sources.js';
 
 const networks = ['threads', 'instagram', 'reddit', 'twitter', 'rule34xxx', 'bluesky', 'discord', 'telegram', 'patreon', 'geesome', 'deviantart'];
-const statuses = ['queued', 'processing', 'posted', 'failed', 'needs_review', 'cancelled'];
+const statuses = ['queued', 'manual_ready', 'processing', 'posted', 'failed', 'needs_review', 'cancelled'];
 
 export default async function socNetPublishing(app: IGeesomeApp) {
 	app.checkModules(['api', 'database', 'group', 'asset']);
@@ -145,13 +145,13 @@ export function getModule(app: IGeesomeApp, {PublicationJob, PublicationDestinat
 			if (query.order !== undefined && query.order !== 'queue') {
 				throw problem(400, 'local_publication_order_invalid');
 			}
-			if (query.view !== undefined && !['queue', 'history'].includes(query.view)) {
+			if (query.view !== undefined && !['queue', 'manual', 'history'].includes(query.view)) {
 				throw problem(400, 'local_publication_view_invalid');
 			}
 			if (query.view !== undefined) {
-				where[Op.and] = [{status: {[Op.in]: query.view === 'history' ? ['posted', 'cancelled', 'failed'] : ['queued', 'processing', 'needs_review']}}];
+				where[Op.and] = [{status: {[Op.in]: query.view === 'manual' ? ['manual_ready'] : query.view === 'history' ? ['posted', 'cancelled', 'failed'] : ['queued', 'processing', 'needs_review']}}];
 			}
-			const order: Order = query.view === 'queue' ? [['scheduledAt', 'ASC'], ['id', 'ASC']]
+			const order: Order = ['queue', 'manual'].includes(query.view) ? [['scheduledAt', 'ASC'], ['id', 'ASC']]
 				: query.view === 'history' ? [['updatedAt', 'DESC'], ['id', 'DESC']]
 				: query.order === 'queue' ? [
 				[literal(`CASE WHEN "status" = 'queued' THEN 0 ELSE 1 END`), 'ASC'],
@@ -369,13 +369,44 @@ export function getModule(app: IGeesomeApp, {PublicationJob, PublicationDestinat
 				return {id: job.id, scheduledAt: job.scheduledAt, status: job.status};
 			});
 		},
+		async confirmManual(userId, jobId, input, clientId) {
+			assertKeys(input, ['remoteUrl', 'expectedUpdatedAt']);
+			const expected = scheduleInstant(input.expectedUpdatedAt);
+			const match = typeof input.remoteUrl === 'string' && /^https:\/\/x\.com\/([A-Za-z0-9_]{1,15})\/status\/([1-9]\d{0,19})$/.exec(input.remoteUrl);
+			if (!match) {
+				throw problem(400, 'local_publication_remote_url_invalid');
+			}
+			const remoteId = match[2];
+			return sequelize.transaction(async transaction => {
+				const job = await getOwnedJob(userId, jobId, transaction);
+				if (job.network !== 'twitter' || job.intentVersion !== 6 || (job.executionMode && job.executionMode !== 'client')
+					|| (job.destinationId && job.clientId !== clientId)) {
+					throw problem(403, 'local_publication_client_mismatch');
+				}
+				if (job.status === 'posted' && !job.claimToken && job.remoteUrl === input.remoteUrl) {
+					return plain(job);
+				}
+				if (job.status !== 'manual_ready' || job.updatedAt.getTime() !== expected.getTime()) {
+					throw problem(409, 'local_publication_result_conflict');
+				}
+				// Serialize confirmations of the same external post across different queue rows.
+				await sequelize.query('SELECT pg_advisory_xact_lock(hashtext(:key))', {
+					replacements: {key: `manual-twitter:${userId}:${remoteId}`}, transaction
+				});
+				if (await PublicationJob.findOne({where: {userId, network: 'twitter', status: 'posted', remoteId}, transaction})) {
+					throw problem(409, 'local_publication_result_conflict');
+				}
+				await job.update({status: 'posted', remoteId, remoteUrl: input.remoteUrl, confirmedAt: new Date(), error: null}, {transaction});
+				return plain(job);
+			});
+		},
 		async cancelJob(userId, jobId) {
 			return sequelize.transaction(async transaction => {
 				const job = await getOwnedJob(userId, jobId, transaction);
 				if (job.status === 'cancelled') {
 					return plain(job);
 				}
-				if (job.status !== 'queued') {
+				if (!['queued', 'manual_ready'].includes(job.status)) {
 					throw problem(409, 'local_publication_not_queued');
 				}
 				await job.update({status: 'cancelled'}, {transaction});

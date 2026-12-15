@@ -373,6 +373,29 @@ describe('local publication queue', function () {
 		assert.equal(saved.clientId, destination.clientId);
 		assert.equal(saved.status, 'queued');
 	});
+	it('isolates prepared jobs and records one manual link without any claim', async () => {
+		const profile = {...account, network: 'twitter'};
+		const job = await module.createJob(1, request(profile));
+		await models.PublicationJob.update({status: 'manual_ready'}, {where: {id: job.id}});
+		for (const view of ['queue', 'history']) assert.equal((await module.listJobs(1, {view})).length, 0);
+		const [ready] = await module.listJobs(1, {view: 'manual'});
+		const take = extra => module.claimJob(1, {intentVersion: 6, accounts: [profile], ...extra});
+		assert.equal(await take({}), null);
+		assert.equal(await take({jobId: job.id}), null);
+		const body = {expectedUpdatedAt: new Date(ready.updatedAt).toISOString(), remoteUrl: 'https://x.com/artist/status/123'};
+		const confirm = (extra = {}) => module.confirmManual(1, job.id, {...body, ...extra}, 'key:1');
+		await assert.rejects(confirm({expectedUpdatedAt: '2000-01-01T00:00Z'}), {status: 409});
+		await assert.rejects(confirm({remoteUrl: 'https://example.com/artist/status/123'}), {status: 400});
+		await assert.rejects(module.confirmManual(2, job.id, body, 'key:1'), {status: 404});
+		assert.equal((await confirm()).status, 'posted');
+		assert.equal((await confirm()).remoteId, '123');
+		await assert.rejects(confirm({remoteUrl: 'https://x.com/artist/status/456'}), {status: 409});
+		assert.equal((await module.listJobs(1, {view: 'history'}))[0].remoteUrl, body.remoteUrl);
+		const second = await module.createJob(1, request(profile));
+		await models.PublicationJob.update({status: 'manual_ready'}, {where: {id: second.id}});
+		const [other] = await module.listJobs(1, {view: 'manual'});
+		await assert.rejects(module.confirmManual(1, second.id, {...body, expectedUpdatedAt: other.updatedAt.toISOString()}, 'key:1'), {status: 409});
+	});
 	it('cancels only queued jobs and retains the original request identity', async () => {
 		const input = request();
 		const job = await module.createJob(1, input);
@@ -552,7 +575,7 @@ describe('local publication queue', function () {
 describe('local publication API authorization', () => {
 	it('requires publishing scope and user group permission on all operations', async () => {
 		const routes = new Map(), calls = [];
-		const module = Object.fromEntries(['rescheduleJob','editJob','publishNativeNow','updateDestinationSchedule','shuffleQueue','createJob','listJobs','claimJob','reportResult','cancelJob','compose','getOutbox','listSources','createSource','listDestinations','registerDestinations','claimDestinationJob','disableDestination','setupServerDestination','updateServerDestinationSettings','startDeviantArtOAuth','getDeviantArtOAuth','listDestinationGroups','createDestinationGroup','updateDestinationGroup'].map(name => [name, async (...args) => {calls.push(args); return null;} ]));
+		const module = Object.fromEntries(['confirmManual','rescheduleJob','editJob','publishNativeNow','updateDestinationSchedule','shuffleQueue','createJob','listJobs','claimJob','reportResult','cancelJob','compose','getOutbox','listSources','createSource','listDestinations','registerDestinations','claimDestinationJob','disableDestination','setupServerDestination','updateServerDestinationSettings','startDeviantArtOAuth','getDeviantArtOAuth','listDestinationGroups','createDestinationGroup','updateDestinationGroup'].map(name => [name, async (...args) => {calls.push(args); return null;} ]));
 		(module as any).asyncRequests = {get: async (owner, id) => {calls.push([Number(owner), id]); return {};}};
 		let permission = true;
 		registerApi({ms: {api: {
@@ -560,7 +583,7 @@ describe('local publication API authorization', () => {
 			onAuthorizedPost: (path, handler) => routes.set(`POST ${path}`, handler),
 			onAuthorizedGet: (path, handler) => routes.set(`GET ${path}`, handler)
 		}}, checkUserCan: async (userId, name) => {assert.equal(name, CorePermissionName.UserGroupManagement); if (!permission) {throw new Error('not_permitted');}}} as any, module as any);
-		assert.equal(routes.size, 54);
+		assert.equal(routes.size, 56);
 		for (const [path, handler] of routes.entries()) {
 			const req = {user: {id: 7}, apiKey: {id: 1, scopes: ['assets:write']}, body: {}, query: {}, params: {jobId: 1}};
 			await assert.rejects(handler(req, {send() {}, setHeader() {}}), {code: 'insufficient_scope'});
