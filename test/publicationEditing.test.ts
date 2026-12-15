@@ -67,6 +67,28 @@ describe('queued publication editing', function () {
 		const edited = await service.editJob(1, row.id, {...input(saved), imageStorageIds: ['OwnedImage'], text: 'Revision'});
 		assert.equal(edited.status, 'manual_ready');
 	});
+	it('recovers only an unchanged stale Twitter claim with positive unsent confirmation', async () => {
+		const row = await job({status: 'processing', processingAt: new Date(), claimToken: 'original',
+			payload: {text: 'Old', attachments: [{storageId: 'OwnedImage'}]}});
+		const body = {...input(row), imageStorageIds: ['OwnedImage'], claimToken: 'original', confirmedUnsent: true};
+		const recover = (extra = {}) => service.recoverManual(1, row.id, {...body, ...extra}, 'key:1');
+		await assert.rejects(recover(), {status: 409});
+		await row.update({processingAt: new Date(Date.now() - 16 * 60000)});
+		await assert.rejects(recover({confirmedUnsent: false}), {status: 400});
+		await assert.rejects(recover({claimToken: 'other'}), {status: 409});
+		await assert.rejects(recover({imageStorageIds: []}), {status: 400});
+		sourceHook = () => row.update({remoteId: '123'});
+		await assert.rejects(recover(), {status: 409});
+		sourceHook = null;
+		await row.update({remoteId: null});
+		const saved = await recover();
+		assert.equal(saved.status, 'manual_ready');
+		assert.equal(saved.claimToken, null);
+		assert.equal(saved.processingAt, null);
+		assert.equal(saved.payload.text, 'Edited');
+		assert.deepEqual(saved.payload.attachments, row.payload.attachments);
+		await assert.rejects(recover(), {status: 409});
+	});
 	it('rejects foreign, legacy, terminal and concurrently claimed jobs', async () => {
 		const row = await job();
 		await assert.rejects(service.editJob(2, row.id, input(row)), {status: 404});

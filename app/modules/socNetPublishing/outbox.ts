@@ -169,7 +169,14 @@ export function getOutboxMethods(app: IGeesomeApp, Job: any, helpers) {
 			...(sourceImageSet ? {sourceImageSet} : {}), scheduledAt: input.scheduledAt === undefined ? null : normalized.scheduledAt, postId: input.postId === undefined ? null : normalized.postId, ...(producer ? {producer} : {}), ...(input.groupId === undefined ? {} : {groupId: boundedInteger(input.groupId, 1, Number.MAX_SAFE_INTEGER)}), ...(input.mediaPolicy === undefined ? {} : {mediaPolicy: input.mediaPolicy})};
 	}
 	return {
-		async editJob(userId, jobId, input) {
+		async recoverManual(userId, jobId, input, clientId) {
+			const {claimToken, confirmedUnsent, ...edit} = input || {};
+			if (confirmedUnsent !== true || typeof claimToken !== 'string' || !claimToken || !clientId) {
+				throw problem(400, 'local_publication_input_invalid');
+			}
+			return this.editJob(userId, jobId, {...edit, prepareManual: true}, {claimToken, clientId});
+		},
+		async editJob(userId, jobId, input, recovery = undefined) {
 			if (!input || (input.prepareManual !== undefined && input.prepareManual !== true) ||
 				Object.keys(input).some(key => !['expected', 'text', 'imageStorageIds', 'tags', 'prepareManual'].includes(key)) ||
 				!input.expected || Object.keys(input.expected).some(key => !['payload', 'target'].includes(key)) || !input.expected.payload || !input.expected.target ||
@@ -184,10 +191,15 @@ export function getOutboxMethods(app: IGeesomeApp, Job: any, helpers) {
 			const identity = job => durableRequestHash({payload: job.payload, target: job.target});
 			const expected = durableRequestHash(input.expected);
 			const preparing = input.prepareManual === true;
-			const editableStatus = !preparing && original.status === 'manual_ready' ? 'manual_ready' : 'queued';
+			const editableStatus = recovery ? 'processing' : !preparing && original.status === 'manual_ready' ? 'manual_ready' : 'queued';
 			function assertEditable(job) {
 				if (!job || job.status !== editableStatus || job.intentVersion !== 6 || identity(job) !== expected) {
 					throw problem(409, 'local_publication_edit_conflict');
+				}
+				if (recovery && (job.claimToken !== recovery.claimToken || (job.destinationId && job.clientId !== recovery.clientId)
+					|| !job.processingAt || !(job.processingAt.getTime() <= Date.now() - 15 * 60000)
+					|| job.remoteId || job.remoteUrl || job.confirmedAt || job.error)) {
+					throw problem(409, 'local_publication_recovery_conflict');
 				}
 			}
 			assertEditable(original);
@@ -228,7 +240,8 @@ export function getOutboxMethods(app: IGeesomeApp, Job: any, helpers) {
 			return sequelize.transaction(async transaction => {
 				const job = await Job.findOne({where, transaction, lock: transaction.LOCK.UPDATE});
 				assertEditable(job);
-				await job.update({payload, target: request.destinations[0].target, ...(preparing ? {status: 'manual_ready'} : {})}, {transaction});
+				await job.update({payload, target: request.destinations[0].target, ...(preparing ? {status: 'manual_ready'} : {}),
+					...(recovery ? {claimToken: null, processingAt: null} : {})}, {transaction});
 				return (await jobViews([job]))[0];
 			});
 		},
