@@ -603,6 +603,28 @@ export default function registerApi(app: IGeesomeApp, module: ISocNetPublishingM
 		res.send({job: await module.editJob(req.user.id, req.params.jobId, req.body)});
 	});
 	/**
+	 * @api {post} /v1/user/social-publications/:jobId/reschedule Move a queued client job
+	 * @apiName LocalPublicationReschedule
+	 * @apiGroup LocalPublications
+	 * @apiUse ApiKey
+	 * @apiUse AuthErrors
+	 * @apiUse ValidationErrors
+	 * @apiDescription Requires publishing:local and group management. Only the owner can move a queued v6 client job. Preserves payload, route and request identity.
+	 * @apiParam {Number} jobId Owner job ID.
+	 * @apiBody {String} expectedScheduledAt Current ISO timestamp with timezone.
+	 * @apiBody {String} scheduledAt Future ISO timestamp with timezone.
+	 * @apiSuccess {Object} job ID, status and updated schedule.
+	 * @apiSuccessExample {json} Moved
+	 * {"job":{"id":1,"status":"queued","scheduledAt":"2030-01-02T12:00:00.000Z"}}
+	 * @apiError (400) InvalidSchedule Invalid timestamp or new time in the past.
+	 * @apiError (404) JobNotFound No owned job.
+	 * @apiError (409) ScheduleConflict Job ineligible or schedule changed.
+	 */
+	api.onAuthorizedPost('user/social-publications/:jobId/reschedule', async (req, res) => {
+		await authorize(req);
+		res.send({job: await module.rescheduleJob(req.user.id, req.params.jobId, req.body)});
+	});
+	/**
 	 * @api {post} /v1/user/social-publications/:jobId/cancel Cancel queued local publication
 	 * @apiName LocalPublicationCancel
 	 * @apiGroup LocalPublications

@@ -331,6 +331,48 @@ describe('local publication queue', function () {
 		assert.equal(listed.claimToken, job.claimToken);
 		assert.equal((await module.reportResult(1, job.id, {claimToken: listed.claimToken, status: 'posted', remoteId: 'confirmed'})).status, 'posted');
 	});
+	it('moves only the current owned queued schedule without replacing the job', async () => {
+		const input = request();
+		const job = await module.createJob(1, input);
+		const change = {expectedScheduledAt: input.scheduledAt, scheduledAt: '2099-01-01T10:00:00+01:00'};
+		const move = (body, owner = 1) => module.rescheduleJob(owner, job.id, body);
+		await assert.rejects(move(change, 2), {status: 404});
+		for (const scheduledAt of ['2099-02-30T12:00Z', '2099-01-01T12:00', input.scheduledAt]) {
+			await assert.rejects(move({...change, scheduledAt}), {status: 400});
+		}
+		await assert.rejects(move({...change, payload: {}}), {status: 400});
+		await move(change);
+		await assert.rejects(move(change), {status: 409});
+		const replay = await module.createJob(1, input);
+		assert.equal(replay.id, job.id);
+		assert.deepEqual(replay.payload, job.payload);
+		assert.equal(new Date(replay.scheduledAt).toISOString(), '2099-01-01T09:00:00.000Z');
+		assert.equal(await claim(), null);
+		await module.cancelJob(1, job.id);
+		await assert.rejects(move({...change, expectedScheduledAt: change.scheduledAt}), {status: 409});
+	});
+	it('accepts just one competing move and keeps the registered destination', async () => {
+		const destination = await register('key:900');
+		const job = await destinationJob(destination);
+		const other = new Sequelize({...databaseConfig, database: process.env.DATABASE_NAME || 'geesome_test', logging: false, define: {schema}} as any);
+		try {
+			const peer = getModule({ms: {}} as any, await createModels(other));
+			const expectedScheduledAt = new Date(job.scheduledAt).toISOString();
+			const moves = await Promise.allSettled([
+				module.rescheduleJob(1, job.id, {expectedScheduledAt, scheduledAt: '2099-01-01T10:00Z'}),
+				peer.rescheduleJob(1, job.id, {expectedScheduledAt, scheduledAt: '2099-01-01T11:00Z'})
+			]);
+			assert.equal(moves.filter(move => move.status === 'fulfilled').length, 1);
+			const failed = moves.find(move => move.status === 'rejected');
+			assert.equal(failed.reason.status, 409);
+		} finally {
+			await other.close();
+		}
+		const saved = await models.PublicationJob.findByPk(job.id);
+		assert.equal(saved.destinationId, destination.id);
+		assert.equal(saved.clientId, destination.clientId);
+		assert.equal(saved.status, 'queued');
+	});
 	it('cancels only queued jobs and retains the original request identity', async () => {
 		const input = request();
 		const job = await module.createJob(1, input);
@@ -510,7 +552,7 @@ describe('local publication queue', function () {
 describe('local publication API authorization', () => {
 	it('requires publishing scope and user group permission on all operations', async () => {
 		const routes = new Map(), calls = [];
-		const module = Object.fromEntries(['editJob','publishNativeNow','updateDestinationSchedule','shuffleQueue','createJob','listJobs','claimJob','reportResult','cancelJob','compose','getOutbox','listSources','createSource','listDestinations','registerDestinations','claimDestinationJob','disableDestination','setupServerDestination','updateServerDestinationSettings','startDeviantArtOAuth','getDeviantArtOAuth','listDestinationGroups','createDestinationGroup','updateDestinationGroup'].map(name => [name, async (...args) => {calls.push(args); return null;} ]));
+		const module = Object.fromEntries(['rescheduleJob','editJob','publishNativeNow','updateDestinationSchedule','shuffleQueue','createJob','listJobs','claimJob','reportResult','cancelJob','compose','getOutbox','listSources','createSource','listDestinations','registerDestinations','claimDestinationJob','disableDestination','setupServerDestination','updateServerDestinationSettings','startDeviantArtOAuth','getDeviantArtOAuth','listDestinationGroups','createDestinationGroup','updateDestinationGroup'].map(name => [name, async (...args) => {calls.push(args); return null;} ]));
 		(module as any).asyncRequests = {get: async (owner, id) => {calls.push([Number(owner), id]); return {};}};
 		let permission = true;
 		registerApi({ms: {api: {
@@ -518,7 +560,7 @@ describe('local publication API authorization', () => {
 			onAuthorizedPost: (path, handler) => routes.set(`POST ${path}`, handler),
 			onAuthorizedGet: (path, handler) => routes.set(`GET ${path}`, handler)
 		}}, checkUserCan: async (userId, name) => {assert.equal(name, CorePermissionName.UserGroupManagement); if (!permission) {throw new Error('not_permitted');}}} as any, module as any);
-		assert.equal(routes.size, 52);
+		assert.equal(routes.size, 54);
 		for (const [path, handler] of routes.entries()) {
 			const req = {user: {id: 7}, apiKey: {id: 1, scopes: ['assets:write']}, body: {}, query: {}, params: {jobId: 1}};
 			await assert.rejects(handler(req, {send() {}, setHeader() {}}), {code: 'insufficient_scope'});
