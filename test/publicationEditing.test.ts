@@ -55,6 +55,18 @@ describe('queued publication editing', function () {
 		}
 		await assert.rejects(service.editJob(1, first.id, input(first)), {code: 'local_publication_edit_conflict'});
 	});
+	it('atomically prepares a caption with exactly the inspected media and keeps edits manual', async () => {
+		const row = await job({payload: {text: 'Old', attachments: [{storageId: 'OwnedImage'}]}});
+		const prepare = {...input(row), prepareManual: true, imageStorageIds: ['OwnedImage']};
+		await assert.rejects(service.editJob(1, row.id, {...prepare, imageStorageIds: []}), {status: 400});
+		await assert.rejects(service.editJob(1, row.id, {...prepare, text: ' '}), {status: 400});
+		const saved = await service.editJob(1, row.id, prepare);
+		assert.equal(saved.status, 'manual_ready');
+		assert.deepEqual(saved.payload.attachments, row.payload.attachments);
+		await assert.rejects(service.editJob(1, row.id, prepare), {status: 409});
+		const edited = await service.editJob(1, row.id, {...input(saved), imageStorageIds: ['OwnedImage'], text: 'Revision'});
+		assert.equal(edited.status, 'manual_ready');
+	});
 	it('rejects foreign, legacy, terminal and concurrently claimed jobs', async () => {
 		const row = await job();
 		await assert.rejects(service.editJob(2, row.id, input(row)), {status: 404});

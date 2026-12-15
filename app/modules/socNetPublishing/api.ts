@@ -507,11 +507,11 @@ export default function registerApi(app: IGeesomeApp, module: ISocNetPublishingM
 	 * @apiQuery {Number{0-1000000}} [offset=0] Page offset.
 	 * @apiQuery {String="threads","instagram","reddit","twitter","rule34xxx","bluesky","discord","telegram","patreon","deviantart"} [network] Filter a single network before pagination, intersected with owner and source filters.
 	 * @apiQuery {Number} [destinationId] Filter a single destination before pagination, intersected with ownership.
-	 * @apiQuery {String="queued","processing","posted","failed","needs_review","cancelled"} [status] Filter.
+	 * @apiQuery {String="queued","manual_ready","processing","posted","failed","needs_review","cancelled"} [status] Filter.
 	 * @apiQuery {String} [groupIds] Comma-separated distinct positive group IDs (maximum 100), intersected with owner filters. Empty selects no jobs.
 	 * @apiQuery {String} [composeKey] Exact owner-scoped compose key (1–128 identifier characters) for read-only lost-response recovery.
 	 * @apiQuery {String} [ids] Comma-separated distinct positive job IDs (1–100), always intersected with authenticated owner/status filters.
-	 * @apiQuery {String="queue","history"} [view] Queue: queued/processing/needs_review by scheduledAt/id ascending. History: posted/cancelled/failed by updatedAt/id descending. Applied before pagination and intersected with all filters; overrides order.
+	 * @apiQuery {String="queue","manual","history"} [view] Manual: manual_ready by scheduledAt/id ascending. Queue: queued/processing/needs_review by scheduledAt/id ascending. History: posted/cancelled/failed by updatedAt/id descending. Applied before pagination and intersected with all filters; overrides order.
 	 * @apiQuery {String="queue"} [order] Sending order before pagination; omitted preserves newest-created order.
 	 * @apiSuccess {Object[]} jobs Owner jobs with source groupId; newest creation by default. With order=queue, queued jobs first by scheduledAt/id ascending, then other statuses by scheduledAt/id descending.
 	 */
@@ -589,8 +589,9 @@ export default function registerApi(app: IGeesomeApp, module: ISocNetPublishingM
 	 * @apiUse ApiKey
 	 * @apiUse AuthErrors
 	 * @apiUse ValidationErrors
-	 * @apiDescription Requires publishing:local, assets:write and group management. Owner/private source only. Changes a single queued job; preserves routing, schedule and original request receipts. Media prepared before row lock; stale/claimed/legacy jobs return 409. Legacy namespace supported.
+	 * @apiDescription Requires publishing:local, assets:write and group management. Owner/private source only. Changes a single queued or manual_ready job; preserves routing, schedule and original request receipts. Media prepared before row lock; stale/claimed/legacy jobs return 409. Legacy namespace supported.
 	 * @apiParam {Number} jobId Owned queued job.
+	 * @apiBody {Boolean} [prepareManual] Set true to move a queued client Twitter image job to manual_ready with a nonempty caption and unchanged media. Regular edits preserve status.
 	 * @apiBody {Object} expected Exact original payload and target snapshot.
 	 * @apiBody {String} text New text (up to 40000, provider limits apply).
 	 * @apiBody {String[]} imageStorageIds Owned image references, in display order.
@@ -625,13 +626,36 @@ export default function registerApi(app: IGeesomeApp, module: ISocNetPublishingM
 		res.send({job: await module.rescheduleJob(req.user.id, req.params.jobId, req.body)});
 	});
 	/**
+	 * @api {post} /v1/user/social-publications/:jobId/confirm-manual Record a manually published X post
+	 * @apiName ConfirmManualPublication
+	 * @apiGroup LocalPublications
+	 * @apiUse ApiKey
+	 * @apiUse AuthErrors
+	 * @apiUse ValidationErrors
+	 * @apiDescription Requires publishing:local and group management. Owner and registered client only. Records the owner's supplied link without contacting X. Exact retries are safe.
+	 * @apiParam {Number} jobId Prepared Twitter job ID.
+	 * @apiBody {String} expectedUpdatedAt ISO timestamp from the reviewed job.
+	 * @apiBody {String} remoteUrl Canonical https://x.com/handle/status/id permalink.
+	 * @apiSuccess {Object} job Posted job.
+	 * @apiSuccessExample {json} Recorded
+	 * {"job":{"id":1,"status":"posted","remoteId":"123","remoteUrl":"https://x.com/demo/status/123"}}
+	 * @apiError (400) InvalidLink Invalid permalink or timestamp.
+	 * @apiError (403) ClientMismatch Wrong client or job type.
+	 * @apiError (404) JobNotFound No owned job.
+	 * @apiError (409) ResultConflict Stale review or duplicate link.
+	 */
+	api.onAuthorizedPost('user/social-publications/:jobId/confirm-manual', async (req, res) => {
+		await authorize(req);
+		res.send({job: await module.confirmManual(req.user.id, req.params.jobId, req.body, publicationClientId(req.apiKey))});
+	});
+	/**
 	 * @api {post} /v1/user/social-publications/:jobId/cancel Cancel queued local publication
 	 * @apiName LocalPublicationCancel
 	 * @apiGroup LocalPublications
 	 * @apiUse ApiKey
 	 * @apiUse AuthErrors
 	 * @apiUse ValidationErrors
-	 * @apiDescription Requires publishing:local and ownership. Only queued jobs cancel. Repeated cancellation is harmless; processing/sent work cannot be cancelled. The idempotency key remains reserved.
+	 * @apiDescription Requires publishing:local and ownership. Only queued and manual_ready jobs cancel. Repeated cancellation is harmless; processing/sent work cannot be cancelled. The idempotency key remains reserved.
 	 * @apiParam {Number} jobId Owner job ID.
 	 * @apiSuccess {Object} job Cancelled job.
 	 * @apiError (409) LocalPublicationNotQueued Job has already been claimed or completed.
