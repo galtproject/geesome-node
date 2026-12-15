@@ -170,7 +170,8 @@ export function getOutboxMethods(app: IGeesomeApp, Job: any, helpers) {
 	}
 	return {
 		async editJob(userId, jobId, input) {
-			if (!input || Object.keys(input).some(key => !['expected', 'text', 'imageStorageIds', 'tags'].includes(key)) ||
+			if (!input || (input.prepareManual !== undefined && input.prepareManual !== true) ||
+				Object.keys(input).some(key => !['expected', 'text', 'imageStorageIds', 'tags', 'prepareManual'].includes(key)) ||
 				!input.expected || Object.keys(input.expected).some(key => !['payload', 'target'].includes(key)) || !input.expected.payload || !input.expected.target ||
 				!Array.isArray(input.tags) || input.tags.length > 100 || input.tags.some(tag => typeof tag !== 'string' || !tag.trim() || tag.length > 100 || /[\x00-\x1f]/.test(tag))) {
 				throw problem(400, 'local_publication_input_invalid');
@@ -182,8 +183,10 @@ export function getOutboxMethods(app: IGeesomeApp, Job: any, helpers) {
 			}
 			const identity = job => durableRequestHash({payload: job.payload, target: job.target});
 			const expected = durableRequestHash(input.expected);
+			const preparing = input.prepareManual === true;
+			const editableStatus = !preparing && original.status === 'manual_ready' ? 'manual_ready' : 'queued';
 			function assertEditable(job) {
-				if (!job || job.status !== 'queued' || job.intentVersion !== 6 || identity(job) !== expected) {
+				if (!job || job.status !== editableStatus || job.intentVersion !== 6 || identity(job) !== expected) {
 					throw problem(409, 'local_publication_edit_conflict');
 				}
 			}
@@ -210,6 +213,10 @@ export function getOutboxMethods(app: IGeesomeApp, Job: any, helpers) {
 			validatePreparedPublication(request);
 			const sameImages = JSON.stringify(input.imageStorageIds) === JSON.stringify((original.payload.attachments || []).map(item => item.storageId));
 			let payload = {...original.payload, text: input.text};
+			if (preparing && (original.network !== 'twitter' || (original.executionMode && original.executionMode !== 'client')
+				|| !sameImages || !input.imageStorageIds.length || !input.text.trim())) {
+				throw problem(400, 'local_publication_input_invalid');
+			}
 			if (!sameImages) {
 				const contents = await images(userId, input.imageStorageIds);
 				const prepared = await prepareImages(userId, contents, [destination]);
@@ -221,7 +228,7 @@ export function getOutboxMethods(app: IGeesomeApp, Job: any, helpers) {
 			return sequelize.transaction(async transaction => {
 				const job = await Job.findOne({where, transaction, lock: transaction.LOCK.UPDATE});
 				assertEditable(job);
-				await job.update({payload, target: request.destinations[0].target}, {transaction});
+				await job.update({payload, target: request.destinations[0].target, ...(preparing ? {status: 'manual_ready'} : {})}, {transaction});
 				return (await jobViews([job]))[0];
 			});
 		},
