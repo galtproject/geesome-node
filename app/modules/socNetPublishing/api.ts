@@ -626,6 +626,31 @@ export default function registerApi(app: IGeesomeApp, module: ISocNetPublishingM
 		res.send({job: await module.rescheduleJob(req.user.id, req.params.jobId, req.body)});
 	});
 	/**
+	 * @api {post} /v1/user/social-publications/:jobId/recover-manual Recover interrupted Twitter publication
+	 * @apiName RecoverManualPublication
+	 * @apiGroup LocalPublications
+	 * @apiUse ApiKey
+	 * @apiUse AuthErrors
+	 * @apiUse ValidationErrors
+	 * @apiDescription Requires publishing:local, assets:write and group management. Original client only. Moves an unsent processing image job older than 15 minutes to manual_ready without sending.
+	 * @apiParam {Number} jobId Owned processing Twitter job.
+	 * @apiBody {String} claimToken Original local reservation token.
+	 * @apiBody {Boolean} confirmedUnsent Must be true after verifying no submission.
+	 * @apiBody {Object} expected Inspected payload and target.
+	 * @apiBody {String} text New caption.
+	 * @apiBody {String[]} imageStorageIds Unchanged image IDs in order.
+	 * @apiBody {String[]} tags Empty array.
+	 * @apiSuccess {Object} job Prepared job with claim cleared.
+	 * @apiSuccessExample {json} Recovered
+	 * {"job":{"id":1,"status":"manual_ready","claimToken":null,"processingAt":null}}
+	 * @apiError (409) RecoveryConflict Changed, recent or ineligible claim.
+	 */
+	api.onAuthorizedPost('user/social-publications/:jobId/recover-manual', async (req, res) => {
+		await authorize(req);
+		requireIntegrationScopes(req.apiKey, ['assets:write']);
+		res.send({job: await module.recoverManual(req.user.id, req.params.jobId, req.body, publicationClientId(req.apiKey))});
+	});
+	/**
 	 * @api {post} /v1/user/social-publications/:jobId/confirm-manual Record a manually published X post
 	 * @apiName ConfirmManualPublication
 	 * @apiGroup LocalPublications
