@@ -352,6 +352,23 @@ export function getModule(app: IGeesomeApp, {PublicationJob, PublicationDestinat
 				return plain(job);
 			});
 		},
+		async rescheduleJob(userId, jobId, input) {
+			assertKeys(input, ['expectedScheduledAt', 'scheduledAt']);
+			const expected = scheduleInstant(input.expectedScheduledAt);
+			const scheduledAt = scheduleInstant(input.scheduledAt);
+			return sequelize.transaction(async transaction => {
+				const job = await getOwnedJob(userId, jobId, transaction);
+				if (job.status !== 'queued' || job.intentVersion !== 6 || (job.executionMode && job.executionMode !== 'client')
+					|| job.scheduledAt.getTime() !== expected.getTime()) {
+					throw problem(409, 'local_publication_schedule_conflict');
+				}
+				if (scheduledAt.getTime() <= now()) {
+					throw problem(400, 'local_publication_schedule_invalid');
+				}
+				await job.update({scheduledAt}, {transaction});
+				return {id: job.id, scheduledAt: job.scheduledAt, status: job.status};
+			});
+		},
 		async cancelJob(userId, jobId) {
 			return sequelize.transaction(async transaction => {
 				const job = await getOwnedJob(userId, jobId, transaction);
@@ -651,6 +668,13 @@ function plain(job) {
 	delete value.serverAccountId;
 	delete value.userId;
 	return value;
+}
+function scheduleInstant(value: unknown): Date {
+	if (typeof value !== 'string' || !/^\d{4}-\d\d-\d\dT(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,3})?)?(?:Z|[+-]\d\d:\d\d)$/.test(value)
+		|| !Number.isFinite(Date.parse(value)) || new Date(value.slice(0, 10)).toISOString().slice(0, 10) !== value.slice(0, 10)) {
+		throw problem(400, 'local_publication_schedule_invalid');
+	}
+	return new Date(value);
 }
 function assertKeys(value, allowed) {
 	if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).some(key => !allowed.includes(key))) {
