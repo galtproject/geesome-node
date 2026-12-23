@@ -1,0 +1,149 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="880" viewBox="0 0 1120 880" role="img" aria-labelledby="title description">
+  <title id="title">GeeSome Node · Clients and peers</title>
+  <desc id="description">Browsers, a desktop client and an API integration connect to a shared GeeSome node. A personal node and a community node serve their own clients. Each node has a separate database. IPFS peers exchange public content by CID.</desc>
+  <defs>
+    <linearGradient id="background" x2="1" y2="1">
+      <stop stop-color="#211c3a"/><stop offset="1" stop-color="#10121f"/>
+    </linearGradient>
+    <radialGradient id="halo">
+      <stop stop-color="#8f6dfc" stop-opacity=".25"/><stop offset="1" stop-color="#775cf2" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r="1" fill="#b9a7ee" opacity=".14"/>
+    </pattern>
+    <style>
+      text {font:20px Arial,sans-serif;fill:#f9f8ff}
+      .label {font:bold 16px monospace;letter-spacing:1.6px}
+      .heading {font:bold 26px Arial,sans-serif}
+      .note {font:18px Arial,sans-serif;fill:#d7d4e9}
+      .violet {fill:#c5afff}
+      .client {fill:none;stroke:currentColor;stroke-width:2.5}
+      .edge {fill:none;stroke:#b599ff;stroke-width:2.5;stroke-dasharray:7 6}
+      .mesh {fill:none;stroke:#ab98fa;stroke-width:2;stroke-dasharray:7 6;stroke-linejoin:round}
+      .mint {color:#68e0cf}
+      .gold {color:#ffc77e}
+      .blue {color:#8cbeff}
+    </style>
+    <g id="layers" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round">
+      <path d="M0 10 20 0 40 10 20 20Z M0 18 20 28 40 18 M0 26 20 36 40 26"/>
+    </g>
+    <g id="db" fill="none" stroke="currentColor" stroke-width="2.2">
+      <ellipse cy="-10" rx="13" ry="5"/>
+      <path d="M-13-10v20a13 5 0 0 0 26 0v-20 M-13 0a13 5 0 0 0 26 0"/>
+    </g>
+    <g id="server" stroke="currentColor" stroke-width="2.2" fill="#17192c">
+      <rect x="-21" y="-19" width="42" height="16" rx="4"/><rect x="-21" y="3" width="42" height="16" rx="4"/>
+      <path d="M-14-11h14m-14 22H0"/><circle cx="13" cy="-11" r="1.6"/><circle cx="13" cy="11" r="1.6"/>
+    </g>
+    <g id="screen">
+      <rect x="-39" y="-27" width="78" height="52" rx="6" fill="#23253f" stroke="currentColor" stroke-width="2.6"/>
+      <path d="M-38-14h76" stroke="currentColor" opacity=".6"/>
+      <path d="M-31-20h1m6 0h1m6 0h1" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+      <rect x="-30" y="-6" width="18" height="22" rx="3" fill="currentColor" opacity=".42"/>
+      <path d="M-5-3h34M-5 5h24M-5 13h29" stroke="currentColor" opacity=".85" stroke-width="3"/>
+    </g>
+    <g id="laptop">
+      <use href="#screen"/><path d="M-49 26h98l-6 6h-86z" fill="currentColor"/>
+    </g>
+    <g id="phone" stroke="currentColor">
+      <rect x="-18" y="-31" width="36" height="64" rx="7" stroke-width="2.5" fill="#23253f"/>
+      <path d="M-5-25H5M-10 10h20M-10 16H5M-4 27H4" stroke-width="2.6" stroke-linecap="round"/>
+      <rect x="-11" y="-16" width="22" height="19" rx="3" fill="currentColor" opacity=".5"/>
+    </g>
+    <g id="terminal" stroke="currentColor" fill="#23253f" stroke-width="2.6">
+      <rect x="-34" y="-25" width="68" height="52" rx="6"/>
+      <path d="M-34-12h68M-21-19h2m5 0h2M-18-2l10 9-10 9M-2 16h17" fill="none" stroke-linecap="round"/>
+    </g>
+    <g id="port">
+      <circle r="8" fill="#131427" stroke="currentColor" stroke-width="2.5"/><circle r="3" fill="currentColor"/>
+    </g>
+    <g id="block" stroke="#dccfff" stroke-width="2.3" stroke-linejoin="round">
+      <path d="M0-22 21-11 0 1-21-11Z" fill="#baa4ff"/>
+      <path d="M-21-11 0 1V24L-21 12Z" fill="#7250c7"/>
+      <path d="M21-11 0 1V24L21 12Z" fill="#453285"/>
+    </g>
+    <g id="peer">
+      <circle r="28" fill="#292146" stroke="#9780d3" stroke-width="2"/>
+      <use href="#block" transform="scale(.68)"/>
+    </g>
+  </defs>
+
+  <rect width="1120" height="880" rx="22" fill="url(#background)"/>
+  <rect width="1120" height="880" rx="22" fill="url(#grid)"/>
+  <circle cx="565" cy="435" r="343" fill="url(#halo)"/>
+  <use href="#layers" x="42" y="33" color="#c5afff"/>
+  <text x="100" y="60" class="heading">GeeSome Node</text>
+  <text x="1078" y="57" class="label violet" text-anchor="end">NETWORK  /  CLIENTS &amp; PEERS</text>
+  <path d="M40 89H1080M40 796H1080" stroke="#4a4165"/>
+
+  <!-- API connections terminate at the selected node. -->
+  <g class="mint">
+    <path class="client" d="M104 239V258Q104 274 120 274H170Q185 274 185 292V320 M280 239V258Q280 274 264 274H201Q185 274 185 292 M104 629V610Q104 594 120 594H170Q185 594 185 577V550 M280 629V610Q280 594 264 594H201Q185 594 185 577"/>
+    <use href="#laptop" x="104" y="166"/><use href="#phone" x="280" y="166"/>
+    <use href="#screen" x="104" y="670"/><path class="client" d="M104 695v10m-19 0h38"/>
+    <use href="#terminal" x="280" y="670"/>
+    <rect x="34" y="320" width="302" height="230" rx="18" fill="#142831" stroke="#54b5ab" stroke-width="2"/>
+    <use href="#port" x="185" y="320"/><use href="#port" x="185" y="550"/>
+    <use href="#server" x="78" y="367"/>
+    <text x="116" y="375" class="heading">Shared node</text>
+    <path d="M56 400H314" stroke="#337372"/>
+    <text x="59" y="435" class="label" style="fill:#68e0cf">GEESOME API</text>
+    <text x="59" y="466">Publish a public group</text>
+    <use href="#db" x="72" y="510"/>
+    <text x="100" y="517" class="note">Local PostgreSQL</text>
+  </g>
+  <g text-anchor="middle">
+    <text x="104" y="225">Web app</text><text x="280" y="225">Mobile web</text>
+    <text x="104" y="739">Desktop client</text><text x="280" y="739">API client</text>
+  </g>
+
+  <g class="gold">
+    <use href="#laptop" x="939" y="154"/>
+    <text x="939" y="211" text-anchor="middle">Reader’s browser</text>
+    <path class="client" d="M939 225v27"/>
+    <rect x="796" y="252" width="286" height="160" rx="18" fill="#2c2330" stroke="#ce965e" stroke-width="2"/>
+    <use href="#port" x="939" y="252"/>
+    <use href="#server" x="837" y="293"/>
+    <text x="873" y="301" class="heading">Personal node</text>
+    <path d="M817 323h244" stroke="#865d41"/>
+    <text x="820" y="354">Import a group by CID</text>
+    <use href="#db" x="833" y="383"/><text x="861" y="390" class="note">Local PostgreSQL</text>
+  </g>
+  <g class="blue">
+    <rect x="796" y="458" width="286" height="160" rx="18" fill="#192a42" stroke="#699bd5" stroke-width="2"/>
+    <use href="#server" x="837" y="499"/>
+    <text x="873" y="507" style="font:bold 23px Arial,sans-serif">Community node</text>
+    <path d="M817 529h244" stroke="#3b5f89"/>
+    <text x="820" y="560">Share files and posts</text>
+    <use href="#db" x="833" y="589"/><text x="861" y="596" class="note">Local PostgreSQL</text>
+    <path class="client" d="M939 618v15Q939 648 924 648H882Q864 648 864 668 M939 633Q939 648 954 648H996Q1014 648 1014 668"/>
+    <use href="#port" x="939" y="618"/>
+    <use href="#laptop" x="864" y="711"/><use href="#phone" x="1014" y="711"/>
+    <text x="864" y="769" text-anchor="middle">Web app</text><text x="1014" y="769" text-anchor="middle">Mobile web</text>
+  </g>
+
+  <!-- The peer links surround the label. No central routing service. -->
+  <path class="edge" d="M336 413L426 332 M336 457L426 538 M704 332H796 M704 538H796"/>
+  <g color="#c5afff">
+    <use href="#port" x="336" y="413"/><use href="#port" x="336" y="457"/>
+    <use href="#port" x="796" y="332"/><use href="#port" x="796" y="538"/>
+  </g>
+  <path class="mesh" d="M565 233L704 332V538L565 637 426 538V332Z M426 332H704 M426 538H704"/>
+  <use href="#peer" x="565" y="233"/>
+  <use href="#peer" x="426" y="332"/>
+  <use href="#peer" x="704" y="332"/>
+  <use href="#peer" x="426" y="538"/>
+  <use href="#peer" x="704" y="538"/>
+  <use href="#peer" x="565" y="637"/>
+  <g text-anchor="middle">
+    <text x="565" y="415" class="heading violet">IPFS network</text>
+    <text x="565" y="451" class="note">Files and manifests</text>
+    <text x="565" y="477" class="note">addressed by CID</text>
+  </g>
+  <path class="client" stroke="#68e0cf" d="M58 838h62" color="#68e0cf"/>
+  <text x="137" y="844" class="note">Client API connection</text>
+  <path class="edge" d="M404 838h62"/>
+  <text x="482" y="844" class="note">IPFS peer connection</text>
+  <use href="#db" x="791" y="838" color="#c5afff"/>
+  <text x="819" y="844" class="note">Node-local data</text>
+</svg>
