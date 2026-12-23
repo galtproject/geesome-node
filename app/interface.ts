@@ -41,6 +41,25 @@ import {
   IUserLimit, UserLimitName
 } from "./modules/database/interface.js";
 
+type ContentHookArguments = [userId: number, content: IContent, options: object];
+type PostHookArguments = [userId: number, postId: number];
+
+/** Extend this interface when adding a new hook to a feature module. */
+export interface HookArguments {
+  beforeUserRegistering: [userId: null, user: IUserInput, options: {checkMessage: string}];
+  afterUserRegistering: [userId: number, user: IUserInput];
+  beforeEntityManifestStore: [userId: number, entity: string, record: object, manifest: object];
+  beforeContentAdding: ContentHookArguments;
+  afterContentAdding: ContentHookArguments;
+  existsContentAdding: ContentHookArguments;
+  getStorageResponseHeaders: [storageId: string];
+  isStorageIdAllowed: [storageId: string];
+  canCreatePostInGroup: [userId: number, groupId: number];
+  afterPostManifestUpdate: PostHookArguments;
+  afterPrivatePostManifestUpdate: PostHookArguments;
+  getForeignAccountAuthorizationProvider: [];
+}
+
 export interface IGeesomeApp {
   config: any;
   events: GeesomeEmitter;
@@ -99,8 +118,14 @@ export interface IGeesomeApp {
 
   updateApiKey(userId, id, updateData): Promise<void>;
 
+  getApiKeyId(apiKey): Promise<number>;
+
+  /** @deprecated Use getApiKeyId instead. */
   getApyKeyId(apiKey): Promise<number>;
 
+  getUserApiKeyById(userId, apiKeyId): Promise<IUserApiKey>;
+
+  /** @deprecated Use getUserApiKeyById instead. */
   getUserApyKeyById(userId, apiKeyId): Promise<IUserApiKey>;
 
   getUserByApiToken(apiKey): Promise<{user: IUser | null, apiKey: IUserApiKey | null}>;
@@ -133,13 +158,10 @@ export interface IGeesomeApp {
 
   decryptTextWithAppPass(text): Promise<string>;
 
-  // getPreviewContentData()
+  callHook<K extends keyof HookArguments>(callFromModule: string, name: K, args: HookArguments[K]): Promise<any[]>;
 
-  callHook(callFromModule, name, args): Promise<any>;
+  callHookCheckAllowed<K extends keyof HookArguments>(callFromModule: string, name: K, args: HookArguments[K]): Promise<boolean>;
 
-  callHookCheckAllowed(callFromModule, name, args): Promise<boolean>;
-
-  //TODO: define interface
   getPeers(topic): Promise<any>;
 
   getBootNodes(userId, type?): Promise<string[]>;
@@ -248,8 +270,20 @@ export interface IInvitesListResponse {
   total: number;
 }
 
+export interface IUserApiKeySummary {
+  id: number;
+  title: string | null;
+  type: string | null;
+  scopes: string[];
+  createdAt: Date | null;
+  updatedAt: Date | null;
+  lastUsedAt: Date | null;
+  expiresAt: Date | null;
+  revoked: boolean;
+}
+
 export interface IUserApiKeysListResponse {
-  list: IUserApiKey[];
+  list: IUserApiKeySummary[];
   total: number;
 }
 
