@@ -11,7 +11,7 @@ Each destination gets a job with its own status and execution time.
 [![Two paths through GeeSome Node. Public manifest updates trigger hooks. Scheduled posts create jobs for a server worker or a client on the owner’s device.](./architecture.svg)](./architecture.svg)
 
 Solid arrows show calls within the application. Dashed arrows show work that
-an executor can claim later. [Open the full diagram](./architecture.svg).
+an executor can claim later.
 
 [Application entry point](./index.ts) · [Configuration](./config.ts) ·
 [TypeScript contract](./interface.ts) · [Module directory](../docs/modules.md)
