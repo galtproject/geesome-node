@@ -220,6 +220,7 @@ describe("app", function () {
 
 		try {
 			assert.equal(await app.getUserLimitRemained(testUser.id, UserLimitName.SaveContentSize), 1000);
+			// @ts-expect-error Exercise an unknown hook from an untyped caller.
 			assert.equal(await app.callHookCheckAllowed('app', 'missingHook', []), false);
 			assert.deepEqual(await app.getDataStructure(objectStorageId), {foo: 'quiet'});
 		} finally {
