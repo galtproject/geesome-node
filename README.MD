@@ -84,13 +84,30 @@ GeeSome Node can be used:
 - to share the uploaded content in any form (blog, playlist, file, folder)
 - to create groups and, after frontend E2EE work is complete, communicate with your friends in secure chats
 
-## GeeSome Scheme
-![GeeSome-Scheme](https://user-images.githubusercontent.com/4842007/68893921-d912cf00-072e-11ea-8fe4-7d2937f32342.png)
+## How GeeSome nodes share a public group
 
-You can run personal or public GeeSome node. It used for storing files, manage entities and prepare content for publishing.
-Also because of IPNS updates issues - GeeSome node have IPNS caching based on signed PubSub events. 
-Also there is an [issue](https://github.com/galtproject/geesome-node/issues/115) about IPNS keys of user. 
-Currently its storing in GeeSome node, but need to improve it.
+You can run your own GeeSome node or use a shared one. Either can publish and
+import public groups. In this example, an author publishes on a shared node
+and a reader opens the group on a personal node.
+
+![The shared node publishes a group manifest to IPFS. The personal node fetches it by content ID and imports the posts. Each node has its own PostgreSQL database.](./network.svg)
+
+**Publish.** When a post changes, the [publishing node](./app/modules/group/index.ts)
+saves a new group manifest, a snapshot that lists the group's published posts.
+Each version has its own content identifier (CID). The node updates the
+group's stable ID to point to the new CID.
+
+**Import.** Given the CID, [another node](./app/modules/remoteGroup/docs/overview.md)
+can fetch the manifest from IPFS and import the posts into its own database.
+The two nodes do not need a shared database or a direct connection to each other.
+
+**Keep a stable address.** For an `/ipns/` request, the [resolver](./app/modules/staticId/docs/overview.md)
+looks up the current CID using local records and can check for a newer binding
+through the communicator. The node encrypts [private keys for local identities](./app/modules/accountStorage/docs/overview.md)
+before storing them. [Client-side IPNS keys](https://github.com/galtproject/geesome-node/issues/115)
+are a proposed extension.
+
+[Explore the backend modules and publishing flows](./app/README.md)
 
 ## UI Screenshots
 

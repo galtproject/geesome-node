@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 800" width="1000" height="800" role="img" aria-labelledby="title description">
+  <title id="title">GeeSome Node · A public group across two nodes</title>
+  <desc id="description">Configured modules share one runtime. Updating a public manifest calls hooks for federation and pinning. A separate compose request creates destination jobs for a server worker or a client on the owner's device.</desc>
+  <defs>
+    <linearGradient id="background" x2="1" y2="1">
+      <stop stop-color="#211c3a"/><stop offset="1" stop-color="#10121f"/>
+    </linearGradient>
+    <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r="1" fill="#b9a7ee" opacity=".14"/>
+    </pattern>
+    <style>
+      text {font: 19px Arial, sans-serif; fill:#f9f8ff}
+      .label {font: bold 16px monospace; letter-spacing:1.6px}
+      .heading {font:bold 26px Arial,sans-serif}
+      .code {font: bold 20px monospace}
+      .note {font:18px Arial,sans-serif; fill:#c6c5dc}
+      .mint {fill:#68e0cf}
+      .gold {fill:#ffc77e}
+      .violet {fill:#c5afff}
+      .card {fill:#25283e;stroke:#494b68}
+      .wire {fill:none;stroke-width:2.4;stroke-linejoin:round}
+    </style>
+    <g id="layers" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round">
+      <path d="M0 10 20 0 40 10 20 20Z M0 18 20 28 40 18 M0 26 20 36 40 26"/>
+    </g>
+    <g id="down"><path d="M-6 -7 0 0 6 -7" fill="none" stroke-width="2.4"/></g>
+    <g id="person" fill="none" stroke="currentColor" stroke-width="2.5">
+      <circle cy="-9" r="7"/><path d="M-14 15v-4a14 10 0 0 1 28 0v4z"/>
+    </g>
+    <g id="database" fill="none" stroke="currentColor" stroke-width="2.3">
+      <ellipse cy="-11" rx="15" ry="5"/>
+      <path d="M-15-11v22a15 5 0 0 0 30 0v-22 M-15 0a15 5 0 0 0 30 0"/>
+    </g>
+    <g id="cube" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round">
+      <path d="M0-19 17-9v18L0 19-17 9V-9Z M-17-9 0 1 17-9 M0 1v18"/>
+    </g>
+    <g id="peer" fill="#32294e" stroke="#cfbbff" stroke-width="2.5">
+      <circle r="8"/><circle r="2.5" fill="#cfbbff" stroke="none"/>
+    </g>
+  </defs>
+  <rect width="1000" height="800" rx="22" fill="url(#background)"/>
+  <rect width="1000" height="800" rx="22" fill="url(#grid)"/>
+  <use href="#layers" x="42" y="33" color="#c5afff"/>
+  <text x="100" y="60" class="heading">GeeSome Node</text>
+  <text x="957" y="57" class="label violet" text-anchor="end">NETWORK  /  PUBLIC GROUPS</text>
+  <!-- An example deployment. Both nodes can publish and import. -->
+  <g class="card">
+    <rect x="34" y="92" width="455" height="82" rx="14"/>
+    <rect x="511" y="92" width="455" height="82" rx="14"/>
+  </g>
+  <use href="#person" x="80" y="133" color="#68e0cf"/>
+  <use href="#person" x="557" y="133" color="#ffc77e"/>
+  <text x="116" y="127" class="heading">Author</text>
+  <text x="116" y="153" class="note">Publishes a post in GeeSome UI</text>
+  <text x="593" y="127" class="heading">Reader</text>
+  <text x="593" y="153" class="note">Requests the group by CID</text>
+
+  <path d="M261 174v51" class="wire" stroke="#68e0cf"/>
+  <use href="#down" x="261" y="225" stroke="#68e0cf"/>
+  <path d="M738 174v51" class="wire" stroke="#ffc77e"/>
+  <use href="#down" x="738" y="225" stroke="#ffc77e"/>
+  <text x="278" y="206" class="label mint">WRITE</text>
+  <text x="755" y="206" class="label gold">REQUEST</text>
+
+  <rect x="34" y="228" width="455" height="354" rx="16" fill="#142831" stroke="#337372"/>
+  <rect x="511" y="228" width="455" height="354" rx="16" fill="#2c2330" stroke="#865d41"/>
+  <text x="60" y="269" class="label mint">01</text>
+  <text x="101" y="271" class="heading">Shared node</text>
+  <text x="537" y="269" class="label gold">02</text>
+  <text x="578" y="271" class="heading">Personal node</text>
+  <g text-anchor="middle">
+    <rect x="56" y="295" width="411" height="76" rx="10" class="card"/>
+    <text x="261" y="326" class="code">GeeSome API</text>
+    <text x="261" y="352" class="note">Update the public group manifest</text>
+    <rect x="533" y="295" width="411" height="76" rx="10" class="card"/>
+    <text x="738" y="326" class="code">GeeSome API</text>
+    <text x="738" y="352" class="note">Look up the group on this node</text>
+  </g>
+  <path d="M261 371v33" class="wire" stroke="#68e0cf"/>
+  <use href="#down" x="261" y="404" stroke="#68e0cf"/>
+  <path d="M738 371v33" class="wire" stroke="#ffc77e"/>
+  <use href="#down" x="738" y="404" stroke="#ffc77e"/>
+  <rect x="56" y="406" width="411" height="78" rx="10" fill="#164044" stroke="#54b5ab"/>
+  <rect x="533" y="406" width="411" height="78" rx="10" fill="#47312a" stroke="#ce965e"/>
+  <use href="#cube" x="92" y="445" color="#68e0cf"/>
+  <use href="#cube" x="569" y="445" color="#ffc77e"/>
+  <text x="126" y="438" class="code mint">Publish</text>
+  <text x="126" y="464" class="note">Save a snapshot with a new CID</text>
+  <text x="603" y="438" class="code gold">Import</text>
+  <text x="603" y="464" class="note">Read the snapshot and its posts</text>
+
+  <!-- Separate local records. The IPFS paths bypass the database labels. -->
+  <use href="#database" x="92" y="532" color="#68e0cf"/>
+  <use href="#database" x="569" y="532" color="#ffc77e"/>
+  <text x="126" y="526">PostgreSQL</text>
+  <text x="126" y="552" class="note">Stable ID → current CID</text>
+  <text x="603" y="526">PostgreSQL</text>
+  <text x="603" y="552" class="note">Imported group and posts</text>
+  <path d="M432 484V643" class="wire" stroke="#68e0cf"/>
+  <use href="#down" x="432" y="643" stroke="#68e0cf"/>
+  <path d="M909 646V486" class="wire" stroke="#ffc77e"/>
+  <use href="#down" transform="translate(909 486) rotate(180)" stroke="#ffc77e"/>
+  <text x="415" y="620" text-anchor="end" class="label mint">SERVE CONTENT</text>
+  <text x="892" y="620" text-anchor="end" class="label gold">FETCH BY CID</text>
+
+  <rect x="34" y="646" width="932" height="122" rx="16" fill="#32294e" stroke="#75629f"/>
+  <g fill="none" stroke="#907db8" stroke-width="2">
+    <path d="M73 704 137 675 177 731 240 690 287 721 M73 704l56 35 111-49-103-15-8 64 48-8 M177 731l110-10"/>
+    <path d="M713 701 773 678 821 742 891 674 927 716 821 742 768 728 713 701 821 742 M768 728l5-50 118-4 36 42-154-38"/>
+  </g>
+  <use href="#peer" x="73" y="704"/><use href="#peer" x="137" y="675"/>
+  <use href="#peer" x="129" y="739"/><use href="#peer" x="177" y="731"/>
+  <use href="#peer" x="240" y="690"/><use href="#peer" x="287" y="721"/>
+  <use href="#peer" x="713" y="701"/><use href="#peer" x="773" y="678"/>
+  <use href="#peer" x="768" y="728"/><use href="#peer" x="821" y="742"/>
+  <use href="#peer" x="891" y="674"/><use href="#peer" x="927" y="716"/>
+  <g text-anchor="middle">
+    <text x="500" y="699" class="heading violet">IPFS network</text>
+    <text x="500" y="731">Manifests · files · static sites</text>
+  </g>
+</svg>
