@@ -36,6 +36,7 @@ Node provides an UI and API for storing and accessing your saved data or remote 
 
 - [Docs portal](./docs/README.md)
 - [Generated API reference](./docs/index.html)
+- [Backend architecture and publishing flows](./app/README.md)
 - [Module docs index](./docs/modules.md)
 - [Agent docs map](./docs/agent-map.md)
 

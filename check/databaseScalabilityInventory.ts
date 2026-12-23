@@ -85,7 +85,7 @@ function modelRows(): ModelRow[] {
   const staticIdSource = read('app/modules/staticId/models.ts');
   const staticIdIndexSource = read('app/modules/staticId/index.ts');
   const databaseModuleSource = read('app/modules/database/index.ts');
-  const appSource = read('app/index.ts');
+  const usersSource = read('app/services/users.ts');
   const appConfigSource = read('app/config.ts');
   const userContentActionSource = read('app/modules/database/models/userContentAction.ts');
   const userLimitSource = read('app/modules/database/models/userLimit.ts');
@@ -233,8 +233,8 @@ function modelRows(): ModelRow[] {
   const hasUserLimitUnique = has(userLimitSource, 'user_limits_user_name_unique')
     && has(userLimitSource, "fields: ['userId', 'name']")
     && has(userLimitSource, 'unique: true');
-  const hasUserLimitDuplicateRetry = has(appSource, 'isUserLimitUniqueError')
-    && has(appSource, 'newExistLimit');
+  const hasUserLimitDuplicateRetry = has(usersSource, 'isUserLimitUniqueError')
+    && has(usersSource, 'newExistLimit');
   const hasUploadQuotaCommitLock = has(databaseModuleSource, 'addContentWithUserContentAction')
     && has(databaseModuleSource, 'checkUserContentActionLimit')
     && has(databaseModuleSource, 'Transaction.LOCK.UPDATE')
@@ -899,7 +899,7 @@ function modelRows(): ModelRow[] {
 }
 
 function hotspotRows(): HotspotRow[] {
-  const appSource = read('app/index.ts');
+  const usersSource = read('app/services/users.ts');
   const groupSource = read('app/modules/group/index.ts');
   const imageCompositionSource = read('app/modules/imageComposition/index.ts');
   const postModelSource = read('app/modules/group/models/post.ts');
@@ -1172,12 +1172,13 @@ function hotspotRows(): HotspotRow[] {
     && has(inviteSource, 'helpers.prepareListParams(listParams, inviteListParams)')
     && has(inviteSource, 'app.ms.database.setDefaultListParamsValues(listParams, inviteListParams)')
     && has(inviteSource, 'models.Invite.count({ where })');
-  const hasApiKeyListLimits = has(appSource, 'apiKeyListParams')
-    && has(appSource, 'helpers.prepareListParams(listParams, apiKeyListParams)')
+  const apiKeysSource = read('app/services/apiKeys.ts');
+  const hasApiKeyListLimits = has(apiKeysSource, 'apiKeyListParams')
+    && has(apiKeysSource, 'helpers.prepareListParams(listParams, apiKeyListParams)')
     && has(databaseSource, 'apiKeyListParams')
     && has(databaseSource, 'this.setDefaultListParamsValues(listParams, apiKeyListParams)');
-  const hasAdminDirectoryListLimits = has(appSource, 'adminUserListParams')
-    && has(appSource, 'helpers.prepareListParams(listParams, adminUserListParams)')
+  const hasAdminDirectoryListLimits = has(usersSource, 'adminUserListParams')
+    && has(usersSource, 'helpers.prepareListParams(listParams, adminUserListParams)')
     && has(databaseSource, 'adminUserListParams')
     && has(databaseSource, 'this.setDefaultListParamsValues(listParams, adminUserListParams)')
     && has(databaseSource, 'adminContentListParams')

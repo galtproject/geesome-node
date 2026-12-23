@@ -43,7 +43,7 @@ export function getModule(app: IGeesomeApp, models: any = null): IGeesomePrivate
 			};
 		},
 
-		getPostManifestHook(group: Partial<IGroup> | null | undefined): string {
+		getPostManifestHook(group: Partial<IGroup> | null | undefined): typeof privateGroupPostManifestHook | typeof publicPostManifestHook {
 			if (this.isPrivateGroup(group)) {
 				return privateGroupPostManifestHook;
 			}

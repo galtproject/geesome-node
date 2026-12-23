@@ -42,7 +42,7 @@ export default interface IGeesomePrivateGroupModule {
 	isEnabled(): boolean;
 	isPrivateGroup(group: Partial<IGroup> | null | undefined): boolean;
 	normalizeGroupData(groupData: Partial<IGroup>): Partial<IGroup>;
-	getPostManifestHook(group: Partial<IGroup> | null | undefined): string;
+	getPostManifestHook(group: Partial<IGroup> | null | undefined): typeof privateGroupPostManifestHook | typeof publicPostManifestHook;
 	canMutateSharedPost(userId: number, post: Partial<IPost>): boolean;
 	createMembershipSnapshot(
 		userId: number,
