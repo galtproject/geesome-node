@@ -118,11 +118,15 @@ with multiplicity against the base on the same toolchain. Ignore absolute
 checkout prefixes and line shifts. A smaller total alone can hide a regression.
 Prove the check detects a new error in a dynamically loaded factory.
 
-**LIB.** Start with the pinned tree, then reconcile upstream before repinning.
-All 28 installed source files matched e1637008. At audit time library master
-02aff5b lacked the two pinned-import commits f990ffd and e1637008.
-Check [library PR #166](https://github.com/galtproject/geesome-libs/pull/166)
-and preserve both the Kubo work and newer master changes. Fix the base class
+**LIB.** The audit used the Node dependency pin e1637008. All 28 installed
+source files matched that revision. [Library PR #166](https://github.com/galtproject/geesome-libs/pull/166)
+merged at b705d97. Verified that master 83962a7 contains the pinned commits
+f990ffd and e1637008 and that both IPFS service files and the pinned-import
+test match the pin. All 30 focused Kubo import tests passed on that master.
+The Node pin is unchanged. Start library fixes from current master and verify
+its newer browser helper with downstream consumers before repinning Node.
+
+Fix the base class
 import first, then the remaining Node16 specifiers (27 TS2835 in the library
 including the first). Inspect actual package exports for the three TS2307
 reports and the uint8arrays default imports. Recheck inherited members before
