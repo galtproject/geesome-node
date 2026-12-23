@@ -84,13 +84,19 @@ GeeSome Node can be used:
 - to share the uploaded content in any form (blog, playlist, file, folder)
 - to create groups and, after frontend E2EE work is complete, communicate with your friends in secure chats
 
-## How GeeSome nodes share a public group
+## How clients and nodes connect
 
-You can run your own GeeSome node or use a shared one. Either can publish and
-import public groups. In this example, an author publishes on a shared node
-and a reader opens the group on a personal node.
+A browser, the desktop client or an API integration connects to a GeeSome
+node. You can run your own node or share one with other users. Each node
+keeps its own PostgreSQL database and can exchange public content with
+other peers over IPFS.
 
-![The shared node publishes a group manifest to IPFS. The personal node fetches it by content ID and imports the posts. Each node has its own PostgreSQL database.](./network.svg)
+![Seven clients connect to three independent GeeSome nodes. Solid lines show client API connections. Dashed lines link the nodes to IPFS peers that exchange files and manifests by content ID.](./network.svg)
+
+### Follow a public group across the network
+
+An author publishes on the shared node on the left. A reader uses the
+personal node on the right. Either node can play both roles.
 
 **Publish.** When a post changes, the [publishing node](./app/modules/group/index.ts)
 saves a new group manifest, a snapshot that lists the group's published posts.
