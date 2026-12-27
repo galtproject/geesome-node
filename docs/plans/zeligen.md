@@ -1,0 +1,82 @@
+# Zeligen.art migration prototype
+
+[Decision](#decision) · [Site editor](#site-editor) · [Evidence](#evidence) · [Prototype](#prototype) · [Estimate](#estimate) · [Review](#review)
+
+## Decision
+
+The owner needs to maintain pages, sections, inline pictures and galleries from the GeeSome admin. Start with one editable page through the full workflow below. The earlier hand-built sample A–D is an optional diagnostic for composition only. Skip it when the editor trial covers the same checks. Static HTML is build output for managed pages. Keep the existing directory feature for custom assets and unmanaged pages.
+
+Prototype only. Test locally without production writes, DNS changes or publication to a shared network. Noindex alone does not provide privacy.
+
+## Site editor
+
+**Required outcome.** A site owner can create a page, assign it to a section, insert a picture between paragraphs, upload multiple images into a gallery and update the static result without editing files. Use the Geesome-CMF page tree, parent selector and editor as interaction references. Leave template programming, arbitrary fields, deep nesting and drag-and-drop trees out of the first release.
+
+**Proposed first release.** Start from an existing owned group site. In My sites show title and link. Track the current build while the editor is open. Keep advanced generator settings available. Within a site show standalone pages and one level of sections with page counts. Allow creating and renaming sections, moving a page via a selector, and setting title and unique site-relative slug. Preserve its URL on moves. A single section per page and one optional trailing gallery per page are initial simplifications. Keep existing content-list sites accessible without offering unsupported edits.
+
+The editor inserts a picture at the cursor by splitting a paragraph. Show upload progress, retry, alt text and remove. Allow batch selection and keyboard reordering in the gallery. Preserve input order even if transfers finish out of order. Removing a reference must leave shared files intact. Save draft, preview locally, then explicitly publish. Show pending, success with link, or failure with retry. Distinguish publication to a public group from updating the static site. Never use a publishing render as draft preview.
+
+### Reviewed prototype contract
+
+Public posts would appear in the feed and render options may be public. Store one owner-only draft document per existing static site in one synced model. Reuse Content IDs, the existing owner list, upload, composed group render and publication queue. No new channels, new post types, taxonomy tables or custom publisher. Support owned public local unencrypted group sites only. Refuse existing unmanaged compositions. Saving a draft must leave the current publication untouched. Publish the entire saved revision including only selected pages. Keep the blog.
+
+Use authenticated POST requests under `render/static-site-generator/editor/:id/`, where `id` is the numeric site ID.
+
+| Action | Input | Result |
+| --- | --- | --- |
+| load | Empty object | Document and revision, initially zero |
+| save | Document and expected revision | Updated document and revision |
+| publish | Expected revision | Queue job ID |
+
+Reject stale revisions. Store sections with title and slug, and pages with title, slug, section slug or empty string, inclusion flag, ordered text or image blocks and a trailing gallery. Each image references a Content ID and alt text. Slugs contain lowercase ASCII letters, numbers and single separating hyphens. Reserve `index` and the `section-` prefix for the generator. Routes are `index.html`, `<slug>.html`, `section-<slug>.html` and `blog/`. New pages are excluded by default. Publishing with none selected removes managed pages from the next build after a warning.
+
+### Workstreams
+
+E1–E3 run in parallel against this contract. The coordinator integrates E2 into E1, verifies against E3, updates this plan and handles PRs. Track backend and UI separately in [node #1760](https://github.com/galtproject/geesome-node/issues/1760) and [UI #43](https://github.com/galtproject/geesome-ui/issues/43).
+
+- E1 backend (node, dev 75d108b9). Implement owner, revision and content checks, private draft storage and the publication adapter. Verify rejected requests and successful cutover.
+- E2 renderer (pages, same base). Validate the document and generate escaped HTML. Verify exclusions, ordering and stable routes.
+- E3 UI (ui, master 215290f). Implement My sites and editing. Verify save, reopen, move, reorder, preview and publication.
+- E4 coordinator. Check the real owner API with disposable PostgreSQL and Kubo, saved revision conflicts, excluded pages, refused foreign files, second publication after a move and previous-site preservation on failure. In geesome-ui run npm run test:e2e:screens and npm run build on Node 18. Inspect mobile and desktop editor and preview screenshots per hub docs/agent-playbook/ui-design-review.md. Keep fixture evidence separate from live tests.
+- Scope boundary. Pages are separate from group posts. The local preview checks content order and excludes site navigation. A single whole-site draft means that publishing picks up edits to every included page. Unchecking a page removes it from the next published snapshot. Historical IPFS objects may remain accessible. File uploads happen independently of draft visibility.
+- Next decisions after the trial. Confirm page layout, metadata and redirects before batch import. Test realistic image counts and the target gateway. Evaluate an existing-file picker, multi-author editing, cover selection and media lifecycle only with demonstrated need.
+
+## Evidence
+
+- Public [home](https://zeligen.art/) links eight sections. Counting distinct detail links on [Blog](https://zeligen.art/blog) (18), [Art](https://zeligen.art/art) (24), [Photo](https://zeligen.art/photo) (28), [Universe](https://zeligen.art/universe) (11) and [Shop](https://zeligen.art/shop) (2) gives 83. A sample of 97 HTML pages including five numeric tag pages contained 801 slider entries including repeats. This is neither a file count nor a database inventory.
+- Local snapshot dated 2026-10-03 (~528 MiB) has 82 records including four section roots, hence 78 details. Of 790 metadata image mappings, 788 point to existing files and two are null (404s on Blog root). Against the four corresponding live listings, 77 detail aliases match. Check whether ID 131 became /geesome-brand and refresh /pomo, /tomo and /small-things. Also obtain home, About, Contact, CV and Shop separately. Never publish the raw export.
+- Reuse the local Geesome-CMF tools/export_content.py and its README. This untracked utility needs preserving before a fresh checkout. It exports published branches from Laravel to report.json, metadata.json, index.md and images. Six synthetic tests passed. No live DB check. Its --section overrides only the four known keys. Markdown can repeat the cover, expose field labels and omit embeds. Use metadata for identity, parent, dates, tags and file lookup. Confirm gallery sequence against HTML, including CSS covers, path case and escaping.
+- [Shop example](https://zeligen.art/horse-charm) uses email ordering. Verify intended recipients separately for orders and contact before replacing Cloudflare markup. Check [CV](https://zeligen.art/cv) dialog and [Candy Day](https://zeligen.art/candy-day) Vimeo separately. Treat numeric and named tags, cross-links, publication dates and canonical URLs as migration checks.
+
+## Prototype
+
+Optional composition diagnostic only. This does not satisfy the site editor requirements.
+
+Base geesome-node dev 75d108b9. Follow the [composition contract](../../app/modules/staticSiteGenerator/docs/overview.md) and the existing composed-directory case in [the integration suite](../../test/staticSiteGenerator.test.ts). No changes to dependencies or production code expected. Coordinator owns this plan and final verification. Keep artist files and generated output outside Git.
+
+1. **A — source owner.** Read the snapshot and public pages. Write only a scratch checklist of CMF ID, alias, title, source date, ordered media and destination. [Dark Cream](https://zeligen.art/dark-cream) (79) and [Attack on Silver](https://zeligen.art/titan-ring-me) (151) match all 16 and 9 slider paths respectively after decoding. In both samples the Images list block matches live order exactly. Ignore the trailing Image Path as a gallery item. It repeats image 1 and image 3 respectively. Verify each file decodes. Negative control [Howard](https://zeligen.art/howard-universe) has two live paths missing from its map. Flag and exclude it. Stop if a selected page loses media.
+2. **B — portfolio owner, after A.** Hand-prepare only index.html, dark-cream.html and referenced local assets in scratch. Use relative links, including blog/, and plain linked full-size images. Leave blog/ absent. Confirm the gallery opens and returns home with the source blocked. Exclude analytics and copied runtime scripts.
+3. **C — group owner, parallel with B after A.** Follow the test fixture with isolated Kubo supporting storage.node.files.rm. The same account must own the source directory and administer the local public unencrypted group. Save cleaned article Markdown and ordered images with saveData, then createPost once with Published status and Contents/Media views. Record localId and check text, media order and source date visibility. Avoid duplicate inline and attached images. Confirm the CMF timezone and pass published_at as a Date in publishedAt. The internal group.createPost preserves this value and the generator reads it. Verify the cover separately.
+4. **D — coordinator, after B+C.** Use saveDirectoryToStorage and the existing addRenderToQueueAndProcess call with group ID and options.composition = {directoryContentId: source.id, feedPath: 'blog'}. Omit latestPosts. Await successful operation and read storageId and staticSiteId. On each render use getStaticSiteInfo to check site.id equals staticSiteId (database key) and resolveStaticId(site.staticId) equals storageId (CID). Reuse the test's local DNSLink stub for /ipns/<site.staticId>. Open the resulting tree through the separate gateway with the old host blocked. Check home → gallery → full image and home → blog/ → blog/post/<localId>/ on mobile and desktop. Compare with source at matching widths. Test first and last image by keyboard, Back and direct article reload per the hub UI guide (docs/agent-playbook/ui-design-review.md). Inspect text, links, 25 expected images, network failures and horizontal overflow. Re-render the same group without reimport, verify one post and working links. Record screenshots, discrepancies and elapsed effort. Stop on lost content or required live CMS requests. Remove disposable data after verification.
+
+## Estimate
+
+The original ranges below cover migration with manually prepared portfolio pages only. They exclude editor development. Estimate the remaining import after checking a representative set of real galleries.
+
+| Scope | Person-days | Assumptions |
+| --- | ---: | --- |
+| Prototype A–D | 1–2 | Manual sample, existing test environment |
+| Full public content including prototype | 5–10 | 1–2 sample, 2–4 refreshed export and batch conversion by repeated layout, 1–2 special pages, 1–2 URL and media QA |
+| Editable collections throughout | Re-estimate after media-post trial | Depends on hierarchy, tag navigation, art direction and editorial requirements |
+
+Before bulk work refresh the export, compare every published alias and ordered asset, resolve missing files and verify the managed editor round trip. Reuse an ID-to-destination list for reruns and redirects. Keep old flat URLs where possible. Map changed links at the hosting layer, including article slugs to /blog/post/<localId>/. [Gateway code](../../app/modules/staticSiteGenerator/index.ts) handles composed feed directory slashes, not arbitrary legacy aliases. Check old URLs, tag links, canonical metadata and sandbox behavior on staging before any cutover. Keep PHP available for rollback. Hosting setup, launch, custom interactions and ongoing sync excluded.
+
+## Review
+
+The independent architecture review rejected mapping site pages to published posts and storing drafts in render options. The implementation review found missing last-page removal, bare API error handling, unsaved section protection and terminal queue failures. The editor now handles each case.
+
+### Prototype verification
+
+- E1 + E2 integrated in [node #1761](https://github.com/galtproject/geesome-node/pull/1761) at 9a83a688. Seven focused tests and two integration cases passed. With disposable PostgreSQL and offline Kubo the HTTP trial uploaded an image, rejected foreign reads, writes and media, refused stale revisions, published twice, moved a page without changing its path and retrieved the page and original PNG through the gateway with local DNSLink resolution. The composition test checked rollback. The route inventory and API documentation generation passed.
+- E3 in [UI #44](https://github.com/galtproject/geesome-ui/pull/44) at d9a267b. All 22 browser checks passed on Node 18. Inspected editor and preview screens at 375×667 and 1280×800. Fixed sidebar contrast. No overflow or broken images remained. Vue tests use fixture requests. Production Parcel and Terser stages passed after rebuilding lmdb using installed Node headers. A clean dependency install failed with broken cached headers.
+- E4 limitations. The complete Docker node suite was blocked at dependency installation. The live API and fixture-backed UI were verified separately. No production data was written. Release the matching UI package and update the node pin after user review and merge. Before migration, validate the deployed pair against a real portfolio sample and measure image preparation time. The old PHP site remains unchanged.
