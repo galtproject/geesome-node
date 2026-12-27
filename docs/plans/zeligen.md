@@ -74,3 +74,9 @@ Before bulk work refresh the export, compare every published alias and ordered a
 ## Review
 
 The independent architecture review rejected mapping site pages to published posts and storing drafts in render options. The implementation review found missing last-page removal, bare API error handling, unsaved section protection and terminal queue failures. The editor now handles each case.
+
+### Prototype verification
+
+- E1 + E2 integrated in [node #1761](https://github.com/galtproject/geesome-node/pull/1761) at 9a83a688. Seven focused tests and two integration cases passed. With disposable PostgreSQL and offline Kubo the HTTP trial uploaded an image, rejected foreign reads, writes and media, refused stale revisions, published twice, moved a page without changing its path and retrieved the page and original PNG through the gateway with local DNSLink resolution. The composition test checked rollback. The route inventory and API documentation generation passed.
+- E3 in [UI #44](https://github.com/galtproject/geesome-ui/pull/44) at d9a267b. All 22 browser checks passed on Node 18. Inspected editor and preview screens at 375×667 and 1280×800. Fixed sidebar contrast. No overflow or broken images remained. Vue tests use fixture requests. Production Parcel and Terser stages passed after rebuilding lmdb using installed Node headers. A clean dependency install failed with broken cached headers.
+- E4 limitations. The complete Docker node suite was blocked at dependency installation. The live API and fixture-backed UI were verified separately. No production data was written. Release the matching UI package and update the node pin after user review and merge. Before migration, validate the deployed pair against a real portfolio sample and measure image preparation time. The old PHP site remains unchanged.
