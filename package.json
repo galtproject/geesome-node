@@ -99,7 +99,7 @@
   "license": "ISC",
   "dependencies": {
     "undici": "8.12.2",
-    "@geesome/ui": "https://github.com/galtproject/geesome-ui#152233cdfad710beec75587f9bfaa9fdfbae0bc1",
+    "@geesome/ui": "https://github.com/galtproject/geesome-ui#0b0d16f9be5b55c0793392aa580e79bde331d508",
     "@revoinc/async-busboy": "^2.0.3",
     "apidoc": "^1.2.0",
     "apidoc-plugin-ts": "git+https://github.com/MicrowaveDev/apidoc-plugin-ts.git#afc63f1",

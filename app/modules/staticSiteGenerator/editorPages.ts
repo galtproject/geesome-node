@@ -1,4 +1,4 @@
-import {renderShellPage, type PageShells} from './editorShell.js';
+import {renderPageText, renderShellPage, type PageShells} from './editorShell.js';
 import _ from 'lodash';
 
 const {escape, uniq} = _;
@@ -126,9 +126,9 @@ export function renderEditorPages(doc: EditorDocument, title: string, extensions
 		return `media/${contentId}.${ext}`;
 	}
 
-	function picture({contentId, alt}: Picture) {
+	function picture({contentId, alt}: Picture, anchor = '') {
 		const src = media(contentId);
-		return `<a href="${src}" aria-label="${escape(alt || 'View full image')}"><img loading="lazy" src="${src}" alt="${escape(alt)}"></a>`;
+		return `<a${anchor} href="${src}" aria-label="${escape(alt || 'View full image')}"><img loading="lazy" src="${src}" alt="${escape(alt)}"></a>`;
 	}
 
 	const list = (items: Entry[]) => items.map(item => `<a href="${item.slug}.html">${escape(item.title)}</a>`).join('');
@@ -167,12 +167,16 @@ export function renderEditorPages(doc: EditorDocument, title: string, extensions
 			: layout(section.title, `<div class="list">${list(children)}</div>`));
 	}
 	for (const page of visible) {
-		const body = page.blocks.map(block => block.type === 'text'
-			? `<p dir="auto">${escape(block.text)}</p>` : picture(block)).join('');
-		const gallery = page.gallery.map(picture).join('');
+		const body = page.blocks.map((block, index) => {
+			const anchor = shells ? ` id="block-${index + 1}"` : '';
+			return block.type === 'text'
+				? `<p${anchor} dir="auto">${shells ? renderPageText(block.text) : escape(block.text)}</p>`
+				: picture(block, anchor);
+		}).join('');
+		const gallery = page.gallery.map(image => picture(image)).join('');
 		const section = used.find(item => item.slug === page.section);
 		add(`${page.slug}.html`, shells
-			? renderShellPage(shells.page, title, page.title, {navigation, blocks: body, gallery}, page.section)
+			? renderShellPage(shells.page, title, page.title, {navigation, blocks: body, gallery}, page.section, page.slug)
 			: layout(page.title, body + (gallery ? `<div class="gallery">${gallery}</div>` : '') + (section ? `<footer>${sectionLink(section)}</footer>` : '')));
 	}
 	return files;
