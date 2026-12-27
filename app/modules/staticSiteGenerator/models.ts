@@ -48,6 +48,15 @@ export default async function (sequelize: Sequelize) {
 		]
 	} as any);
 
+    const EditorDraft = sequelize.define('staticSiteEditorDraft', {
+        staticSiteId: {type: DataTypes.INTEGER, primaryKey: true},
+        userId: {type: DataTypes.INTEGER, allowNull: false},
+        revision: {type: DataTypes.INTEGER, allowNull: false},
+        document: {type: DataTypes.JSONB, allowNull: false},
+        directoryContentId: DataTypes.INTEGER,
+    });
+    await EditorDraft.sync({});
+
     const Revision = sequelize.define('staticSiteRevision', {
         id: {type: DataTypes.UUID, primaryKey: true}, userId: {type: DataTypes.INTEGER, allowNull: false},
         staticSiteId: {type: DataTypes.INTEGER, allowNull: false}, replacementId: DataTypes.INTEGER,
@@ -79,6 +88,7 @@ export default async function (sequelize: Sequelize) {
     });
     await RenderReceipt.sync({});
 	return {
+        EditorDraft,
         RenderReceipt,
         RenderRecovery,
         Revision,

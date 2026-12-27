@@ -1,0 +1,191 @@
+import {mkdir, mkdtemp, rm, writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import sharp from 'sharp';
+import {normalizeStorageId} from '../../storageIdentity.js';
+import {maxImagesPerSite, problem} from '../content/publicationInput.js';
+import {editorImageIds, renderEditorPages, validateEditorDocument, type EditorDocument} from './editorPages.js';
+import type {IGeesomeApp} from '../../interface.js';
+import type IGeesomeStaticSiteGeneratorModule from './interface.js';
+
+const formats = new Map([
+    ['image/jpeg', 'jpeg'], ['image/png', 'png'], ['image/webp', 'webp'], ['image/gif', 'gif'], ['image/avif', 'avif']
+]);
+const maxImageBytes = 32 * 1024 * 1024;
+
+function checkRevision(draft, revision) {
+    if (revision !== (draft?.revision ?? 0)) {
+        problem('site_editor_revision_changed');
+    }
+}
+
+function checkComposition(site, draft) {
+    const source = JSON.parse(site.options || '{}')?.composition;
+    if (source && (!draft?.directoryContentId || draft.directoryContentId !== source.directoryContentId
+        || source.feedPath !== 'blog' || source.latestPosts)) {
+        problem('site_editor_unmanaged_composition');
+    }
+}
+
+// Read one bounded original at a time. Never use a supplied filename or trust MIME alone.
+async function copyImage(storage, image, path: string) {
+    const input = await storage.getFileStream(image.storageId);
+    const timeout = setTimeout(() => input.destroy(new Error('site_editor_image_timeout')), 30000);
+    const chunks: Buffer[] = [];
+    let size = 0;
+    try {
+        for await (const chunk of input) {
+            size += chunk.length;
+            if (size > maxImageBytes || size > Number(image.size)) {
+                problem('site_editor_too_large', 413);
+            }
+            chunks.push(Buffer.from(chunk));
+        }
+    } finally {
+        clearTimeout(timeout);
+        input.destroy();
+    }
+    const bytes = Buffer.concat(chunks);
+    const metadata = await sharp(bytes).metadata().catch(() => null);
+    const expected = image.mimeType === 'image/avif' ? 'heif' : formats.get(image.mimeType);
+    if (!metadata || metadata.format !== expected || !metadata.width || !metadata.height || size !== Number(image.size)) {
+        problem('site_editor_image_unavailable', 400);
+    }
+    await writeFile(path, bytes);
+}
+
+export class SiteEditor {
+    constructor(private app: IGeesomeApp, private models, private generator: Pick<IGeesomeStaticSiteGeneratorModule, 'addRenderToQueueAndProcess'>) {}
+
+    private async owned(userId: number, siteId: number) {
+        if (!Number.isSafeInteger(siteId) || siteId <= 0) {
+            problem('site_editor_site_unavailable', 403);
+        }
+        const site = await this.models.StaticSite.findOne({where: {id: siteId, userId, entityType: 'group'}});
+        const groupId = Number(site?.entityId);
+        if (!site || !Number.isSafeInteger(groupId) || groupId <= 0 || !await this.app.ms.group.isAdminInGroup(userId, groupId)) {
+            problem('site_editor_site_unavailable', 403);
+        }
+        const group = await this.app.ms.group.getLocalGroup(userId, groupId);
+        if (!group || group.isPublic !== true || group['isDeleted'] || group.isEncrypted || group.isRemote) {
+            problem('site_editor_site_unavailable', 403);
+        }
+        const draft = await this.models.EditorDraft.findOne({where: {userId, staticSiteId: siteId}});
+        checkComposition(site, draft);
+        return {site, draft, groupId};
+    }
+
+    async load(userId: number, siteId: number) {
+        const {draft} = await this.owned(userId, siteId);
+        return {revision: draft?.revision ?? 0, document: draft?.document ?? {sections: [], pages: []}};
+    }
+
+    private async images(userId: number, document: EditorDocument, includedOnly: boolean) {
+        const ids = editorImageIds(document, includedOnly);
+        if (!ids.length) {
+            return [];
+        }
+        if (ids.length > maxImagesPerSite) {
+            problem('site_editor_too_large', 413);
+        }
+        const db = this.app.ms.database;
+        const rows = await db.getUserContentListByIds(userId, ids);
+        if (rows.length !== ids.length || await db.sequelize.model('postsContents').findOne({
+            attributes: ['contentId'], where: {contentId: ids, isPrivate: true}
+        })) {
+            problem('site_editor_image_unavailable', 400);
+        }
+        let total = 0;
+        for (const row of rows) {
+            // Ordinary owner uploads have nullable isPublic. Explicitly private files cannot be included.
+            if (row.userId !== userId || row.isDeleted || row.isRemote || row.isPrivate || row.isPublic === false
+                || row['isEncrypted'] || row.encryptedManifestStorageId || !formats.has(row.mimeType)
+                || !Number.isSafeInteger(Number(row.size)) || Number(row.size) <= 0) {
+                problem('site_editor_image_unavailable', 400);
+            }
+            normalizeStorageId(row.storageId);
+            total += Number(row.size);
+            if (Number(row.size) > maxImageBytes || total > 1024 ** 3) {
+                problem('site_editor_too_large', 413);
+            }
+        }
+        return rows;
+    }
+
+    async save(userId: number, siteId: number, input) {
+        const {draft} = await this.owned(userId, siteId);
+        checkRevision(draft, input.revision);
+        let document: EditorDocument;
+        try {
+            document = validateEditorDocument(input.document);
+        } catch {
+            problem('invalid_editor_document', 400);
+        }
+        if (Buffer.byteLength(JSON.stringify(document)) > 2 * 1024 * 1024) {
+            problem('site_editor_too_large', 413);
+        }
+        await this.images(userId, document, false);
+        const update = {revision: input.revision + 1, document};
+        const where = {staticSiteId: siteId, userId};
+        if (draft) {
+            const [affected] = await this.models.EditorDraft.update(update, {where: {...where, revision: input.revision}});
+            if (!affected) {
+                problem('site_editor_revision_changed');
+            }
+        } else {
+            const [, created] = await this.models.EditorDraft.findOrCreate({where, defaults: {...where, ...update}});
+            if (!created) {
+                problem('site_editor_revision_changed');
+            }
+        }
+        return update;
+    }
+
+    async publish(userId: number, siteId: number, input, apiKeyId = null) {
+        const {site, draft, groupId} = await this.owned(userId, siteId);
+        checkRevision(draft, input.revision);
+        if (!draft) {
+            problem('site_editor_draft_required', 400);
+        }
+        const document = validateEditorDocument(draft.document);
+        const images = await this.images(userId, document, true);
+        const directory = await mkdtemp(join(tmpdir(), 'geesome-editor-'));
+        try {
+            const extensions = {};
+            if (images.length) {
+                await mkdir(join(directory, 'media'));
+            }
+            for (const image of images) {
+                extensions[image.id] = formats.get(image.mimeType);
+                await copyImage(this.app.ms.storage, image, join(directory, 'media', image.id + '.' + extensions[image.id]));
+            }
+            const files = renderEditorPages(document, site.title || site.name, extensions);
+            for (const [name, html] of Object.entries(files)) {
+                await writeFile(join(directory, name), html);
+            }
+            const source = await this.app.ms.content.saveDirectoryToStorage(userId, directory, {userApiKeyId: apiKeyId});
+            const options = JSON.parse(site.options || '{}');
+            const job = await this.generator.addRenderToQueueAndProcess(userId, apiKeyId, {
+                entityType: 'group', entityId: groupId, editor: {siteId, revision: draft.revision}
+            }, {
+                site: options.site, post: options.post, postList: options.postList, allowSearchIndexing: options.allowSearchIndexing,
+                composition: {directoryContentId: source.id, feedPath: 'blog'}
+            });
+            return {id: job.id};
+        } finally {
+            await rm(directory, {recursive: true, force: true});
+        }
+    }
+
+    // Only the composition cutover transaction may advance the managed source.
+    async markPublished(userId, site, editor, directoryContentId, transaction) {
+        if (site.id !== editor.siteId || site.userId !== userId || !editor.revision) {
+            problem('site_editor_site_unavailable', 403);
+        }
+        const draft = await this.models.EditorDraft.findOne({where: {userId, staticSiteId: site.id},
+            transaction, lock: transaction.LOCK.UPDATE});
+        checkRevision(draft, editor.revision);
+        checkComposition(site, draft);
+        await draft.update({directoryContentId}, {transaction});
+    }
+}
