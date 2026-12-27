@@ -1108,7 +1108,7 @@ export async function getModule(app: IGeesomeApp, models) {
         }
 
         async flushDatabase() {
-            await pIteration.forEachSeries(['RenderReceipt', 'RenderRecovery', 'Revision', 'StaticSite'], (modelName) => {
+            await pIteration.forEachSeries(['EditorDraft', 'RenderReceipt', 'RenderRecovery', 'Revision', 'StaticSite'], (modelName) => {
                 return models[modelName].destroy({where: {}});
             });
         }
