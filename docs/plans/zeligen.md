@@ -1,12 +1,27 @@
 # Zeligen.art migration prototype
 
-[Decision](#decision) · [Evidence](#evidence) · [Prototype](#prototype) · [Estimate](#estimate) · [Review](#review)
+[Decision](#decision) · [Site editor](#site-editor) · [Evidence](#evidence) · [Prototype](#prototype) · [Estimate](#estimate) · [Review](#review)
 
 ## Decision
 
-Test whether a visitor can open a portfolio gallery and read a real article from one GeeSome build after disconnecting the PHP site. Use one prepared directory for the home page and gallery, plus one public local group for Blog. Only blog posts become editable GeeSome records in this experiment. Keep artwork pages as files until the owner decides which collections need ongoing editing. If every gallery needs editing, test a media post before scaling the conversion.
+The owner needs to maintain pages, sections, inline pictures and galleries from the GeeSome admin. Start with one editable page through the full workflow below. The earlier hand-built sample A–D is an optional diagnostic for composition only. Skip it if the editor trial covers the same checks. Static HTML is build output for managed pages. Keep the existing directory feature for custom assets and unmanaged pages.
 
-This is a plan only. No production writes, DNS changes, publication to a shared network, new generator, CMS schema, sync service, crawler, payments or pixel-perfect redesign. Use isolated local storage and gateway. Noindex alone does not provide privacy.
+Planning only. Test locally without production writes, DNS changes or publication to a shared network. Noindex alone does not provide privacy.
+
+## Site editor
+
+**Required outcome.** A site owner can create a page, assign it to a section, insert a picture between paragraphs, upload multiple images into a gallery and update the static result without editing files. Use the Geesome-CMF page tree, parent selector and editor as interaction references. Leave template programming, arbitrary fields, deep nesting and drag-and-drop trees out of the first release.
+
+**Proposed first release.** Start from an existing owned group site. In My sites show title, link and build status. Keep advanced generator settings available. Within a site show standalone pages and one level of sections with page counts. Allow creating and renaming sections, moving a page via a selector, and setting title and unique site-relative slug. Preserve its URL on moves. A single section per page and one optional trailing gallery per page are initial simplifications. Keep existing content-list sites accessible without offering unsupported edits.
+
+The editor inserts a picture at the cursor by splitting a paragraph. Show upload progress, retry, alt text and remove. Allow batch selection and keyboard reordering in the gallery. Preserve input order even if transfers finish out of order. Removing a reference must leave shared files intact. Save draft, preview locally, then explicitly publish. Show pending, success with link, or failure with retry. Distinguish publication to a public group from updating the static site. Never use a publishing render as draft preview.
+
+### Execution order
+
+1. **E1 — node owner, contract first.** In geesome-node inspect [site APIs](../../app/modules/staticSiteGenerator/api.ts), [group writes](../../app/modules/group/index.ts), [rich text](../rich-text-content-format.md) and [post template](../../app/modules/staticSiteGenerator/site/public/pages/Post/index.js). Use one existing group and a real draft. Prove save → reload → edit for ordered text, image, text and three gallery items. PostsContents.position and the post template already preserve order. Rich-text attachment validation alone does not prove visible image rendering. Prefer ordered content references, reuse the existing text format and test that each image appears once. Keep gallery membership explicit even for a single item adjacent to an inline image.
+2. **E2 — node owner, after E1.** Prefer a post for the body and a small site-scoped page mapping for slug, title, section and gallery boundaries where existing metadata falls short. Check whether ordinary posts would leak into the blog or group before selecting this mapping. Keep route data outside transient render options. Reuse an existing relation only if its semantics fit. [Subgroups](../../app/modules/group/SUBGROUPS.md) connect separate channels and their documented feed targets membership sites. Avoid creating a channel per menu item. Verify ownership on every write and attachment, reject cross-site references, duplicate or reserved paths, and exclude drafts and private media from every generated tree. Test moving a page with stable links. Reuse the normal render queue and storage. Composition currently mounts a single feed into a directory. Managed section indexes and page routes need explicit generation and collision checks.
+3. **E3 — UI owner, parallel with E2 once E1 fixes payloads.** In geesome-ui extend UsersSection/StaticSiteManager and reuse GroupPage/NewPostControl upload handling and generator operation tracking. Use the existing owner get-list endpoint. Keep a draft recoverable after upload failure. Verify create, reopen, edit, move, preview and publish in Vue fixtures. Follow the hub docs/agent-playbook/ui-design-review.md. Run npm run build and npm run test:e2e:screens on Node 18. Inspect 375×667 and 1280×800 screenshots and JSON sidecars for focus, overflow, broken images and missing controls.
+4. **E4 — coordinator after E2 and E3.** Integrate against a disposable node. Start on My sites, add Art and Photo, create a page in Art, insert an inline image and a gallery, reload and reorder, move to Photo and publish. Verify the direct URL and both section listings with the CMS offline. Check a second user cannot edit it. Force a failed build and verify the previous site stays reachable. Retry without duplicates. Record evidence and revised estimates here before bulk migration.
 
 ## Evidence
 
@@ -17,6 +32,8 @@ This is a plan only. No production writes, DNS changes, publication to a shared 
 
 ## Prototype
 
+Optional composition diagnostic only. This does not satisfy the site editor requirements.
+
 Base geesome-node dev 75d108b9. Follow the [composition contract](../../app/modules/staticSiteGenerator/docs/overview.md) and the existing composed-directory case in [the integration suite](../../test/staticSiteGenerator.test.ts). No changes to dependencies or production code expected. Coordinator owns this plan and final verification. Keep artist files and generated output outside Git.
 
 1. **A — source owner.** Read the snapshot and public pages. Write only a scratch checklist of CMF ID, alias, title, source date, ordered media and destination. [Dark Cream](https://zeligen.art/dark-cream) (79) and [Attack on Silver](https://zeligen.art/titan-ring-me) (151) match all 16 and 9 slider paths respectively after decoding. In both samples the Images list block matches live order exactly. Ignore the trailing Image Path as a gallery item. It repeats image 1 and image 3 respectively. Verify each file decodes. Negative control [Howard](https://zeligen.art/howard-universe) has two live paths missing from its map. Flag and exclude it. Stop if a selected page loses media.
@@ -26,7 +43,7 @@ Base geesome-node dev 75d108b9. Follow the [composition contract](../../app/modu
 
 ## Estimate
 
-One engineer with working local services and access to source files. Planning ranges, not measured throughput.
+The original ranges below cover migration with manually prepared portfolio pages only. They exclude editor development. Re-estimate E2–E4 after E1 verifies draft visibility, gallery persistence and route ownership.
 
 | Scope | Person-days | Assumptions |
 | --- | ---: | --- |
@@ -34,8 +51,8 @@ One engineer with working local services and access to source files. Planning ra
 | Full public content including prototype | 5–10 | 1–2 sample, 2–4 refreshed export and batch conversion by repeated layout, 1–2 special pages, 1–2 URL and media QA |
 | Editable collections throughout | Re-estimate after media-post trial | Depends on hierarchy, tag navigation, art direction and editorial requirements |
 
-Before bulk work refresh the export, compare every published alias and ordered asset, resolve missing files and confirm whether static portfolio files are acceptable. Reuse an ID-to-destination list for reruns and redirects. Keep old flat URLs where possible. Map changed links at the hosting layer, including article slugs to /blog/post/<localId>/. [Gateway code](../../app/modules/staticSiteGenerator/index.ts) handles composed feed directory slashes, not arbitrary legacy aliases. Check old URLs, tag links, canonical metadata and sandbox behavior on staging before any cutover. Keep PHP available for rollback. Hosting setup, launch, custom interactions and ongoing sync excluded.
+Before bulk work refresh the export, compare every published alias and ordered asset, resolve missing files and verify the managed editor round trip. Reuse an ID-to-destination list for reruns and redirects. Keep old flat URLs where possible. Map changed links at the hosting layer, including article slugs to /blog/post/<localId>/. [Gateway code](../../app/modules/staticSiteGenerator/index.ts) handles composed feed directory slashes, not arbitrary legacy aliases. Check old URLs, tag links, canonical metadata and sandbox behavior on staging before any cutover. Keep PHP available for rollback. Hosting setup, launch, custom interactions and ongoing sync excluded.
 
 ## Review
 
-Public inventory and independent design review complete. Keep the existing directory + group test as the reference. Review clarified storage requirements, stable address verification and keyboard navigation. No runtime trial yet. During execution the coordinator should append the tested revision, source snapshot, observed counts, exceptions, time and decision on editable galleries.
+Public inventory and independent review covered the initial composition trial only. The site editor is a subsequent proposal based on geesome-ui d402c74 and geesome-node 75d108b9. Keep the existing directory + group test as the reference. Review clarified storage requirements, stable address verification and keyboard navigation. No runtime trial yet. During execution the coordinator should append the tested revision, source snapshot, observed counts, exceptions, time and decision on editable galleries.
