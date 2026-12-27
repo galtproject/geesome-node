@@ -4,24 +4,42 @@
 
 ## Decision
 
-The owner needs to maintain pages, sections, inline pictures and galleries from the GeeSome admin. Start with one editable page through the full workflow below. The earlier hand-built sample A–D is an optional diagnostic for composition only. Skip it if the editor trial covers the same checks. Static HTML is build output for managed pages. Keep the existing directory feature for custom assets and unmanaged pages.
+The owner needs to maintain pages, sections, inline pictures and galleries from the GeeSome admin. Start with one editable page through the full workflow below. The earlier hand-built sample A–D is an optional diagnostic for composition only. Skip it when the editor trial covers the same checks. Static HTML is build output for managed pages. Keep the existing directory feature for custom assets and unmanaged pages.
 
-Planning only. Test locally without production writes, DNS changes or publication to a shared network. Noindex alone does not provide privacy.
+Prototype only. Test locally without production writes, DNS changes or publication to a shared network. Noindex alone does not provide privacy.
 
 ## Site editor
 
 **Required outcome.** A site owner can create a page, assign it to a section, insert a picture between paragraphs, upload multiple images into a gallery and update the static result without editing files. Use the Geesome-CMF page tree, parent selector and editor as interaction references. Leave template programming, arbitrary fields, deep nesting and drag-and-drop trees out of the first release.
 
-**Proposed first release.** Start from an existing owned group site. In My sites show title, link and build status. Keep advanced generator settings available. Within a site show standalone pages and one level of sections with page counts. Allow creating and renaming sections, moving a page via a selector, and setting title and unique site-relative slug. Preserve its URL on moves. A single section per page and one optional trailing gallery per page are initial simplifications. Keep existing content-list sites accessible without offering unsupported edits.
+**Proposed first release.** Start from an existing owned group site. In My sites show title and link. Track the current build while the editor is open. Keep advanced generator settings available. Within a site show standalone pages and one level of sections with page counts. Allow creating and renaming sections, moving a page via a selector, and setting title and unique site-relative slug. Preserve its URL on moves. A single section per page and one optional trailing gallery per page are initial simplifications. Keep existing content-list sites accessible without offering unsupported edits.
 
 The editor inserts a picture at the cursor by splitting a paragraph. Show upload progress, retry, alt text and remove. Allow batch selection and keyboard reordering in the gallery. Preserve input order even if transfers finish out of order. Removing a reference must leave shared files intact. Save draft, preview locally, then explicitly publish. Show pending, success with link, or failure with retry. Distinguish publication to a public group from updating the static site. Never use a publishing render as draft preview.
 
-### Execution order
+### Reviewed prototype contract
 
-1. **E1 — node owner, contract first.** In geesome-node inspect [site APIs](../../app/modules/staticSiteGenerator/api.ts), [group writes](../../app/modules/group/index.ts), [rich text](../rich-text-content-format.md) and [post template](../../app/modules/staticSiteGenerator/site/public/pages/Post/index.js). Use one existing group and a real draft. Prove save → reload → edit for ordered text, image, text and three gallery items. PostsContents.position and the post template already preserve order. Rich-text attachment validation alone does not prove visible image rendering. Prefer ordered content references, reuse the existing text format and test that each image appears once. Keep gallery membership explicit even for a single item adjacent to an inline image.
-2. **E2 — node owner, after E1.** Prefer a post for the body and a small site-scoped page mapping for slug, title, section and gallery boundaries where existing metadata falls short. Check whether ordinary posts would leak into the blog or group before selecting this mapping. Keep route data outside transient render options. Reuse an existing relation only if its semantics fit. [Subgroups](../../app/modules/group/SUBGROUPS.md) connect separate channels and their documented feed targets membership sites. Avoid creating a channel per menu item. Verify ownership on every write and attachment, reject cross-site references, duplicate or reserved paths, and exclude drafts and private media from every generated tree. Test moving a page with stable links. Reuse the normal render queue and storage. Composition currently mounts a single feed into a directory. Managed section indexes and page routes need explicit generation and collision checks.
-3. **E3 — UI owner, parallel with E2 once E1 fixes payloads.** In geesome-ui extend UsersSection/StaticSiteManager and reuse GroupPage/NewPostControl upload handling and generator operation tracking. Use the existing owner get-list endpoint. Keep a draft recoverable after upload failure. Verify create, reopen, edit, move, preview and publish in Vue fixtures. Follow the hub docs/agent-playbook/ui-design-review.md. Run npm run build and npm run test:e2e:screens on Node 18. Inspect 375×667 and 1280×800 screenshots and JSON sidecars for focus, overflow, broken images and missing controls.
-4. **E4 — coordinator after E2 and E3.** Integrate against a disposable node. Start on My sites, add Art and Photo, create a page in Art, insert an inline image and a gallery, reload and reorder, move to Photo and publish. Verify the direct URL and both section listings with the CMS offline. Check a second user cannot edit it. Force a failed build and verify the previous site stays reachable. Retry without duplicates. Record evidence and revised estimates here before bulk migration.
+Public posts would appear in the feed and render options may be public. Store one owner-only draft document per existing static site in one synced model. Reuse Content IDs, the existing owner list, upload, composed group render and publication queue. No new channels, new post types, taxonomy tables or custom publisher. Support owned public local unencrypted group sites only. Refuse existing unmanaged compositions. Saving a draft must leave the current publication untouched. Publish the entire saved revision including only selected pages. Keep the blog.
+
+Use authenticated POST requests under `render/static-site-generator/editor/:id/`, where `id` is the numeric site ID.
+
+| Action | Input | Result |
+| --- | --- | --- |
+| load | Empty object | Document and revision, initially zero |
+| save | Document and expected revision | Updated document and revision |
+| publish | Expected revision | Queue job ID |
+
+Reject stale revisions. Store sections with title and slug, and pages with title, slug, section slug or empty string, inclusion flag, ordered text or image blocks and a trailing gallery. Each image references a Content ID and alt text. Slugs contain lowercase ASCII letters, numbers and single separating hyphens. Reserve `index` and the `section-` prefix for the generator. Routes are `index.html`, `<slug>.html`, `section-<slug>.html` and `blog/`. New pages are excluded by default. Publishing with none selected removes managed pages from the next build after a warning.
+
+### Workstreams
+
+E1–E3 run in parallel against this contract. The coordinator integrates E2 into E1, verifies against E3, updates this plan and handles PRs. Track backend and UI separately in [node #1760](https://github.com/galtproject/geesome-node/issues/1760) and [UI #43](https://github.com/galtproject/geesome-ui/issues/43).
+
+- E1 backend (node, dev 75d108b9). Implement owner, revision and content checks, private draft storage and the publication adapter. Verify rejected requests and successful cutover.
+- E2 renderer (pages, same base). Validate the document and generate escaped HTML. Verify exclusions, ordering and stable routes.
+- E3 UI (ui, master 215290f). Implement My sites and editing. Verify save, reopen, move, reorder, preview and publication.
+- E4 coordinator. Check the real owner API with disposable PostgreSQL and Kubo, saved revision conflicts, excluded pages, refused foreign files, second publication after a move and previous-site preservation on failure. In geesome-ui run npm run test:e2e:screens and npm run build on Node 18. Inspect mobile and desktop editor and preview screenshots per hub docs/agent-playbook/ui-design-review.md. Keep fixture evidence separate from live tests.
+- Scope boundary. Pages are separate from group posts. The local preview checks content order and excludes site navigation. A single whole-site draft means that publishing picks up edits to every included page. Unchecking a page removes it from the next published snapshot. Historical IPFS objects may remain accessible. File uploads happen independently of draft visibility.
+- Next decisions after the trial. Confirm page layout, metadata and redirects before batch import. Test realistic image counts and the target gateway. Evaluate an existing-file picker, multi-author editing, cover selection and media lifecycle only with demonstrated need.
 
 ## Evidence
 
@@ -43,7 +61,7 @@ Base geesome-node dev 75d108b9. Follow the [composition contract](../../app/modu
 
 ## Estimate
 
-The original ranges below cover migration with manually prepared portfolio pages only. They exclude editor development. Re-estimate E2–E4 after E1 verifies draft visibility, gallery persistence and route ownership.
+The original ranges below cover migration with manually prepared portfolio pages only. They exclude editor development. Estimate the remaining import after checking a representative set of real galleries.
 
 | Scope | Person-days | Assumptions |
 | --- | ---: | --- |
@@ -55,4 +73,4 @@ Before bulk work refresh the export, compare every published alias and ordered a
 
 ## Review
 
-Public inventory and independent review covered the initial composition trial only. The site editor is a subsequent proposal based on geesome-ui d402c74 and geesome-node 75d108b9. Keep the existing directory + group test as the reference. Review clarified storage requirements, stable address verification and keyboard navigation. No runtime trial yet. During execution the coordinator should append the tested revision, source snapshot, observed counts, exceptions, time and decision on editable galleries.
+The independent architecture review rejected mapping site pages to published posts and storing drafts in render options. The implementation review found missing last-page removal, bare API error handling, unsaved section protection and terminal queue failures. The editor now handles each case.
