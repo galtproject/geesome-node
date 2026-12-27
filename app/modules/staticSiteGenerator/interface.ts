@@ -5,6 +5,7 @@ export interface IStaticSiteRenderArgs {
 	entityType: string;
 	entityId?: string | number;
 	entityIds?: any[];
+    editor?: {siteId: number, revision: number};
 }
 export interface IStaticSiteOptions {
     presentation?: import('./site/presentation.js').SitePresentation;
@@ -21,6 +22,7 @@ export interface IStaticSiteOptions {
 
 export default interface IGeesomeStaticSiteGeneratorModule {
 	moduleName: string;
+    editor: import('./editor.js').SiteEditor;
 
 	getDefaultOptionsByGroupId(userId: number, groupId: number): Promise<IStaticSiteOptions>;
 

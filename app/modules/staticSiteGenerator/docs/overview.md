@@ -45,6 +45,40 @@ from a public gateway origin separate from the authenticated GeeSome UI.
 GeeSome additionally sends an opaque-origin sandbox policy and cache
 revalidation headers for composed content.
 
+## Managed pages for group sites
+
+Open **My sites → Edit pages** for an existing public local group site.
+The caller must own the site and administer its unencrypted group. Existing
+custom directory compositions are refused. Create a section, add a page,
+insert an image at the cursor or upload a batch into the trailing gallery.
+Use **Save draft** before publishing. The preview shows the local page content.
+
+Each site has one private versioned document in PostgreSQL. Uploaded files
+are ordinary Content records and keep their own access and retention rules.
+Do not upload sensitive images as draft protection. The owner API uses
+POST requests under `/v1/render/static-site-generator/editor/:id/`, where
+`:id` is the numeric site ID from `get-list`.
+
+- `load` returns the document and revision, starting at zero.
+- `save` accepts that pair and checks ownership and revision. A stale write
+  returns 409. Reopen the site before retrying and keep a copy of local edits.
+- `publish` takes the saved revision. It prepares the selected pages and
+  copies original images including their metadata to a directory, then returns
+  a queue ID. Poll `/v1/user/get-operation-queue/:id`. A successful render
+  switches the existing stable site ID to the new tree.
+
+The public tree contains a new home page, `section-<slug>.html` for each
+nonempty section, `<slug>.html` for included pages, and the group's public
+posts under `blog/`. Moving a page preserves its slug. Publishing with no
+selected pages removes managed pages from the next build. Older CIDs may
+remain accessible. Changes to ordinary blog posts still use group tooling.
+
+The prototype allows up to 30 sections and 100 pages in a 2 MiB document.
+Each page supports 100 ordered text or picture blocks and 100 gallery items.
+Use up to 1,000 distinct JPEG, PNG, GIF, WebP or AVIF images per site, at
+most 32 MiB each and 1 GiB total. Publishing prepares the media before
+returning the queue ID. Measure request time for large sites before rollout.
+
 ## Restart-interrupted content-list renders (#1554)
 
 An operation marked `node-restart` retains its original receipt. An owner with

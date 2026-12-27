@@ -3,6 +3,7 @@ import {randomUUID} from 'node:crypto';
 import {Op} from 'sequelize';
 import {normalizeStorageId} from '../../storageIdentity.js';
 import {normalizeSitePresentation} from './site/presentation.js';
+import {SiteEditor} from './editor.js';
 import {SiteReplacements} from './replacements.js';
 import {StaticSiteRenderRecovery} from './renderRecovery.js';
 import {configureSiteReplacements} from './replacementWorker.js';
@@ -224,6 +225,7 @@ export async function getModule(app: IGeesomeApp, models) {
 
     class StaticSiteGenerator implements IGeesomeStaticSiteGeneratorModule {
         moduleName = 'static-site-generator';
+        editor = new SiteEditor(app, models, this);
 
         renderRecoveryPolicy(queue) {
             return renderRecovery.policy(queue);
@@ -811,6 +813,9 @@ export async function getModule(app: IGeesomeApp, models) {
                     if (!current || current.storageId !== staticSite.storageId || current.staticId !== staticSite.staticId) {
                         throw new Error('site_composition_publication_changed');
                     }
+                    if (renderArgs.editor) {
+                        await this.editor.markPublished(userId, current, renderArgs.editor, composition.directoryContentId, transaction);
+                    }
                     await app.ms.staticId.bindToStaticIdByGroup(userId, entityId, storageId, current.staticId, transaction);
                     await current.update({storageId, lastEntityManifestStorageId: manifestStorageId, options: JSON.stringify(renderOptions)}, {transaction});
                 });
@@ -1103,7 +1108,7 @@ export async function getModule(app: IGeesomeApp, models) {
         }
 
         async flushDatabase() {
-            await pIteration.forEachSeries(['RenderReceipt', 'RenderRecovery', 'Revision', 'StaticSite'], (modelName) => {
+            await pIteration.forEachSeries(['EditorDraft', 'RenderReceipt', 'RenderRecovery', 'Revision', 'StaticSite'], (modelName) => {
                 return models[modelName].destroy({where: {}});
             });
         }

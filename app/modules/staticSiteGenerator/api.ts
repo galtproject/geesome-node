@@ -1,4 +1,6 @@
 import _ from 'lodash';
+import {CorePermissionName} from '../database/interface.js';
+import {requireIntegrationScopes} from '../api/integrationScopes.js';
 import IGeesomeStaticSiteGeneratorModule from "./interface.js";
 import {IGeesomeApp} from "../../interface.js";
 import helpers from "../../helpers.js";
@@ -7,6 +9,69 @@ const {pick} = _;
 
 export default (app: IGeesomeApp, ssgModule: IGeesomeStaticSiteGeneratorModule) => {
 	const api = app.ms.api.prefix('render/static-site-generator/');
+
+    /**
+     * @api {post} /v1/render/static-site-generator/editor/:id/load Read private site draft
+     * @apiName StaticSiteEditorLoad
+     * @apiGroup StaticSiteGenerator
+     * @apiUse ApiKey
+     * @apiUse AuthErrors
+     * @apiParam {Number} id Owned static site ID for a public local group administered by the caller.
+     * @apiDescription Requires save permission and assets:read-private. Returns an empty draft until first save.
+     * @apiSuccess {Number} revision Current draft revision, initially zero.
+     * @apiSuccess {Object} document Sections and ordered pages.
+     * @apiError site_editor_site_unavailable Unsupported site or missing access.
+     * @apiError site_editor_unmanaged_composition Site uses a custom directory.
+     */
+    api.onAuthorizedPost('editor/:id/load', async (req, res) => {
+        await app.checkUserCan(req.user.id, CorePermissionName.UserSaveData, req.apiKey);
+        requireIntegrationScopes(req.apiKey, ['assets:read-private']);
+        return res.send(await ssgModule.editor.load(req.user.id, Number(req.params.id)), 200);
+    }, {storageReadOnly: true});
+
+    /**
+     * @api {post} /v1/render/static-site-generator/editor/:id/save Save private site draft
+     * @apiName StaticSiteEditorSave
+     * @apiGroup StaticSiteGenerator
+     * @apiUse ApiKey
+     * @apiUse AuthErrors
+     * @apiParam {Number} id Owned group site ID.
+     * @apiDescription Requires save permission, assets:read-private and content:write. Saving does not publish.
+     * @apiBody {Number} revision Last loaded revision.
+     * @apiBody {Object} document Up to 30 sections and 100 pages. References at most 1000 distinct owned images.
+     * @apiExample {json} Example:
+     *   {"revision":0,"document":{"sections":[],"pages":[{"title":"About","slug":"about","section":"","include":true,"blocks":[{"type":"text","text":"Hello"}],"gallery":[]}]}}
+     * @apiSuccess {Number} revision New draft revision.
+     * @apiSuccess {Object} document Saved draft.
+     * @apiError invalid_editor_document Invalid page or section data.
+     * @apiError site_editor_revision_changed Reload before saving.
+     * @apiError site_editor_image_unavailable An image is unavailable for publication.
+     */
+    api.onAuthorizedPost('editor/:id/save', async (req, res) => {
+        await app.checkUserCan(req.user.id, CorePermissionName.UserSaveData, req.apiKey);
+        requireIntegrationScopes(req.apiKey, ['assets:read-private', 'content:write']);
+        return res.send(await ssgModule.editor.save(req.user.id, Number(req.params.id), req.body), 200);
+    });
+
+    /**
+     * @api {post} /v1/render/static-site-generator/editor/:id/publish Publish included pages and blog
+     * @apiName StaticSiteEditorPublish
+     * @apiGroup StaticSiteGenerator
+     * @apiUse ApiKey
+     * @apiUse AuthErrors
+     * @apiParam {Number} id Owned group site ID.
+     * @apiDescription Requires save and group management permissions plus assets:read-private, content:write and publishing:local. Poll the returned operation queue ID.
+     * @apiBody {Number} revision Saved draft revision.
+     * @apiSuccess (202) {Number} id Render queue ID.
+     * @apiError site_editor_revision_changed Reload before publishing.
+     * @apiError site_editor_unmanaged_composition Existing custom directory cannot be overwritten.
+     */
+    api.onAuthorizedPost('editor/:id/publish', async (req, res) => {
+        await app.checkUserCan(req.user.id, CorePermissionName.UserSaveData, req.apiKey);
+        await app.checkUserCan(req.user.id, CorePermissionName.UserGroupManagement, req.apiKey);
+        requireIntegrationScopes(req.apiKey, ['assets:read-private', 'content:write', 'publishing:local']);
+        return res.send(await ssgModule.editor.publish(req.user.id, Number(req.params.id), req.body, req.apiKey.id), 202);
+    });
 
 	api.onAuthorizedPost('get-default-options', async (req, res) => {
 		return res.send(await ssgModule.getDefaultOptionsByRenderArgs(req.user.id, pickRenderArgs(req.body)), 200);
