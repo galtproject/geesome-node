@@ -15,18 +15,24 @@ export class HtmlShellValidationError extends Error {
 function invalid(reason = 'html_not_allowed'): never {
     throw new HtmlShellValidationError(reason);
 }
-function checkText(value: string) {
-    const remaining = value.replace(/\{\{(site\.title|site\.description)}}/g,'');
+function checkText(value: string, managed: boolean) {
+    const remaining = value.replace(managed ? /\{\{(?:site|page)\.title}}/g : /\{\{(site\.title|site\.description)}}/g,'');
     if (remaining.includes('{{') || remaining.includes('}}')) {
         invalid('unknown_placeholder');
     }
 }
 /** HTML is parsed only as data. No owner source reaches a compiler or innerHTML. */
-export function parseHtmlShell(source: unknown): ShellNode[] {
+export function parseHtmlShell(source: unknown, managed?: {
+    slots: readonly string[];
+    required: readonly string[];
+    images: ReadonlySet<string>;
+    links: ReadonlySet<string>;
+}): ShellNode[] {
     if (typeof source !== 'string' || !source.trim() || source.length > 32768 || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(source)) {
         invalid('source_invalid_or_too_large');
     }
     const htmlSource=source;
+    const allowedSlots: readonly string[] = managed?.slots ?? shellSlots;
     let parseError = false;
     const root = parseFragment(source,{sourceCodeLocationInfo:true,onParseError:()=>{parseError=true;}});
     if (parseError) {
@@ -36,8 +42,8 @@ export function parseHtmlShell(source: unknown): ShellNode[] {
     let count = 0;
     let substitutions = 0;
     function boundedText(value: string) {
-        checkText(value);
-        substitutions += (value.match(/\{\{(site\.title|site\.description)}}/g) || []).length;
+        checkText(value, Boolean(managed));
+        substitutions += (value.match(/\{\{/g) || []).length;
         if (substitutions > 32) {
             invalid('placeholder_limit_exceeded');
         }
@@ -71,7 +77,7 @@ export function parseHtmlShell(source: unknown): ShellNode[] {
         }
         if (tag === 'geesome-slot') {
             const name = node.attrs[0]?.value;
-            if (inline || node.attrs.length !== 1 || node.attrs[0].name !== 'name' || !shellSlots.includes(name as typeof shellSlots[number]) || seen.has(name) || node.childNodes.length) {
+            if (inline || node.attrs.length !== 1 || node.attrs[0].name !== 'name' || !allowedSlots.includes(name) || seen.has(name) || node.childNodes.length) {
                 invalid();
             }
             seen.add(name);
@@ -88,11 +94,21 @@ export function parseHtmlShell(source: unknown): ShellNode[] {
             }
             if (name === 'class') {
                 const classes = value.split(/\s+/).filter(Boolean);
+                if (managed) {
+                    if (classes.length > 12 || classes.some(c=>!/^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/.test(c))) invalid();
+                    attrs.class=classes.join(' ');
+                    continue;
+                }
                 if (!classes.length || classes.some(c=>!shellClasses.includes(c as typeof shellClasses[number])) || new Set(classes).size !== classes.length) {
                     invalid();
                 }
                 attrs.class = classes.map(c=>'shell-'+c).join(' ');
             } else if (name === 'href' || name === 'src') {
+                if (managed) {
+                    if (!(name === 'src' ? managed.images : managed.links).has(value)) invalid();
+                    attrs[name] = value;
+                    continue;
+                }
                 // Whole typed URLs only: private data can never be concatenated into an external URL.
                 if (name === 'src' && ['{{site.avatarUrl}}','{{site.coverUrl}}'].includes(value)) {
                     attrs[name]=value;
@@ -155,7 +171,7 @@ export function parseHtmlShell(source: unknown): ShellNode[] {
     if (offset !== source.length) {
         invalid();
     }
-    for (const required of ['brand','account','profile','membership','posts','pagination','footer']) {
+    for (const required of managed?.required ?? ['brand','account','profile','membership','posts','pagination','footer']) {
         if (!seen.has(required)) {
             invalid('missing_slot_'+required);
         }

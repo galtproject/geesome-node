@@ -10,6 +10,7 @@ API reference output with handwritten architecture, operations, and module notes
 - [Generated API reference](./index.html): rendered apiDoc output generated from
   route annotations in `app/modules`.
 - [Backend architecture and publishing flows](../app/README.md)
+- [TypeScript audit and remediation plan](./plans/typescript-remediation.md)
 - [Module docs index](./modules.md): map of modules and module-owned docs under
   `app/modules/<module>/docs/`.
 - [Agent docs map](./agent-map.md): task-to-doc routing for agents and maintainers.

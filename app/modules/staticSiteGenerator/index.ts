@@ -3,6 +3,7 @@ import {randomUUID} from 'node:crypto';
 import {Op} from 'sequelize';
 import {normalizeStorageId} from '../../storageIdentity.js';
 import {normalizeSitePresentation} from './site/presentation.js';
+import {SiteEditor} from './editor.js';
 import {SiteReplacements} from './replacements.js';
 import {StaticSiteRenderRecovery} from './renderRecovery.js';
 import {configureSiteReplacements} from './replacementWorker.js';
@@ -224,6 +225,7 @@ export async function getModule(app: IGeesomeApp, models) {
 
     class StaticSiteGenerator implements IGeesomeStaticSiteGeneratorModule {
         moduleName = 'static-site-generator';
+        editor = new SiteEditor(app, models, this);
 
         renderRecoveryPolicy(queue) {
             return renderRecovery.policy(queue);
@@ -704,6 +706,30 @@ export async function getModule(app: IGeesomeApp, models) {
             return staticSite;
         }
 
+        // Old manager tabs and saved import actions may omit composition or still
+        // point at an earlier publication. Never render from an unpublished draft.
+        private async publishedComposition(siteId: number, requested?: SiteComposition) {
+            const draft = await models.EditorDraft.findByPk(siteId, {attributes: ['directoryContentId']});
+            if (!draft?.directoryContentId) {
+                return;
+            }
+            if (requested && (requested.directoryContentId !== draft.directoryContentId
+                || requested.feedPath !== 'blog' || requested.latestPosts)) {
+                throw new Error('site_composition_publication_changed');
+            }
+            return {directoryContentId: draft.directoryContentId, feedPath: 'blog'};
+        }
+
+        // A first editor publication can also arrive during a legacy render.
+        private async updateUnchangedSite(site: IStaticSite, data) {
+            const {id, storageId, options} = site;
+            const result = await models.StaticSite.update(data, {where: {id, storageId, options}});
+            if (!result[0]) {
+                throw new Error('site_composition_publication_changed');
+            }
+            return result;
+        }
+
         async generateGroupSite(userId, renderArgs: IStaticSiteRenderArgs, options: any = {}): Promise<string> {
             if (options.composition) {
                 return (await this.generateComposedGroupSite(userId, renderArgs, options)).storageId;
@@ -717,6 +743,10 @@ export async function getModule(app: IGeesomeApp, models) {
                 manifestStorageId,
                 renderPostCount
             } = await this.prepareGroupSiteRenderContext(userId, entityType, entityId, options);
+            const composition = await this.publishedComposition(staticSite.id);
+            if (composition) {
+                return (await this.generateComposedGroupSite(userId, renderArgs, {...options, composition})).storageId;
+            }
             const renderOptions = renderData.options;
 
             // VueSSR: initialize app
@@ -737,7 +767,7 @@ export async function getModule(app: IGeesomeApp, models) {
 
             const storageId = await app.ms.storage.getDirectoryId(siteStorageDir);
             const baseData = {storageId, lastEntityManifestStorageId: manifestStorageId, options: JSON.stringify(renderOptions)};
-            await this.updateDbStaticSite(staticSite.id, baseData);
+            await this.updateUnchangedSite(staticSite, baseData);
             return storageId;
         }
 
@@ -780,6 +810,9 @@ export async function getModule(app: IGeesomeApp, models) {
             try {
                 const {staticSite, renderData, manifestStorageId, renderPostCount} =
                     await this.prepareGroupSiteRenderContext(userId, entityType, entityId, options, blog);
+                if (!renderArgs.editor) {
+                    await this.publishedComposition(staticSite.id, composition);
+                }
                 const renderOptions = renderData.options;
                 delete renderOptions.compositionSourceCid;
                 const {composition: _composition, asyncOperationId: _operationId, ...publicOptions} = renderOptions;
@@ -808,8 +841,12 @@ export async function getModule(app: IGeesomeApp, models) {
                 }
                 await app.ms.database.sequelize.transaction(async transaction => {
                     const current = await models.StaticSite.findByPk(staticSite.id, {transaction, lock: transaction.LOCK.UPDATE});
-                    if (!current || current.storageId !== staticSite.storageId || current.staticId !== staticSite.staticId) {
+                    if (!current || current.storageId !== staticSite.storageId || current.staticId !== staticSite.staticId
+                        || current.options !== staticSite.options) {
                         throw new Error('site_composition_publication_changed');
+                    }
+                    if (renderArgs.editor) {
+                        await this.editor.markPublished(userId, current, renderArgs.editor, composition.directoryContentId, transaction);
                     }
                     await app.ms.staticId.bindToStaticIdByGroup(userId, entityId, storageId, current.staticId, transaction);
                     await current.update({storageId, lastEntityManifestStorageId: manifestStorageId, options: JSON.stringify(renderOptions)}, {transaction});
@@ -1086,12 +1123,19 @@ export async function getModule(app: IGeesomeApp, models) {
         }
 
         async updateStaticSiteInfo(userId, staticSiteId, updateData) {
-            const staticSiteInfo = await models.StaticSite.findOne({ where: {id: staticSiteId}}) as IStaticSite;
+            const staticSiteInfo = await models.StaticSite.findOne({where: {id: staticSiteId, userId}}) as IStaticSite;
             if (!staticSiteInfo) {
                 throw new Error("static_site_not_found");
             }
-            updateData = prepareStaticSiteUpdateData(updateData);
+            updateData = prepareStaticSiteUpdateData(pick(updateData, ['name', 'title', 'options']));
             const {entityType, entityId, name} = staticSiteInfo;
+            if (entityType === 'group' && updateData.options !== undefined) {
+                const options = JSON.parse(updateData.options);
+                const composition = await this.publishedComposition(staticSiteInfo.id, options.composition);
+                if (composition) {
+                    updateData.options = JSON.stringify({...options, composition});
+                }
+            }
             if (name && updateData['name'] && updateData['name'] !== name) {
                 if (entityType === 'group') {
                     await app.ms.staticId.renameGroupStaticAccountId(userId, entityId, name, updateData['name']);
@@ -1099,11 +1143,11 @@ export async function getModule(app: IGeesomeApp, models) {
                     await app.ms.staticId.renameStaticAccountId(userId, name, updateData['name']);
                 }
             }
-            return this.updateDbStaticSite(staticSiteInfo.id, updateData);
+            return this.updateUnchangedSite(staticSiteInfo, updateData);
         }
 
         async flushDatabase() {
-            await pIteration.forEachSeries(['RenderReceipt', 'RenderRecovery', 'Revision', 'StaticSite'], (modelName) => {
+            await pIteration.forEachSeries(['EditorDraft', 'RenderReceipt', 'RenderRecovery', 'Revision', 'StaticSite'], (modelName) => {
                 return models[modelName].destroy({where: {}});
             });
         }

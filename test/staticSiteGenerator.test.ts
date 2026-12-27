@@ -28,7 +28,8 @@ describe("staticSiteGenerator", function () {
 
 	let app: IGeesomeApp, staticSiteGenerator: IGeesomeStaticSiteGeneratorModule, testUser: IUser, testGroup: IGroup;
 
-	beforeEach(async () => {
+	beforeEach(async function () {
+		this.timeout(180000);
 		const appConfig = (await import('../app/config.js')).default;
 		appConfig.storageConfig.jsNode.pass = 'test test test test test test test test test test';
 
@@ -58,6 +59,102 @@ describe("staticSiteGenerator", function () {
 	afterEach(async () => {
 		await app.stop();
 	});
+
+    it('edits an owner-only site draft and publishes selected pages without adding blog posts', async function () {
+        this.timeout(120000);
+        const args = {entityType: 'group', entityId: testGroup.id};
+        await staticSiteGenerator.generateGroupSite(testUser.id, args, {site: {name: 'editor_trial', title: 'Studio'}});
+        const site = await staticSiteGenerator.getStaticSiteInfo(testUser.id, args);
+        const token = await app.generateUserApiKey(testUser.id, {});
+        const other = await app.registerUser({email: 'other@example.com', name: 'other', password: 'pass',
+            permissions: [CorePermissionName.UserAll]});
+        const foreign = await app.generateUserApiKey(other.id, {});
+        const request = (action, data = {}, key = token) => fetch(
+            `http://127.0.0.1:${process.env.PORT || 7771}/v1/render/static-site-generator/editor/${site.id}/${action}`, {
+                method: 'POST', headers: {authorization: 'Bearer ' + key, 'content-type': 'application/json'}, body: JSON.stringify(data)
+            });
+        const post = async (action, data = {}) => {
+            const response = await request(action, data);
+            const body = await response.text();
+            assert(response.ok, action + ': ' + body);
+            return JSON.parse(body);
+        };
+        const empty = await post('load');
+        assert.equal(empty.revision, 0);
+        assert.equal((await request('load', {}, foreign)).ok, false);
+        const createImage = async (id, background) => {
+            const bytes = await sharp({create: {width: 80, height: 60, channels: 3, background}}).png().toBuffer();
+            return app.ms.content.saveData(id, bytes, 'sample.png', {waitForPin: true, driver: {raw: true}});
+        };
+        const upload = new FormData();
+        const png = await sharp({create: {width: 80, height: 60, channels: 3, background: '#448899'}}).png().toBuffer();
+        upload.append('file', new Blob([new Uint8Array(png)], {type: 'image/png'}), 'coast.png');
+        const uploaded = await fetch(`http://127.0.0.1:${process.env.PORT || 7771}/v1/user/save-file`, {
+            method: 'POST', headers: {authorization: 'Bearer ' + token}, body: upload
+        });
+        assert.equal(uploaded.status, 200);
+        const photo = await uploaded.json() as {id: number};
+        assert.ok(photo.id);
+        const cover = await createImage(testUser.id, '#aa5522');
+        const otherImage = await createImage(other.id, '#55cc33');
+        const page = {slug: 'coast', title: 'The coast', include: true, section: 'art',
+            blocks: [{type: 'text', text: 'First paragraph'}, {type: 'image', contentId: photo.id, alt: 'Waves'},
+                {type: 'text', text: 'Last paragraph'}], gallery: [{contentId: cover.id, alt: 'Harbour'}]};
+        const document = {sections: [{slug: 'art', title: 'Art'}, {slug: 'photo', title: 'Photo'}],
+            pages: [page, {...page, slug: 'hidden', title: 'DRAFT-CANARY', include: false}]};
+        const initial = {revision: 0, document};
+        assert.equal((await request('save', initial, foreign)).ok, false);
+        const unsafe = structuredClone(initial);
+        unsafe.document.pages[0].gallery[0].contentId = otherImage.id;
+        assert.equal((await request('save', unsafe)).ok, false);
+        const saved = await post('save', initial);
+        assert.deepEqual((await post('load')).document, document);
+        assert.equal((await request('save', initial)).ok, false);
+        assert.equal((await request('publish', {revision: 0})).ok, false);
+        assert.equal((await staticSiteGenerator.getStaticSiteInfo(testUser.id, args)).storageId, site.storageId);
+        const publish = async revision => {
+            const job = await post('publish', {revision});
+            for (let i = 0; i < 300; i++) {
+                const queue = await app.ms.asyncOperation.getUserOperationQueue(testUser.id, job.id);
+                if (queue.asyncOperation && !queue.asyncOperation.inProcess) {
+                    assert.equal(queue.asyncOperation.errorMessage, null);
+                    const {storageId} = JSON.parse(queue.asyncOperation.output);
+                    const current = await staticSiteGenerator.getStaticSiteInfo(testUser.id, args);
+                    assert.equal(await app.ms.staticId.resolveStaticId(current.staticId), storageId);
+                    return storageId;
+                }
+                await new Promise(resolve => setTimeout(resolve, 100));
+            }
+            assert.fail('Editor publication timed out');
+        };
+        const read = async (cid, path) => Buffer.from((await app.ms.storage.getFileData(cid + '/' + path)).slice()).toString();
+        const first = await publish(saved.revision);
+        assert.match(await read(first, 'section-art.html'), /coast.html/);
+        assert.match(await read(first, 'coast.html'), /First paragraph[\s\S]*Waves[\s\S]*Last paragraph[\s\S]*Harbour/);
+        assert.doesNotMatch(await read(first, 'index.html'), /DRAFT-CANARY|hidden.html/);
+        assert.doesNotMatch(await read(first, 'blog\/index.html'), /DRAFT-CANARY|First paragraph/);
+        assert((await app.ms.storage.getFileData(first + '/media/' + photo.id + '.png')).length);
+        saved.document.pages[0].section = 'photo';
+        const moved = await post('save', saved);
+        const second = await publish(moved.revision);
+        assert.notEqual(first, second);
+        assert.match(await read(second, 'section-photo.html'), /coast.html/);
+        assert.match(await read(second, 'coast.html'), /First paragraph/);
+        const gateway: IGeesomeGatewayModule = app.ms['gateway'];
+        const original = gateway.getDnsLinkPathFromRequest;
+        gateway.getDnsLinkPathFromRequest = async () => '/ipns/' + site.staticId;
+        try {
+            const url = 'http://127.0.0.1:' + gateway.port;
+            const pageResponse = await fetch(url + '/coast.html');
+            assert.equal(pageResponse.status, 200);
+            assert.match(await pageResponse.text(), /section-photo.html/);
+            const fileResponse = await fetch(url + '/media/' + photo.id + '.png');
+            assert.equal(fileResponse.status, 200);
+            assert.deepEqual(Buffer.from(await fileResponse.arrayBuffer()), png);
+        } finally {
+            gateway.getDnsLinkPathFromRequest = original;
+        }
+    });
 
     it('composes a static directory with an ascending blog and publishes the exact ready CID', async () => {
         const directory = fs.mkdtempSync(join(tmpdir(), 'geesome-composed-site-'));

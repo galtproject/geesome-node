@@ -1,0 +1,492 @@
+area,scope,file,line,column,code,summary
+SOCIAL,root,app/modules/activityPub/api.ts,843,21,TS2339,Property 'ip' does not exist on type 'Stream'.
+SOCIAL,root,app/modules/activityPub/api.ts,843,39,TS2339,Property 'socket' does not exist on type 'Stream'.
+SOCIAL,root,app/modules/activityPub/deliveryState.ts,115,37,TS2339,Property 'id' does not exist on type 'unknown'.
+SOCIAL,root,app/modules/activityPub/index.ts,283,7,TS2322,"Type 'Readonly<{ mode: ""provenanceOnly""; defaultMode: ""provenanceOnly""; canImportRemoteBytes: true; supportedModes: string[]; }>' is not assignable to type 'IActivityPubRemoteAttachmentImpor…"
+SOCIAL,root,app/modules/activityPub/index.ts,1100,3,TS2322,Type 'IContent | IContentData' is not assignable to type 'IContent'.
+SOCIAL,root,app/modules/activityPub/index.ts,1101,3,TS2322,Type 'IContent | IContentData' is not assignable to type 'IContent'.
+SOCIAL,root,app/modules/activityPub/index.ts,1257,40,TS2345,"Argument of type 'Map<unknown, unknown>' is not assignable to parameter of type 'Map<number, any>'."
+SOCIAL,root,app/modules/activityPub/index.ts,1278,70,TS2345,"Argument of type 'Map<unknown, unknown>' is not assignable to parameter of type 'Map<number, any>'."
+SOCIAL,root,app/modules/activityPub/index.ts,1354,16,TS2339,Property 'localActorRecord' does not exist on type '{ remoteActorRecord: any; activity: any; object: any; }'.
+SOCIAL,root,app/modules/activityPub/index.ts,1661,3,TS2322,Type 'string | number' is not assignable to type 'number'.
+SOCIAL,root,app/modules/activityPub/index.ts,1726,3,TS2739,"Type '{ [x: string]: any; }' is missing the following properties from type '{ publishedAt: any; id: any; }': publishedAt, id"
+SOCIAL,root,app/modules/activityPub/index.ts,1797,26,TS2339,Property 'canReplyToPost' does not exist on type 'IGeesomeGroupModule'.
+SOCIAL,root,app/modules/activityPub/index.ts,2914,106,TS2345,"Argument of type 'Map<unknown, unknown>' is not assignable to parameter of type 'Map<number, any>'."
+SOCIAL,root,app/modules/activityPub/index.ts,2969,87,TS2345,"Argument of type 'Map<unknown, unknown>' is not assignable to parameter of type 'Map<number, any>'."
+SOCIAL,root,app/modules/activityPub/index.ts,2971,3,TS2739,"Type '{ [x: string]: any; }' is missing the following properties from type '{ publishedAt: any; id: any; }': publishedAt, id"
+SOCIAL,root,app/modules/activityPub/index.ts,3153,62,TS2345,"Argument of type 'Map<unknown, unknown>' is not assignable to parameter of type 'Map<number, any>'."
+SOCIAL,root,app/modules/activityPub/index.ts,3486,82,TS2345,"Argument of type 'Map<unknown, unknown>' is not assignable to parameter of type 'Map<number, any>'."
+SOCIAL,root,app/modules/activityPub/index.ts,3610,50,TS2345,"Argument of type 'Map<unknown, unknown>' is not assignable to parameter of type 'Map<number, any>'."
+SOCIAL,root,app/modules/activityPub/index.ts,5019,2,TS2322,Type 'unknown[]' is not assignable to type 'string[]'.
+CORE,root,app/modules/api/index.ts,110,7,TS2339,"Property 'requestId' does not exist on type 'Request<ParamsDictionary, any, any, ParsedQs, Record<string, any>>'."
+CORE,root,app/modules/asyncOperation/api.ts,3,21,TS2835,Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean '../../helpers.js'?
+CORE,expanded-only,app/modules/autoActions/index.ts,126,29,TS2339,Property 'id' does not exist on type 'unknown'.
+CORE,expanded-only,app/modules/autoActions/index.ts,128,33,TS2698,Spread types may only be created from object types.
+CORE,expanded-only,app/modules/autoActions/index.ts,146,52,TS2339,Property 'limit' does not exist on type '{}'.
+CORE,expanded-only,app/modules/autoActions/models.ts,349,21,TS2347,Untyped function calls may not accept type arguments.
+CORE,expanded-only,app/modules/autoActions/models.ts,385,37,TS2339,Property 'quoteTable' does not exist on type 'unknown'.
+CORE,expanded-only,app/modules/autoActions/models.ts,386,37,TS2339,Property 'quoteTable' does not exist on type 'unknown'.
+SOCIAL,root,app/modules/bluesky/importClient.ts,42,30,TS2339,Property 'socNetImport' does not exist on type '{ api: IGeesomeApiModule; content: IGeesomeContentModule; asyncOperation: IGeesomeAsyncOperationModule; ... 25 more ...; drivers: IGeesomeDriv…
+SOCIAL,root,app/modules/bluesky/index.ts,441,40,TS2339,Property 'socNetImport' does not exist on type '{ api: IGeesomeApiModule; content: IGeesomeContentModule; asyncOperation: IGeesomeAsyncOperationModule; ... 25 more ...; drivers: IGeesomeDriv…
+SOCIAL,root,app/modules/bluesky/index.ts,453,18,TS2339,Property 'socNetImport' does not exist on type '{ api: IGeesomeApiModule; content: IGeesomeContentModule; asyncOperation: IGeesomeAsyncOperationModule; ... 25 more ...; drivers: IGeesomeDriv…
+SOCIAL,root,app/modules/bluesky/index.ts,473,18,TS2339,Property 'socNetImport' does not exist on type '{ api: IGeesomeApiModule; content: IGeesomeContentModule; asyncOperation: IGeesomeAsyncOperationModule; ... 25 more ...; drivers: IGeesomeDriv…
+SOCIAL,root,app/modules/bluesky/index.ts,486,33,TS2339,Property 'socNetAccount' does not exist on type '{ api: IGeesomeApiModule; content: IGeesomeContentModule; asyncOperation: IGeesomeAsyncOperationModule; ... 25 more ...; drivers: IGeesomeDri…
+SOCIAL,root,app/modules/bluesky/index.ts,644,9,TS2416,Property 'syncSourceSubscriptionPosts' in type 'BlueskyModule' is not assignable to the same property in base type 'IGeesomeBlueskyModule'.
+SOCIAL,root,app/modules/bluesky/index.ts,667,76,TS2559,Type 'IBlueskySourceSyncInput' has no properties in common with type '{ moderationPolicy?: IRemoteContentModerationPolicyInput; }'.
+SOCIAL,root,app/modules/bluesky/index.ts,936,2,TS2322,Type 'BlueskyModule' is not assignable to type 'IGeesomeBlueskyModule'.
+SOCIAL,root,app/modules/bluesky/index.ts,1023,29,TS2339,Property 'socNetAccount' does not exist on type '{ api: IGeesomeApiModule; content: IGeesomeContentModule; asyncOperation: IGeesomeAsyncOperationModule; ... 25 more ...; drivers: IGeesomeDri…
+SOCIAL,root,app/modules/bluesky/index.ts,1031,16,TS2339,Property 'socNetAccount' does not exist on type '{ api: IGeesomeApiModule; content: IGeesomeContentModule; asyncOperation: IGeesomeAsyncOperationModule; ... 25 more ...; drivers: IGeesomeDri…
+SOCIAL,root,app/modules/bluesky/index.ts,1036,31,TS2339,Property 'socNetAccount' does not exist on type '{ api: IGeesomeApiModule; content: IGeesomeContentModule; asyncOperation: IGeesomeAsyncOperationModule; ... 25 more ...; drivers: IGeesomeDri…
+SOCIAL,root,app/modules/bluesky/index.ts,2364,33,TS2339,Property 'socNetImport' does not exist on type '{ api: IGeesomeApiModule; content: IGeesomeContentModule; asyncOperation: IGeesomeAsyncOperationModule; ... 25 more ...; drivers: IGeesomeDriv…
+SOCIAL,root,app/modules/bluesky/index.ts,2425,15,TS2339,Property 'socNetImport' does not exist on type '{ api: IGeesomeApiModule; content: IGeesomeContentModule; asyncOperation: IGeesomeAsyncOperationModule; ... 25 more ...; drivers: IGeesomeDriv…
+SOCIAL,root,app/modules/bluesky/index.ts,2441,3,TS2322,Type 'string | number' is not assignable to type 'number'.
+SOCIAL,root,app/modules/bluesky/index.ts,2449,3,TS2322,Type 'string | number' is not assignable to type 'number'.
+SOCIAL,root,app/modules/bluesky/index.ts,2514,3,TS2739,"Type '{ [x: string]: any; }' is missing the following properties from type '{ publishedAt: any; id: any; }': publishedAt, id"
+SOCIAL,root,app/modules/bluesky/index.ts,2576,26,TS2339,Property 'canReplyToPost' does not exist on type 'IGeesomeGroupModule'.
+CORE,root,app/modules/content/index.ts,36,21,TS2835,Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean '../../helpers.js'?
+CORE,root,app/modules/content/index.ts,38,21,TS2307,Cannot find module 'telegram/Utils' or its corresponding type declarations.
+CORE,root,app/modules/content/index.ts,431,24,TS2339,Property 'getPosts' does not exist on type 'IContent'.
+CORE,root,app/modules/content/index.ts,432,40,TS2339,Property 'getPosts' does not exist on type 'IContent'.
+CORE,root,app/modules/content/index.ts,436,60,TS2339,Property 'getPosts' does not exist on type 'IContent'.
+CORE,root,app/modules/content/index.ts,841,55,TS2345,Argument of type '{ view?: any; driver?: any; previews?: { content: any; mimeType: any; previewSize: any; driver?: any; }[]; apiKey?: any; userApiKeyId?: any; folderId?: any; mimeType?: any;…
+CORE,root,app/modules/content/index.ts,859,69,TS2339,"Property 'toUUID' does not exist on type 'typeof import(""node_modules/uuid-apikey/index"")'."
+CORE,root,app/modules/content/index.ts,931,58,TS2698,Spread types may only be created from object types.
+CORE,root,app/modules/content/index.ts,986,69,TS2339,"Property 'toUUID' does not exist on type 'typeof import(""node_modules/uuid-apikey/index"")'."
+CORE,root,app/modules/content/index.ts,994,81,TS2345,Argument of type '{ driver?: any; apiKey?: any; userApiKeyId?: any; folderId?: any; mimeType?: any; name?: any; description?: any; view?: any; path?: any; onProgress?: any; properties?: any;…
+CORE,root,app/modules/content/index.ts,1187,5,TS2794,"Expected 1 arguments, but got 0. Did you forget to include 'void' in your type argument to 'Promise'?"
+CORE,root,app/modules/content/index.ts,1257,72,TS2554,"Expected 2 arguments, but got 1."
+CORE,root,app/modules/database/index.ts,134,10,TS2352,"Conversion of type 'PostgresDatabase' to type 'IGeesomeDatabaseModule' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expres…"
+CORE,root,app/modules/database/index.ts,725,9,TS2416,Property 'getContentByStorageIdListAndUserId' in type 'PostgresDatabase' is not assignable to the same property in base type 'IGeesomeDatabaseModule'.
+TOOLS,expanded-only,app/modules/database/writeMigrationConfig.ts,1,34,TS2835,Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean '../../writeMigrationConfig.js'?
+MEDIA,root,app/modules/drivers/convert/imageWatermark.ts,54,36,TS2769,No overload matches this call.
+MEDIA,root,app/modules/drivers/convert/imageWatermark.ts,57,18,TS2322,Type '{ text: string; font: any; justify: boolean; align: string; rgba: boolean; spacing: any; height: number; width: number; }' is not assignable to type 'CreateText'.
+CORE,root,app/modules/entityJsonManifest/index.ts,303,11,TS2322,Type '{ id: any; view: any; }[]' is not assignable to type 'IContent[]'.
+CORE,root,app/modules/entityJsonManifest/index.ts,304,121,TS2339,Property 'storageId' does not exist on type 'unknown'.
+CORE,root,app/modules/entityJsonManifest/index.ts,305,83,TS2339,Property 'view' does not exist on type 'unknown'.
+CORE,root,app/modules/entityJsonManifest/index.ts,555,62,TS2554,"Expected 1 arguments, but got 2."
+CORE,expanded-only,app/modules/ethereumAuthorization/index.ts,18,16,TS2835,Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean './api.js'?
+CORE,expanded-only,app/modules/fileCatalog/index.ts,9,21,TS2835,Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean '../../helpers.js'?
+CORE,root,app/modules/gateway/index.ts,40,7,TS2339,"Property 'requestId' does not exist on type 'Request<ParamsDictionary, any, any, ParsedQs, Record<string, any>>'."
+CORE,root,app/modules/group/api.ts,8,31,TS2339,Property 'authorizeAndHandleCallback' does not exist on type 'IGeesomeApiModule'.
+CORE,root,app/modules/group/api.ts,25,8,TS2554,"Expected 2 arguments, but got 3."
+CORE,root,app/modules/group/index.ts,221,42,TS2345,Argument of type 'GroupModule' is not assignable to parameter of type 'IGeesomeGroupModule'.
+CORE,root,app/modules/group/index.ts,469,68,TS2554,"Expected 1 arguments, but got 2."
+CORE,root,app/modules/group/index.ts,854,9,TS2416,Property 'getGroupPosts' in type 'GroupModule' is not assignable to the same property in base type 'IGeesomeGroupModule'.
+CORE,root,app/modules/group/index.ts,968,9,TS2416,Property 'getHydratedGroupPostBatch' in type 'GroupModule' is not assignable to the same property in base type 'IGeesomeGroupModule'.
+CORE,root,app/modules/group/index.ts,1346,24,TS2339,Property 'isDeleted' does not exist on type 'IGroup'.
+CORE,root,app/modules/group/index.ts,2290,9,TS2416,Property 'setPostContents' in type 'GroupModule' is not assignable to the same property in base type 'IGeesomeGroupModule'.
+CORE,root,app/modules/group/models/groupSubgroup.ts,18,62,TS2339,Property 'quoteTable' does not exist on type 'unknown'.
+TOOLS,expanded-only,app/modules/group/writeMigrationConfig.ts,1,34,TS2835,Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean '../../writeMigrationConfig.js'?
+CORE,expanded-only,app/modules/groupCategory/index.ts,10,21,TS2835,Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean '../../helpers.js'?
+MEDIA,root,app/modules/imageComposition/api.ts,84,5,TS2554,"Expected 2 arguments, but got 3."
+MEDIA,root,app/modules/imageComposition/helpers.ts,131,65,TS2339,Property 'updatedAt' does not exist on type 'IContent'.
+MEDIA,expanded-only,app/modules/imageComposition/index.ts,61,46,TS2339,Property 'response' does not exist on type '{ replay: boolean; id: any; claimToken: any; attemptCount: number; recovery: any; } | { replay: boolean; response: any; }'.
+MEDIA,expanded-only,app/modules/imageComposition/index.ts,83,46,TS2339,Property 'response' does not exist on type '{ replay: boolean; id: any; claimToken: any; attemptCount: number; recovery: any; } | { replay: boolean; response: any; }'.
+MEDIA,expanded-only,app/modules/imageComposition/index.ts,90,33,TS2339,Property 'recovery' does not exist on type '{ replay: boolean; id: any; claimToken: any; attemptCount: number; recovery: any; } | { replay: boolean; response: any; }'.
+MEDIA,expanded-only,app/modules/imageComposition/index.ts,200,23,TS2339,Property 'manifestStorageId' does not exist on type 'unknown'.
+MEDIA,expanded-only,app/modules/imageComposition/index.ts,201,31,TS2339,Property 'userId' does not exist on type 'unknown'.
+MEDIA,expanded-only,app/modules/imageComposition/index.ts,201,80,TS2339,Property 'isPublic' does not exist on type 'unknown'.
+MEDIA,expanded-only,app/modules/imageComposition/index.ts,203,24,TS2339,Property 'mimeType' does not exist on type 'unknown'.
+MEDIA,expanded-only,app/modules/imageComposition/index.ts,204,24,TS2339,Property 'manifestStorageId' does not exist on type 'unknown'.
+MEDIA,expanded-only,app/modules/imageComposition/index.ts,205,31,TS2339,Property 'userId' does not exist on type 'unknown'.
+MEDIA,expanded-only,app/modules/imageComposition/index.ts,307,98,TS2339,Property 'manifestStorageId' does not exist on type 'unknown'.
+MEDIA,expanded-only,app/modules/imageComposition/index.ts,330,30,TS2345,Argument of type 'unknown' is not assignable to parameter of type 'IContent'.
+MEDIA,expanded-only,app/modules/imageComposition/index.ts,333,75,TS2339,Property 'manifestStorageId' does not exist on type 'unknown'.
+MEDIA,expanded-only,app/modules/imageComposition/index.ts,339,27,TS2339,Property 'size' does not exist on type 'unknown'.
+MEDIA,expanded-only,app/modules/imageComposition/index.ts,342,71,TS2339,Property 'storageId' does not exist on type 'unknown'.
+MEDIA,expanded-only,app/modules/imageComposition/index.ts,344,106,TS2339,Property 'propertiesJson' does not exist on type 'unknown'.
+MEDIA,expanded-only,app/modules/imageComposition/index.ts,354,45,TS2339,Property 'manifestStorageId' does not exist on type 'unknown'.
+MEDIA,expanded-only,app/modules/imageComposition/index.ts,386,35,TS2339,Property 'id' does not exist on type 'unknown'.
+MEDIA,expanded-only,app/modules/imageComposition/index.ts,408,9,TS2345,Argument of type 'unknown' is not assignable to parameter of type 'IContent'.
+MEDIA,expanded-only,app/modules/imageComposition/index.ts,431,35,TS2345,Argument of type 'unknown' is not assignable to parameter of type 'IContent'.
+MEDIA,expanded-only,app/modules/imageComposition/index.ts,432,20,TS2339,Property 'manifestStorageId' does not exist on type 'unknown'.
+MEDIA,expanded-only,app/modules/imageComposition/index.ts,433,20,TS2339,Property 'mimeType' does not exist on type 'unknown'.
+MEDIA,expanded-only,app/modules/imageComposition/index.ts,433,60,TS2339,Property 'manifestStorageId' does not exist on type 'unknown'.
+MEDIA,expanded-only,app/modules/imageComposition/index.ts,436,28,TS2339,Property 'userId' does not exist on type 'unknown'.
+MEDIA,expanded-only,app/modules/imageComposition/index.ts,436,78,TS2339,Property 'isPublic' does not exist on type 'unknown'.
+MEDIA,expanded-only,app/modules/imageComposition/index.ts,437,59,TS2339,Property 'userId' does not exist on type 'unknown'.
+MEDIA,expanded-only,app/modules/imageComposition/index.ts,463,13,TS2367,"This comparison appears to be unintentional because the types 'ContentMimeType' and '""image/svg+xml""' have no overlap."
+MEDIA,expanded-only,app/modules/imageComposition/index.ts,496,20,TS2339,Property 'fileCatalog' does not exist on type '{ api: IGeesomeApiModule; content: IGeesomeContentModule; asyncOperation: IGeesomeAsyncOperationModule; ... 25 more ...; drivers: IGeesomeDrive…
+MEDIA,root,app/modules/imageComposition/raster.ts,9,18,TS2430,Interface 'RasterSticker' incorrectly extends interface 'ImageCompositionStickerInput'.
+MEDIA,root,app/modules/imageComposition/raster.ts,76,31,TS2345,Argument of type 'RasterSticker' is not assignable to parameter of type 'ImageCompositionStickerInput'.
+CORE,expanded-only,app/modules/invite/index.ts,9,21,TS2835,Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean '../../helpers.js'?
+SITE,root,app/modules/membership/index.ts,124,37,TS2339,"Property 'publicationView' does not exist on type '{ models: any; clock: any; resource: (id: any, transaction?: any) => Promise<any>; serial: (id: any, work: any) => Promise<any>; entitlemen…"
+SITE,root,app/modules/membership/index.ts,134,133,TS2339,"Property 'publicationView' does not exist on type '{ models: any; clock: any; resource: (id: any, transaction?: any) => Promise<any>; serial: (id: any, work: any) => Promise<any>; entitlemen…"
+SITE,root,app/modules/membership/index.ts,172,100,TS2339,"Property 'invalidateGroup' does not exist on type '{ models: any; clock: any; resource: (id: any, transaction?: any) => Promise<any>; serial: (id: any, work: any) => Promise<any>; entitlemen…"
+SITE,root,app/modules/payments/cryptoObserver.ts,85,60,TS2345,Argument of type 'URL | RequestInfo' is not assignable to parameter of type 'string'.
+STORAGE,root,app/modules/pin/index.ts,302,50,TS2339,Property 'storageId' does not exist on type 'unknown'.
+STORAGE,root,app/modules/pin/index.ts,577,19,TS2339,Property 'userId' does not exist on type 'unknown'.
+STORAGE,root,app/modules/pin/index.ts,581,14,TS2339,Property 'userId' does not exist on type 'unknown'.
+SOCIAL,root,app/modules/socNetAccount/deviantartStatistics.ts,19,42,TS2345,Argument of type 'URL | RequestInfo' is not assignable to parameter of type 'string | URL'.
+SOCIAL,root,app/modules/socNetAccount/deviantartStatistics.ts,56,5,TS2741,Property 'target' is missing in type '{ credentials: any; accountIdentity: string; username: any; }' but required in type '{ target: {}; credentials: any; accountIdentity: string; username: …
+TOOLS,expanded-only,app/modules/socNetAccount/writeMigrationConfig.ts,1,34,TS2835,Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean '../../writeMigrationConfig.js'?
+SOCIAL,expanded-only,app/modules/socNetImport/index.ts,562,57,TS2339,Property 'id' does not exist on type 'unknown'.
+SOCIAL,expanded-only,app/modules/socNetImport/index.ts,563,57,TS2339,Property 'id' does not exist on type 'unknown'.
+SOCIAL,expanded-only,app/modules/socNetImport/index.ts,564,19,TS2339,Property 'update' does not exist on type 'unknown'.
+SOCIAL,expanded-only,app/modules/socNetImport/index.ts,571,19,TS2339,Property 'update' does not exist on type 'unknown'.
+TOOLS,expanded-only,app/modules/socNetImport/writeMigrationConfig.ts,1,34,TS2835,Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean '../../writeMigrationConfig.js'?
+SOCIAL,root,app/modules/socNetPublishing/api.ts,445,5,TS2554,"Expected 2 arguments, but got 3."
+SOCIAL,root,app/modules/socNetPublishing/deviantartOAuth.ts,44,42,TS2345,Argument of type 'URL | RequestInfo' is not assignable to parameter of type 'string | URL'.
+SITE,root,app/modules/staticSiteGenerator/index.ts,212,84,TS2339,Property 'processQueue' does not exist on type 'SiteReplacements'.
+SITE,root,app/modules/staticSiteGenerator/index.ts,888,24,TS2339,Property 'defaultRoute' does not exist on type '{ contents: IContentData[]; options: any; }'.
+SITE,root,app/modules/staticSiteGenerator/index.ts,893,90,TS2339,Property 'defaultRoute' does not exist on type '{ contents: IContentData[]; options: any; }'.
+SITE,expanded-only,app/modules/staticSiteGenerator/site/public/creator/HtmlShell.ts,3,27,TS5097,An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+SITE,root,app/modules/staticSiteGenerator/site/public/creator/useCryptoCheckout.ts,2,50,TS5097,An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+SITE,root,app/modules/staticSiteGenerator/site/public/creator/useCryptoCheckout.ts,3,83,TS5097,An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+SITE,root,app/modules/staticSiteGenerator/site/public/creator/useMembershipSession.ts,2,50,TS5097,An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+SITE,root,app/modules/staticSiteGenerator/site/public/creator/useMembershipSession.ts,3,36,TS5097,An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+SITE,root,app/modules/staticSiteGenerator/site/public/creator/useMembershipSession.ts,4,50,TS5097,An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+SITE,root,app/modules/staticSiteGenerator/site/public/creator/useMembershipSession.ts,5,34,TS5097,An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+TOOLS,expanded-only,app/modules/staticSiteGenerator/writeMigrationConfig.ts,1,34,TS2835,Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean '../../writeMigrationConfig.js'?
+STORAGE,root,app/modules/storage/index.ts,42,48,TS2554,"Expected 1 arguments, but got 2."
+STORAGE,expanded-only,app/modules/storage/ipfs-http-client.ts,21,3,TS2322,"Type '(options?: any) => AsyncGenerator<{ err: Error; cid: CID<unknown, number, number, Version>; }, void, unknown>' is not assignable to type '(options?: RepoGCOptions) => AsyncIterable<Rep…"
+STORAGE,expanded-only,app/modules/storage/ipfs-http-client.ts,22,41,TS2554,"Expected 0 arguments, but got 2."
+STORAGE,expanded-only,app/modules/storage/ipfs-http-client.ts,23,34,TS2339,Property 'stop' does not exist on type 'JsIpfsServiceNode'.
+STORAGE,expanded-only,app/modules/storage/ipfs-http-client.ts,24,11,TS2339,Property 'stop' does not exist on type 'JsIpfsServiceNode'.
+STORAGE,expanded-only,app/modules/storage/ipfs-http-client.ts,31,21,TS2339,Property 'getCurrentAccountId' does not exist on type 'JsIpfsServiceNode'.
+STORAGE,expanded-only,app/modules/storage/ipfs-http-client.ts,33,23,TS2339,Property 'node' does not exist on type 'JsIpfsServiceNode'.
+STORAGE,expanded-only,app/modules/storage/ipfs-http-client.ts,43,11,TS2339,Property 'isStreamAddSupport' does not exist on type 'JsIpfsServiceNode'.
+STORAGE,root,app/modules/storage/kuboGc.ts,21,37,TS2488,Type 'Headers' must have a '[Symbol.iterator]()' method that returns an iterator.
+STORAGE,root,app/modules/storage/kuboGc.ts,27,45,TS2769,No overload matches this call.
+STORAGE,root,app/modules/storageSpace/siteRetirement.ts,86,45,TS2339,Property 'cid' does not exist on type 'unknown'.
+STORAGE,root,app/modules/storageSpace/siteRetirement.ts,86,57,TS2339,Property 'hash' does not exist on type 'unknown'.
+STORAGE,root,app/modules/storageSpace/siteRetirement.ts,191,50,TS2339,Property 'cid' does not exist on type 'unknown'.
+STORAGE,root,app/modules/storageSpace/siteRetirement.ts,191,62,TS2339,Property 'hash' does not exist on type 'unknown'.
+SOCIAL,root,app/modules/twitterClient/api.ts,1,27,TS2835,Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean '../../interface.js'?
+SOCIAL,root,app/modules/twitterClient/api.ts,2,35,TS2835,Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean './interface.js'?
+TOOLS,expanded-only,app/writeMigrationConfig.ts,11,21,TS2835,Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean './helpers.js'?
+TOOLS,expanded-only,app/writeMigrationConfig.ts,12,20,TS2835,Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean './modules/database/config.js'?
+TOOLS,expanded-only,check/geesomeClientEvents.ts,10,27,TS2307,Cannot find module 'geesome-libs/src/GeesomeClient' or its corresponding type declarations.
+TOOLS,expanded-only,check/geesomeClientPerfomance.ts,11,27,TS2307,Cannot find module 'geesome-libs/src/GeesomeClient' or its corresponding type declarations.
+TOOLS,expanded-only,check/geesomeClientPerfomance.ts,12,24,TS2835,Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean '../app/helpers.js'?
+TOOLS,expanded-only,check/geesomeClientPerfomance.ts,13,21,TS2834,Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Consider adding an extension to the import path.
+TOOLS,expanded-only,check/geesomeClientStaticSite.ts,10,27,TS2307,Cannot find module 'geesome-libs/src/GeesomeClient' or its corresponding type declarations.
+TOOLS,expanded-only,check/helpers/activityPubSmokeHarness.ts,74,66,TS2339,Property 'limit' does not exist on type '{}'.
+TOOLS,expanded-only,check/helpers/activityPubSmokeHarness.ts,75,68,TS2339,Property 'offset' does not exist on type '{}'.
+TOOLS,expanded-only,check/helpers/activityPubSmokeHarness.ts,76,61,TS2339,Property 'sortBy' does not exist on type '{}'.
+TOOLS,expanded-only,check/helpers/activityPubSmokeHarness.ts,77,63,TS2339,Property 'sortDir' does not exist on type '{}'.
+TOOLS,expanded-only,check/ipfsPerfomance.ts,11,24,TS2835,Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean '../app/helpers.js'?
+TOOLS,expanded-only,check/ipfsPerfomance.ts,12,21,TS2834,Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Consider adding an extension to the import path.
+TOOLS,expanded-only,check/staticSiteOfflineBrowser.ts,39,78,TS2339,Property '__vue_app__' does not exist on type 'Element'.
+TOOLS,expanded-only,check/staticSiteOfflineBrowser.ts,40,51,TS2339,Property 'injected' does not exist on type 'Window & typeof globalThis'.
+TOOLS,expanded-only,check/staticSiteOfflineBrowser.ts,57,82,TS2339,Property 'naturalWidth' does not exist on type 'Element'.
+TOOLS,expanded-only,check/staticSiteOfflineBrowser.ts,112,78,TS2339,Property '__vue_app__' does not exist on type 'Element'.
+TOOLS,expanded-only,check/staticSiteOfflineBrowser.ts,113,88,TS2339,Property 'naturalWidth' does not exist on type 'Element'.
+TOOLS,expanded-only,check/telegramExport.ts,151,34,TS2345,Argument of type 'string' is not assignable to parameter of type 'IStaticSiteRenderArgs'.
+TOOLS,expanded-only,index.ts,10,27,TS2835,Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean './app/interface.js'?
+LIB,root,node_modules/geesome-libs/src/GeesomeClient.ts,14,27,TS2835,Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean './JsIpfsService.js'?
+LIB,root,node_modules/geesome-libs/src/GeesomeClient.ts,15,24,TS2835,Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean './ipfsHelper.js'?
+LIB,root,node_modules/geesome-libs/src/GeesomeClient.ts,16,26,TS2835,Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean './common.js'?
+LIB,root,node_modules/geesome-libs/src/GeesomeClient.ts,17,23,TS2835,Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean './pgpHelper.js'?
+LIB,root,node_modules/geesome-libs/src/GeesomeClient.ts,18,18,TS2835,Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean './base36Trie.js'?
+LIB,root,node_modules/geesome-libs/src/GeesomeClient.ts,19,20,TS2835,Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean './common.js'?
+LIB,root,node_modules/geesome-libs/src/GeesomeClient.ts,20,18,TS2835,Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean './name.js'?
+LIB,root,node_modules/geesome-libs/src/JsIpfsService.ts,17,26,TS2835,Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean './peerIdHelper.js'?
+LIB,root,node_modules/geesome-libs/src/JsIpfsService.ts,18,24,TS2835,Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean './ipfsHelper.js'?
+LIB,root,node_modules/geesome-libs/src/JsIpfsService.ts,19,20,TS2835,Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean './common.js'?
+LIB,root,node_modules/geesome-libs/src/JsIpfsService.ts,20,18,TS2835,Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean './name.js'?
+LIB,root,node_modules/geesome-libs/src/JsIpfsService.ts,158,30,TS2339,"Property 'stream' does not exist on type 'typeof import(""node_modules/got/dist/source/index"")'."
+LIB,root,node_modules/geesome-libs/src/JsIpfsServiceNode.ts,10,54,TS2835,Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean './JsIpfsService.js'?
+LIB,root,node_modules/geesome-libs/src/JsIpfsServiceNode.ts,18,17,TS2339,Property 'saveFile' does not exist on type 'JsIpfsServiceNode'.
+LIB,root,node_modules/geesome-libs/src/JsIpfsServiceNode.ts,25,14,TS2339,Property 'type' does not exist on type 'JsIpfsServiceNode'.
+LIB,root,node_modules/geesome-libs/src/JsIpfsServiceNode.ts,26,29,TS2339,Property 'heliaFs' does not exist on type 'JsIpfsServiceNode'.
+LIB,root,node_modules/geesome-libs/src/JsIpfsServiceNode.ts,28,29,TS2339,Property 'node' does not exist on type 'JsIpfsServiceNode'.
+LIB,root,node_modules/geesome-libs/src/JsIpfsServiceNode.ts,41,14,TS2339,Property 'type' does not exist on type 'JsIpfsServiceNode'.
+LIB,root,node_modules/geesome-libs/src/JsIpfsServiceNode.ts,42,18,TS2339,Property 'assertKuboRecursivePin' does not exist on type 'JsIpfsServiceNode'.
+LIB,root,node_modules/geesome-libs/src/JsIpfsServiceNode.ts,44,28,TS2339,Property 'wrapIpfsItem' does not exist on type 'JsIpfsServiceNode'.
+LIB,root,node_modules/geesome-libs/src/JsIpfsServiceNode.ts,45,14,TS2339,Property 'type' does not exist on type 'JsIpfsServiceNode'.
+LIB,root,node_modules/geesome-libs/src/JsIpfsServiceNode.ts,46,31,TS2339,Property 'addPin' does not exist on type 'JsIpfsServiceNode'.
+LIB,root,node_modules/geesome-libs/src/JsIpfsServiceNodePass.ts,10,31,TS2835,Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean './JsIpfsServiceNode.js'?
+LIB,root,node_modules/geesome-libs/src/SimpleAccountStorage.ts,1,26,TS2835,Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean './peerIdHelper.js'?
+LIB,root,node_modules/geesome-libs/src/activityPubHelper.ts,9,26,TS2835,Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean './peerIdHelper.js'?
+LIB,root,node_modules/geesome-libs/src/activityPubHelper.ts,10,20,TS2835,Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean './common.js'?
+LIB,root,node_modules/geesome-libs/src/base36Trie.ts,10,20,TS2835,Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean './base36.js'?
+LIB,root,node_modules/geesome-libs/src/base36Trie.ts,11,18,TS2835,Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean './trie.js'?
+LIB,root,node_modules/geesome-libs/src/common.ts,15,19,TS2307,Cannot find module 'ethereum-cryptography/bip39' or its corresponding type declarations.
+LIB,root,node_modules/geesome-libs/src/common.ts,16,26,TS2307,Cannot find module 'ethereum-cryptography/bip39/wordlists/english' or its corresponding type declarations.
+LIB,root,node_modules/geesome-libs/src/common.ts,115,5,TS2322,"Type 'typeof CustomEvent' is not assignable to type '{ new <T>(type: string, eventInitDict?: CustomEventInit<T>): CustomEvent<T>; prototype: CustomEvent<any>; }'."
+LIB,root,node_modules/geesome-libs/src/e2eeHelper.ts,9,26,TS2835,Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean './peerIdHelper.js'?
+LIB,root,node_modules/geesome-libs/src/e2eeHelper.ts,10,20,TS2835,Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean './common.js'?
+LIB,root,node_modules/geesome-libs/src/fluenceService/index.ts,1,26,TS2835,Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean '../common.js'?
+LIB,root,node_modules/geesome-libs/src/fluenceService/index.ts,3,26,TS2835,Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean '../pubSubHelper.js'?
+LIB,root,node_modules/geesome-libs/src/fluenceService/index.ts,4,24,TS2835,Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean '../ipfsHelper.js'?
+LIB,root,node_modules/geesome-libs/src/fluenceService/index.ts,5,18,TS2835,Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean '../name.js'?
+LIB,root,node_modules/geesome-libs/src/ipfsHelper.ts,16,20,TS2835,Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean './common.js'?
+LIB,root,node_modules/geesome-libs/src/peerIdHelper.ts,67,22,TS2339,Property 'encrypt' does not exist on type 'PublicKey'.
+LIB,root,node_modules/geesome-libs/src/pgpHelper.ts,49,25,TS2554,"Expected 0 arguments, but got 1."
+LIB,root,node_modules/geesome-libs/src/pubSubHelper.ts,8,8,TS1192,"Module '""node_modules/uint8arrays/dist/src/concat""' has no default export."
+LIB,root,node_modules/geesome-libs/src/pubSubHelper.ts,9,8,TS1192,"Module '""node_modules/uint8arrays/dist/src/from-string""' has no default export."
+LIB,root,node_modules/geesome-libs/src/pubSubHelper.ts,10,20,TS2307,Cannot find module 'libp2p-interfaces/src/pubsub/message/rpc' or its corresponding type declarations.
+LIB,root,node_modules/geesome-libs/src/pubSubHelper.ts,12,26,TS2835,Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean './peerIdHelper.js'?
+LIB,root,node_modules/geesome-libs/src/web3Manager.ts,1,22,TS2835,Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean './ethereum.js'?
+TOOLS,expanded-only,publish-docs.ts,12,27,TS2835,Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean './app/interface.js'?
+TOOLS,expanded-only,publish-docs.ts,13,21,TS2835,Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean './app/helpers.js'?
+TEST,root,test/activityPubModule.test.ts,146,57,TS2339,Property 'signature' does not exist on type '{}'.
+TEST,root,test/activityPubModule.test.ts,149,26,TS2339,Property 'keyId' does not exist on type '{}'.
+TEST,root,test/activityPubModule.test.ts,4716,61,TS2339,Property 'limit' does not exist on type '{}'.
+TEST,root,test/activityPubModule.test.ts,4717,63,TS2339,Property 'offset' does not exist on type '{}'.
+TEST,root,test/activityPubModule.test.ts,4718,56,TS2339,Property 'sortBy' does not exist on type '{}'.
+TEST,root,test/activityPubModule.test.ts,4719,58,TS2339,Property 'sortDir' does not exist on type '{}'.
+TEST,root,test/activityPubModule.test.ts,4950,3,TS1117,An object literal cannot have multiple properties with the same name.
+TEST,root,test/activityPubModule.test.ts,5229,18,TS2339,Property 'where' does not exist on type '{}'.
+TEST,root,test/activityPubModule.test.ts,5229,25,TS2339,Property 'order' does not exist on type '{}'.
+TEST,root,test/activityPubModule.test.ts,5229,32,TS2339,Property 'limit' does not exist on type '{}'.
+TEST,root,test/activityPubModule.test.ts,5229,39,TS2339,Property 'offset' does not exist on type '{}'.
+TEST,root,test/activityPubModule.test.ts,5232,26,TS2339,Property 'where' does not exist on type '{}'.
+TEST,root,test/activityPubModule.test.ts,5232,33,TS2339,Property 'limit' does not exist on type '{}'.
+TEST,root,test/activityPubModule.test.ts,5232,40,TS2339,Property 'offset' does not exist on type '{}'.
+TEST,root,test/activityPubModule.test.ts,5239,16,TS2339,Property 'where' does not exist on type '{}'.
+TEST,root,test/activityPubModule.test.ts,5254,29,TS2339,Property 'where' does not exist on type '{}'.
+TEST,root,test/activityPubModule.test.ts,5261,18,TS2339,Property 'where' does not exist on type '{}'.
+TEST,root,test/asyncOperationSecurityUnit.test.ts,224,33,TS2339,Property 'module' does not exist on type 'IUserAsyncOperation'.
+TEST,root,test/asyncOperationSecurityUnit.test.ts,231,26,TS2339,Property 'asyncOperationId' does not exist on type '{ id: number; userId: number; userApiKeyId: number; module: string; inputJson: string; isWaiting: boolean; createdAt: Date; }'.
+TEST,root,test/asyncOperationSecurityUnit.test.ts,232,23,TS2339,Property 'startedAt' does not exist on type '{ id: number; userId: number; userApiKeyId: number; module: string; inputJson: string; isWaiting: boolean; createdAt: Date; }'.
+TEST,root,test/asyncOperationSecurityUnit.test.ts,378,30,TS2339,Property 'output' does not exist on type '{ id: number; userId: number; name: string; inProcess: boolean; }'.
+TEST,root,test/blueskyModule.test.ts,4179,34,TS2352,Conversion of type '{ getPublicAuthorFeedPreview: () => Promise<{ actor: string; cursor: any; list: any[]; }>; importPublicAuthorFeed: () => Promise<{ actor: string; cursor: any; projectedPo…
+TEST,root,test/blueskyModule.test.ts,4339,21,TS2339,Property 'reply' does not exist on type '{ $type: string; text: string; createdAt: string; langs: string[]; }'.
+TEST,root,test/blueskyModule.test.ts,4349,21,TS2339,Property 'embed' does not exist on type '{ $type: string; text: string; createdAt: string; langs: string[]; }'.
+TEST,root,test/blueskyModule.test.ts,4370,14,TS2339,Property 'embed' does not exist on type '{ uri: string; cid: string; author: { did: string; handle: string; displayName: string; }; indexedAt: string; record: { $type: string; text: string; …
+TEST,root,test/blueskyModule.test.ts,4383,9,TS2339,Property 'reason' does not exist on type '{ post: { uri: string; cid: string; author: { did: string; handle: string; displayName: string; }; indexedAt: string; record: { $type: string; text:…
+TEST,root,test/creatorMembershipIntegration.test.ts,1131,41,TS2554,"Expected 0 arguments, but got 2."
+TEST,root,test/creatorMembershipIntegration.test.ts,1134,34,TS2551,Property 'saveFileByData' does not exist on type 'JsIpfsServiceNode'. Did you mean 'saveFileByPath'?
+TEST,root,test/creatorMembershipIntegration.test.ts,1135,31,TS2551,Property 'saveFileByData' does not exist on type 'JsIpfsServiceNode'. Did you mean 'saveFileByPath'?
+TEST,root,test/creatorMembershipIntegration.test.ts,1136,37,TS2551,Property 'saveFileByData' does not exist on type 'JsIpfsServiceNode'. Did you mean 'saveFileByPath'?
+TEST,root,test/creatorMembershipIntegration.test.ts,1137,38,TS2551,Property 'saveFileByData' does not exist on type 'JsIpfsServiceNode'. Did you mean 'saveFileByPath'?
+TEST,root,test/creatorMembershipIntegration.test.ts,1138,34,TS2551,Property 'saveFileByData' does not exist on type 'JsIpfsServiceNode'. Did you mean 'saveFileByPath'?
+TEST,root,test/creatorMembershipIntegration.test.ts,1140,18,TS2339,Property 'makeDir' does not exist on type 'JsIpfsServiceNode'.
+TEST,root,test/creatorMembershipIntegration.test.ts,1141,18,TS2339,Property 'copyFileFromId' does not exist on type 'JsIpfsServiceNode'.
+TEST,root,test/creatorMembershipIntegration.test.ts,1142,18,TS2339,Property 'copyFileFromId' does not exist on type 'JsIpfsServiceNode'.
+TEST,root,test/creatorMembershipIntegration.test.ts,1143,39,TS2339,Property 'getDirectoryId' does not exist on type 'JsIpfsServiceNode'.
+TEST,root,test/creatorMembershipIntegration.test.ts,1144,37,TS2551,Property 'saveFileByData' does not exist on type 'JsIpfsServiceNode'. Did you mean 'saveFileByPath'?
+TEST,root,test/creatorMembershipIntegration.test.ts,1145,37,TS2551,Property 'saveFileByData' does not exist on type 'JsIpfsServiceNode'. Did you mean 'saveFileByPath'?
+TEST,root,test/creatorMembershipIntegration.test.ts,1161,37,TS2339,Property 'getFileDataText' does not exist on type 'JsIpfsServiceNode'.
+TEST,root,test/creatorMembershipIntegration.test.ts,1164,26,TS2339,Property 'getFileDataText' does not exist on type 'JsIpfsServiceNode'.
+TEST,root,test/creatorMembershipIntegration.test.ts,1165,26,TS2339,Property 'getFileDataText' does not exist on type 'JsIpfsServiceNode'.
+TEST,root,test/creatorMembershipIntegration.test.ts,1167,26,TS2339,Property 'getFileDataText' does not exist on type 'JsIpfsServiceNode'.
+TEST,root,test/creatorMembershipIntegration.test.ts,1168,26,TS2339,Property 'getFileDataText' does not exist on type 'JsIpfsServiceNode'.
+TEST,root,test/creatorMembershipIntegration.test.ts,1171,39,TS2339,Property 'getFileDataText' does not exist on type 'JsIpfsServiceNode'.
+TEST,root,test/creatorMembershipIntegration.test.ts,1174,37,TS2339,Property 'node' does not exist on type 'JsIpfsServiceNode'.
+TEST,root,test/creatorMembershipIntegration.test.ts,1180,26,TS2339,Property 'getFileDataText' does not exist on type 'JsIpfsServiceNode'.
+TEST,root,test/creatorMembershipIntegration.test.ts,1183,38,TS2339,Property 'node' does not exist on type 'JsIpfsServiceNode'.
+TEST,root,test/creatorMembershipIntegration.test.ts,1187,31,TS2339,Property 'getFileDataText' does not exist on type 'JsIpfsServiceNode'.
+TEST,root,test/creatorMembershipIntegration.test.ts,1188,31,TS2339,Property 'getFileDataText' does not exist on type 'JsIpfsServiceNode'.
+TEST,root,test/creatorMembershipIntegration.test.ts,1189,26,TS2339,Property 'getFileDataText' does not exist on type 'JsIpfsServiceNode'.
+TEST,root,test/creatorMembershipIntegration.test.ts,1201,26,TS2339,Property 'getFileDataText' does not exist on type 'JsIpfsServiceNode'.
+TEST,root,test/creatorMembershipIntegration.test.ts,1202,31,TS2339,Property 'getFileDataText' does not exist on type 'JsIpfsServiceNode'.
+TEST,root,test/creatorMembershipIntegration.test.ts,1203,31,TS2339,Property 'getFileDataText' does not exist on type 'JsIpfsServiceNode'.
+TEST,root,test/creatorMembershipIntegration.test.ts,1208,25,TS2339,Property 'copyFileFromId' does not exist on type 'JsIpfsServiceNode'.
+TEST,root,test/creatorMembershipIntegration.test.ts,1209,12,TS2339,Property 'copyFileFromId' does not exist on type 'JsIpfsServiceNode'.
+TEST,root,test/creatorMembershipIntegration.test.ts,1221,12,TS2339,Property 'copyFileFromId' does not exist on type 'JsIpfsServiceNode'.
+TEST,root,test/creatorMembershipIntegration.test.ts,1232,27,TS2339,Property 'node' does not exist on type 'JsIpfsServiceNode'.
+TEST,root,test/creatorMembershipIntegration.test.ts,1232,54,TS2339,Property 'node' does not exist on type 'JsIpfsServiceNode'.
+TEST,root,test/creatorMembershipIntegration.test.ts,1233,12,TS2339,Property 'node' does not exist on type 'JsIpfsServiceNode'.
+TEST,root,test/creatorMembershipIntegration.test.ts,1243,12,TS2339,Property 'node' does not exist on type 'JsIpfsServiceNode'.
+TEST,root,test/creatorMembershipIntegration.test.ts,1248,31,TS2339,Property 'getFileDataText' does not exist on type 'JsIpfsServiceNode'.
+TEST,root,test/creatorMembershipIntegration.test.ts,1262,41,TS2554,"Expected 0 arguments, but got 2."
+TEST,root,test/creatorMembershipIntegration.test.ts,1271,36,TS2551,Property 'saveFileByData' does not exist on type 'JsIpfsServiceNode'. Did you mean 'saveFileByPath'?
+TEST,root,test/creatorMembershipIntegration.test.ts,1325,19,TS2339,Property 'node' does not exist on type 'JsIpfsServiceNode'.
+TEST,root,test/creatorMembershipPublicationAssembly.test.ts,15,35,TS2554,"Expected 0 arguments, but got 2."
+TEST,root,test/creatorMembershipSubgroupFeed.test.ts,12,21,TS2339,Property 'propertiesJson' does not exist on type '{ id: number; localId: number; groupId: number; status: string; isDeleted: boolean; publishedAt: Date; contents: ({ id: number; storageId: s…
+TEST,root,test/creatorMembershipSubgroupFeed.test.ts,13,21,TS2339,Property 'propertiesJson' does not exist on type '{ id: number; localId: number; groupId: number; status: string; isDeleted: boolean; publishedAt: Date; contents: ({ id: number; storageId: s…
+TEST,root,test/creatorMembershipSubgroupFeed.test.ts,14,21,TS2339,Property 'propertiesJson' does not exist on type '{ id: number; localId: number; groupId: number; status: string; isDeleted: boolean; publishedAt: Date; contents: ({ id: number; storageId: s…
+TEST,root,test/creatorMembershipSubgroupFeed.test.ts,15,20,TS2339,Property 'propertiesJson' does not exist on type '{ id: number; localId: number; groupId: number; status: string; isDeleted: boolean; publishedAt: Date; contents: ({ id: number; storageId: s…
+TEST,root,test/creatorMembershipSubgroupFeed.test.ts,30,20,TS2339,Property 'propertiesJson' does not exist on type '{ id: number; localId: number; groupId: number; status: string; isDeleted: boolean; publishedAt: Date; contents: ({ id: number; storageId: s…
+TEST,root,test/creatorMembershipSubgroupFeed.test.ts,31,20,TS2339,Property 'propertiesJson' does not exist on type '{ id: number; localId: number; groupId: number; status: string; isDeleted: boolean; publishedAt: Date; contents: ({ id: number; storageId: s…
+TEST,root,test/creatorMembershipVue.test.ts,3,33,TS5097,An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+TEST,root,test/dependencyCryptoCompatibility.test.ts,62,36,TS2345,Argument of type 'string | Promise<string>' is not assignable to parameter of type 'string | URL'.
+TEST,root,test/dependencyHttpMiddleware.test.ts,57,21,TS2769,No overload matches this call.
+TEST,root,test/dependencyHttpMiddleware.test.ts,105,18,TS2769,No overload matches this call.
+TEST,root,test/dependencyHttpMiddleware.test.ts,114,22,TS2769,No overload matches this call.
+TEST,root,test/dependencyHttpMiddleware.test.ts,121,23,TS2769,No overload matches this call.
+TEST,root,test/dependencyHttpMiddleware.test.ts,157,21,TS2769,No overload matches this call.
+TEST,root,test/deviantartPublishing.test.ts,16,24,TS2345,Argument of type 'URL | RequestInfo' is not assignable to parameter of type 'string | URL'.
+TEST,root,test/deviantartPublishing.test.ts,17,24,TS2345,Argument of type 'URL | RequestInfo' is not assignable to parameter of type 'string | URL'.
+TEST,root,test/deviantartPublishing.test.ts,23,11,TS2339,Property 'endsWith' does not exist on type 'URL | RequestInfo'.
+TEST,root,test/deviantartPublishing.test.ts,26,11,TS2339,Property 'endsWith' does not exist on type 'URL | RequestInfo'.
+TEST,root,test/deviantartPublishing.test.ts,29,11,TS2339,Property 'endsWith' does not exist on type 'URL | RequestInfo'.
+TEST,root,test/deviantartPublishing.test.ts,32,11,TS2339,Property 'endsWith' does not exist on type 'URL | RequestInfo'.
+TEST,root,test/deviantartStatistics.test.ts,12,24,TS2345,Argument of type 'URL | RequestInfo' is not assignable to parameter of type 'string | URL'.
+TEST,root,test/deviantartStatistics.test.ts,14,15,TS2339,Property 'includes' does not exist on type 'URL | RequestInfo'.
+TEST,root,test/deviantartStatistics.test.ts,19,11,TS2339,Property 'endsWith' does not exist on type 'URL | RequestInfo'.
+TEST,root,test/deviantartStatistics.test.ts,22,11,TS2339,Property 'includes' does not exist on type 'URL | RequestInfo'.
+TEST,root,test/entityJsonManifestUserChat.test.ts,54,25,TS2339,Property 'chatTransport' does not exist on type 'IContent | IUser | IPost | IGroup'.
+TEST,root,test/entityJsonManifestUserChat.test.ts,71,29,TS2339,Property 'chatTransport' does not exist on type 'IContent | IUser | IPost | IGroup'.
+TEST,root,test/fileCatalog.test.ts,182,32,TS2554,"Expected 3 arguments, but got 2."
+TEST,root,test/fileCatalog.test.ts,255,31,TS2554,"Expected 3 arguments, but got 2."
+TEST,root,test/fileCatalog.test.ts,305,31,TS2554,"Expected 3 arguments, but got 2."
+TEST,root,test/fileCatalog.test.ts,341,31,TS2554,"Expected 3 arguments, but got 2."
+TEST,root,test/foreignAccountsUnit.test.ts,10,56,TS2339,Property 'sortBy' does not exist on type '{}'.
+TEST,root,test/foreignAccountsUnit.test.ts,11,58,TS2339,Property 'sortDir' does not exist on type '{}'.
+TEST,root,test/foreignAccountsUnit.test.ts,12,92,TS2339,Property 'limit' does not exist on type '{}'.
+TEST,root,test/foreignAccountsUnit.test.ts,13,95,TS2339,Property 'offset' does not exist on type '{}'.
+TEST,root,test/foreignAccountsUnit.test.ts,19,45,TS2339,Property 'limit' does not exist on type '{ where?: {}; order?: any[]; offset?: number; }'.
+TEST,root,test/group.test.ts,123,33,TS2339,Property 'groupCategory' does not exist on type '{ api: IGeesomeApiModule; content: IGeesomeContentModule; asyncOperation: IGeesomeAsyncOperationModule; ... 25 more ...; drivers: IGeesomeDri…
+TEST,root,test/group.test.ts,124,16,TS2339,Property 'groupCategory' does not exist on type '{ api: IGeesomeApiModule; content: IGeesomeContentModule; asyncOperation: IGeesomeAsyncOperationModule; ... 25 more ...; drivers: IGeesomeDri…
+TEST,root,test/group.test.ts,134,16,TS2339,Property 'groupCategory' does not exist on type '{ api: IGeesomeApiModule; content: IGeesomeContentModule; asyncOperation: IGeesomeAsyncOperationModule; ... 25 more ...; drivers: IGeesomeDri…
+TEST,root,test/group.test.ts,141,32,TS2339,Property 'groupCategory' does not exist on type '{ api: IGeesomeApiModule; content: IGeesomeContentModule; asyncOperation: IGeesomeAsyncOperationModule; ... 25 more ...; drivers: IGeesomeDri…
+TEST,root,test/group.test.ts,149,16,TS2339,Property 'groupCategory' does not exist on type '{ api: IGeesomeApiModule; content: IGeesomeContentModule; asyncOperation: IGeesomeAsyncOperationModule; ... 25 more ...; drivers: IGeesomeDri…
+TEST,root,test/group.test.ts,154,16,TS2339,Property 'groupCategory' does not exist on type '{ api: IGeesomeApiModule; content: IGeesomeContentModule; asyncOperation: IGeesomeAsyncOperationModule; ... 25 more ...; drivers: IGeesomeDri…
+TEST,root,test/group.test.ts,698,89,TS2554,"Expected 1 arguments, but got 2."
+TEST,root,test/group.test.ts,792,89,TS2554,"Expected 1 arguments, but got 2."
+TEST,root,test/group.test.ts,852,81,TS2554,"Expected 1 arguments, but got 2."
+TEST,root,test/group.test.ts,862,6,TS2554,"Expected 1 arguments, but got 2."
+TEST,root,test/group.test.ts,922,89,TS2554,"Expected 1 arguments, but got 2."
+TEST,root,test/group.test.ts,945,101,TS2554,"Expected 1 arguments, but got 2."
+TEST,root,test/group.test.ts,1170,70,TS2339,Property 'repliesCount' does not exist on type 'IPost'.
+TEST,root,test/group.test.ts,1171,71,TS2339,Property 'repostsCount' does not exist on type 'IPost'.
+TEST,root,test/group.test.ts,1184,70,TS2339,Property 'repliesCount' does not exist on type 'IPost'.
+TEST,root,test/group.test.ts,1185,71,TS2339,Property 'repliesCount' does not exist on type 'IPost'.
+TEST,root,test/group.test.ts,1186,71,TS2339,Property 'repostsCount' does not exist on type 'IPost'.
+TEST,root,test/group.test.ts,1187,72,TS2339,Property 'repostsCount' does not exist on type 'IPost'.
+TEST,root,test/group.test.ts,1223,64,TS2339,Property 'repliesCount' does not exist on type 'IPost'.
+TEST,root,test/group.test.ts,1224,64,TS2339,Property 'repostsCount' does not exist on type 'IPost'.
+TEST,root,test/group.test.ts,1244,64,TS2339,Property 'repliesCount' does not exist on type 'IPost'.
+TEST,root,test/group.test.ts,1245,64,TS2339,Property 'repostsCount' does not exist on type 'IPost'.
+TEST,root,test/group.test.ts,1284,64,TS2339,Property 'repliesCount' does not exist on type 'IPost'.
+TEST,root,test/group.test.ts,1285,64,TS2339,Property 'repostsCount' does not exist on type 'IPost'.
+TEST,root,test/group.test.ts,1307,64,TS2339,Property 'repliesCount' does not exist on type 'IPost'.
+TEST,root,test/group.test.ts,1308,64,TS2339,Property 'repostsCount' does not exist on type 'IPost'.
+TEST,root,test/group.test.ts,1423,26,TS2339,Property 'directoryStorageId' does not exist on type 'IPost'.
+TEST,root,test/group.test.ts,1543,64,TS2339,Property 'repliesCount' does not exist on type 'IPost'.
+TEST,root,test/group.test.ts,1550,64,TS2339,Property 'repliesCount' does not exist on type 'IPost'.
+TEST,root,test/group.test.ts,1576,64,TS2339,Property 'repliesCount' does not exist on type 'IPost'.
+TEST,root,test/group.test.ts,1580,64,TS2339,Property 'repliesCount' does not exist on type 'IPost'.
+TEST,root,test/group.test.ts,1616,26,TS2339,Property 'repliesCount' does not exist on type 'IPost'.
+TEST,root,test/group.test.ts,1617,26,TS2339,Property 'repostsCount' does not exist on type 'IPost'.
+TEST,root,test/group.test.ts,1623,26,TS2339,Property 'repliesCount' does not exist on type 'IPost'.
+TEST,root,test/group.test.ts,1624,26,TS2339,Property 'repostsCount' does not exist on type 'IPost'.
+TEST,root,test/group.test.ts,1628,26,TS2339,Property 'repliesCount' does not exist on type 'IPost'.
+TEST,root,test/group.test.ts,1629,26,TS2339,Property 'repostsCount' does not exist on type 'IPost'.
+TEST,root,test/group.test.ts,1633,26,TS2339,Property 'repliesCount' does not exist on type 'IPost'.
+TEST,root,test/group.test.ts,1634,26,TS2339,Property 'repostsCount' does not exist on type 'IPost'.
+TEST,root,test/group.test.ts,1765,83,TS2554,"Expected 1 arguments, but got 2."
+TEST,root,test/group.test.ts,1840,26,TS2339,Property 'directoryStorageId' does not exist on type 'IPost'.
+TEST,root,test/group.test.ts,1848,61,TS2339,Property 'directoryStorageId' does not exist on type 'IPost'.
+TEST,root,test/group.test.ts,1850,63,TS2339,Property 'directoryStorageId' does not exist on type 'IGroup'.
+TEST,root,test/group.test.ts,1891,28,TS2339,Property 'directoryStorageId' does not exist on type 'IPost'.
+TEST,root,test/group.test.ts,1899,27,TS2339,Property 'directoryStorageId' does not exist on type 'IPost'.
+TEST,root,test/group.test.ts,2080,47,TS2339,Property 'toJSON' does not exist on type 'IPost'.
+TEST,root,test/group.test.ts,2123,27,TS2339,Property 'toJSON' does not exist on type 'IPost'.
+TEST,root,test/groupApiSecurityUnit.test.ts,77,4,TS2322,"Type '(userId: any, groupId: any, memberId: any, groupPermissions?: string[]) => Promise<{ ok: boolean; }>' is not assignable to type '(userId: any, groupId: any, memberId: any, groupPermiss…"
+TEST,root,test/groupApiSecurityUnit.test.ts,81,4,TS2322,"Type '(userId: any, groupId: any, memberId: any) => Promise<{ ok: boolean; }>' is not assignable to type '(userId: any, groupId: any, memberId: any) => Promise<void>'."
+TEST,root,test/groupApiSecurityUnit.test.ts,115,40,TS2345,Argument of type '{ addAdminToGroup: (...args: any[]) => Promise<number>; removeAdminFromGroup: (...args: any[]) => Promise<number>; setAdminsOfGroup: (...args: any[]) => Promise<number>; ad…
+TEST,root,test/groupApiSecurityUnit.test.ts,139,36,TS2322,Type 'Promise<number>' is not assignable to type 'Promise<IGroup>'.
+TEST,root,test/groupApiSecurityUnit.test.ts,161,42,TS2322,Type 'Promise<number>' is not assignable to type 'Promise<void>'.
+TEST,root,test/groupApiSecurityUnit.test.ts,162,45,TS2322,Type 'Promise<number>' is not assignable to type 'Promise<void>'.
+TEST,root,test/groupSubgroups.test.ts,51,134,TS2339,Property 'original' does not exist on type 'unknown'.
+TEST,root,test/imageCompositionIntegration.test.ts,48,32,TS2339,Property 'fileCatalog' does not exist on type '{ api: IGeesomeApiModule; content: IGeesomeContentModule; asyncOperation: IGeesomeAsyncOperationModule; ... 25 more ...; drivers: IGeesomeDrive…
+TEST,root,test/imageCompositionIntegration.test.ts,153,30,TS2339,Property 'fileCatalog' does not exist on type '{ api: IGeesomeApiModule; content: IGeesomeContentModule; asyncOperation: IGeesomeAsyncOperationModule; ... 25 more ...; drivers: IGeesomeDrive…
+TEST,root,test/imageCompositionIntegration.test.ts,164,44,TS2339,Property 'fileCatalog' does not exist on type '{ api: IGeesomeApiModule; content: IGeesomeContentModule; asyncOperation: IGeesomeAsyncOperationModule; ... 25 more ...; drivers: IGeesomeDrive…
+TEST,root,test/imageCompositionIntegration.test.ts,236,23,TS2339,Property 'fileCatalog' does not exist on type '{ api: IGeesomeApiModule; content: IGeesomeContentModule; asyncOperation: IGeesomeAsyncOperationModule; ... 25 more ...; drivers: IGeesomeDrive…
+TEST,root,test/imageCompositionIntegration.test.ts,315,30,TS2339,Property 'fileCatalog' does not exist on type '{ api: IGeesomeApiModule; content: IGeesomeContentModule; asyncOperation: IGeesomeAsyncOperationModule; ... 25 more ...; drivers: IGeesomeDrive…
+TEST,root,test/imageCompositionIntegration.test.ts,339,29,TS2339,Property 'fileCatalog' does not exist on type '{ api: IGeesomeApiModule; content: IGeesomeContentModule; asyncOperation: IGeesomeAsyncOperationModule; ... 25 more ...; drivers: IGeesomeDrive…
+TEST,root,test/imageCompositionIntegration.test.ts,345,16,TS2339,Property 'fileCatalog' does not exist on type '{ api: IGeesomeApiModule; content: IGeesomeContentModule; asyncOperation: IGeesomeAsyncOperationModule; ... 25 more ...; drivers: IGeesomeDrive…
+TEST,root,test/imageOptimization.test.ts,667,32,TS2339,Property 'processQueue' does not exist on type 'SiteReplacements'.
+TEST,root,test/imageOptimization.test.ts,669,32,TS2339,Property 'retryCleanup' does not exist on type 'SiteReplacements'.
+TEST,root,test/imageOptimization.test.ts,781,29,TS2339,Property 'processQueue' does not exist on type 'SiteReplacements'.
+TEST,root,test/imageOptimization.test.ts,786,29,TS2339,Property 'processQueue' does not exist on type 'SiteReplacements'.
+TEST,root,test/imagePreviewPolicy.test.ts,81,74,TS2339,Property 'name' does not exist on type 'unknown'.
+TEST,root,test/imagePreviewPolicy.test.ts,93,72,TS2339,Property 'name' does not exist on type 'unknown'.
+TEST,root,test/imageResaveTimings.test.ts,26,48,TS2339,Property 'inputBytes' does not exist on type '{}'.
+TEST,root,test/imageResaveTimings.test.ts,64,48,TS2339,Property 'inputBytes' does not exist on type '{}'.
+TEST,root,test/imageResaveTimings.test.ts,65,48,TS2339,Property 'encodedBytes' does not exist on type '{}'.
+TEST,root,test/imageResaveTimings.test.ts,66,45,TS2339,Property 'previewOutputBytes' does not exist on type '{}'.
+TEST,root,test/localClient.test.ts,27,40,TS2353,"Object literal may only specify known properties, and 'cascade' does not exist in type 'Logging'."
+TEST,root,test/localClientOutboxIntegration.test.ts,37,59,TS2554,"Expected 2-3 arguments, but got 1."
+TEST,root,test/localClientOutboxIntegration.test.ts,93,44,TS2554,"Expected 2-3 arguments, but got 1."
+TEST,root,test/localClientOutboxIntegration.test.ts,127,42,TS2554,"Expected 2-3 arguments, but got 1."
+TEST,root,test/localClientOutboxIntegration.test.ts,140,71,TS2339,Property 'producer' does not exist on type '{ contentType: string; requestKey: `${string}-${string}-${string}-${string}-${string}`; text: string; imageStorageIds: any[]; destinations: { netw…
+TEST,root,test/localClientOutboxIntegration.test.ts,141,74,TS2339,Property 'producer' does not exist on type '{ contentType: string; requestKey: `${string}-${string}-${string}-${string}-${string}`; text: string; imageStorageIds: any[]; destinations: { netw…
+TEST,root,test/localClientOutboxIntegration.test.ts,142,70,TS2339,Property 'producer' does not exist on type '{ contentType: string; requestKey: `${string}-${string}-${string}-${string}-${string}`; text: string; imageStorageIds: any[]; destinations: { netw…
+TEST,root,test/localClientOutboxIntegration.test.ts,143,40,TS2554,"Expected 2-3 arguments, but got 1."
+TEST,root,test/localClientOutboxIntegration.test.ts,146,40,TS2554,"Expected 2-3 arguments, but got 1."
+TEST,root,test/localClientOutboxIntegration.test.ts,147,40,TS2554,"Expected 2-3 arguments, but got 1."
+TEST,root,test/localClientOutboxIntegration.test.ts,176,42,TS2554,"Expected 2-3 arguments, but got 1."
+TEST,root,test/localClientOutboxIntegration.test.ts,190,40,TS2554,"Expected 2-3 arguments, but got 1."
+TEST,root,test/localClientOutboxIntegration.test.ts,219,43,TS2554,"Expected 2-3 arguments, but got 1."
+TEST,root,test/localClientOutboxIntegration.test.ts,259,42,TS2554,"Expected 2-3 arguments, but got 1."
+TEST,root,test/localClientOutboxIntegration.test.ts,264,24,TS2554,"Expected 2-3 arguments, but got 1."
+TEST,root,test/localClientOutboxIntegration.test.ts,273,45,TS2554,"Expected 2-3 arguments, but got 1."
+TEST,root,test/localClientOutboxIntegration.test.ts,278,45,TS2554,"Expected 2-3 arguments, but got 1."
+TEST,root,test/localClientOutboxIntegration.test.ts,287,40,TS2554,"Expected 2-3 arguments, but got 1."
+TEST,root,test/localClientOutboxIntegration.test.ts,298,40,TS2554,"Expected 2-3 arguments, but got 1."
+TEST,root,test/localClientOutboxIntegration.test.ts,304,40,TS2554,"Expected 2-3 arguments, but got 1."
+TEST,root,test/localClientOutboxIntegration.test.ts,305,44,TS2554,"Expected 2-3 arguments, but got 1."
+TEST,root,test/localClientOutboxIntegration.test.ts,325,41,TS2554,"Expected 2-3 arguments, but got 1."
+TEST,root,test/localClientOutboxIntegration.test.ts,328,44,TS2554,"Expected 2-3 arguments, but got 1."
+TEST,root,test/localClientOutboxIntegration.test.ts,337,44,TS2554,"Expected 2-3 arguments, but got 1."
+TEST,root,test/localClientOutboxIntegration.test.ts,344,40,TS2554,"Expected 2-3 arguments, but got 1."
+TEST,root,test/localClientOutboxIntegration.test.ts,482,42,TS2554,"Expected 2-3 arguments, but got 1."
+TEST,root,test/localClientOutboxIntegration.test.ts,619,40,TS2554,"Expected 2-3 arguments, but got 1."
+TEST,root,test/localClientOutboxIntegration.test.ts,634,40,TS2554,"Expected 2-3 arguments, but got 1."
+TEST,root,test/payments/addressCreditSql.spec.ts,61,21,TS2345,Argument of type 'number' is not assignable to parameter of type 'bigint'.
+TEST,root,test/payments/cryptoAutomation.spec.ts,157,51,TS2339,"Property 'createRequire' does not exist on type '{ default: typeof Module; syncBuiltinESMExports(): void; findSourceMap(path: string, error?: Error): SourceMap; SourceMap: typeof SourceMap; …"
+TEST,root,test/payments/cryptoAutomation.spec.ts,212,51,TS2339,"Property 'createRequire' does not exist on type '{ default: typeof Module; syncBuiltinESMExports(): void; findSourceMap(path: string, error?: Error): SourceMap; SourceMap: typeof SourceMap; …"
+TEST,root,test/payments/cryptoObserver.spec.ts,73,25,TS2353,"Object literal may only specify known properties, and 'apis' does not exist in type 'Timer[]'."
+TEST,root,test/payments/cryptoObserver.spec.ts,189,25,TS2353,"Object literal may only specify known properties, and 'apis' does not exist in type 'Timer[]'."
+TEST,root,test/payments/managedSql.spec.ts,64,143,TS2353,"Object literal may only specify known properties, and 'resolveClient' does not exist in type '{ sequelize: any; env: any; clock: any; cryptoObserver: any; cryptoAdapter: any; }'."
+TEST,root,test/payments/managedSql.spec.ts,166,257,TS2353,"Object literal may only specify known properties, and 'resolveClient' does not exist in type '{ sequelize: any; env: any; clock: any; cryptoObserver: any; cryptoAdapter: any; }'."
+TEST,root,test/payments/managedSql.spec.ts,221,127,TS2353,"Object literal may only specify known properties, and 'resolveClient' does not exist in type '{ sequelize: any; env: any; clock: any; cryptoObserver: any; cryptoAdapter: any; }'."
+TEST,root,test/payments/managedSql.spec.ts,394,113,TS2353,"Object literal may only specify known properties, and 'resolveClient' does not exist in type '{ sequelize: any; env: any; clock: any; cryptoObserver: any; cryptoAdapter: any; }'."
+TEST,root,test/pin.test.ts,217,61,TS2339,Property 'hashToPin' does not exist on type 'D'.
+TEST,root,test/pin.test.ts,315,61,TS2339,Property 'hashToPin' does not exist on type 'D'.
+TEST,root,test/pinProviderAdapter.test.ts,22,3,TS2322,"Type '<T = any, R = AxiosResponseDefault, D = any, P = any>(url: string, config: AxiosRequestConfig<D, P>) => Promise<{ data: { rows: { id: string; ipfs_pin_hash: string; }[]; }; }>' is not …"
+TEST,root,test/pinProviderAdapter.test.ts,38,30,TS2322,"Type 'Promise<{ data: { rows: { id: string; status: string; }[]; }; }>' is not assignable to type 'Promise<AxiosResponseResult<T, R, D, P>>'."
+TEST,root,test/pinProviderAdapter.test.ts,50,30,TS2322,"Type 'Promise<{ data: { rows: { id: string; status: string; }[]; }; }>' is not assignable to type 'Promise<AxiosResponseResult<T, R, D, P>>'."
+TEST,root,test/pinProviderAdapter.test.ts,62,27,TS2322,"Type 'Promise<{ data: { rows: any[]; }; }>' is not assignable to type 'Promise<AxiosResponseResult<T, R, D, P>>'."
+TEST,root,test/pinProviderAdapter.test.ts,103,3,TS2322,"Type '<T = any, R = AxiosResponseDefault, D = any, P = any>(url: string, config: AxiosRequestConfig<D, P>) => Promise<{ data: { message: string; }; }>' is not assignable to type '<T = any, R…"
+TEST,root,test/pinUnit.test.ts,60,56,TS2339,Property 'sortBy' does not exist on type '{}'.
+TEST,root,test/pinUnit.test.ts,61,58,TS2339,Property 'sortDir' does not exist on type '{}'.
+TEST,root,test/pinUnit.test.ts,62,92,TS2339,Property 'limit' does not exist on type '{}'.
+TEST,root,test/pinUnit.test.ts,63,95,TS2339,Property 'offset' does not exist on type '{}'.
+TEST,root,test/pinUnit.test.ts,84,45,TS2339,Property 'limit' does not exist on type '{ where?: {}; order?: any[]; offset?: number; }'.
+TEST,root,test/pinUnit.test.ts,175,3,TS2322,"Type '() => Promise<{ data: { ok: boolean; }; }>' is not assignable to type '<T = any, R = AxiosResponseDefault, D = any, P = any>(url: string, data?: D, config?: AxiosRequestConfig<D, P>) =…"
+TEST,root,test/pinUnit.test.ts,207,3,TS2322,"Type '() => Promise<{ data: { ok: boolean; }; }>' is not assignable to type '<T = any, R = AxiosResponseDefault, D = any, P = any>(url: string, data?: D, config?: AxiosRequestConfig<D, P>) =…"
+TEST,root,test/pinUnit.test.ts,478,3,TS2322,"Type '<T = any, R = AxiosResponseDefault, D = any, P = any>(url: string, body: D, config: AxiosRequestConfig<D, P>) => Promise<{ data: { ok: boolean; }; }>' is not assignable to type '<T = a…"
+TEST,root,test/pinUnit.test.ts,541,3,TS2322,"Type '() => Promise<{ data: { ok: boolean; }; }>' is not assignable to type '<T = any, R = AxiosResponseDefault, D = any, P = any>(url: string, data?: D, config?: AxiosRequestConfig<D, P>) =…"
+TEST,root,test/pinUnit.test.ts,698,3,TS2322,"Type '<T = any, R = AxiosResponseDefault, D = any, P = any>(url: string, body: D) => Promise<{ data: { IpfsHash: any; }; }>' is not assignable to type '<T = any, R = AxiosResponseDefault, D …"
+TEST,root,test/pinUnit.test.ts,700,34,TS2339,Property 'hashToPin' does not exist on type 'D'.
+TEST,root,test/pinUnit.test.ts,841,3,TS2322,"Type '() => Promise<{ data: { IpfsHash: string; ok: boolean; }; }>' is not assignable to type '<T = any, R = AxiosResponseDefault, D = any, P = any>(url: string, data?: D, config?: AxiosRequ…"
+TEST,root,test/pinnedStorageImports.test.ts,22,65,TS2554,"Expected 0 arguments, but got 2."
+TEST,root,test/privateGroupApiUnit.test.ts,110,10,TS2339,Property 'getMembershipSnapshot' does not exist on type 'NodeModule'.
+TEST,root,test/processShutdown.test.ts,122,34,TS2339,Property 'split' does not exist on type 'unknown'.
+TEST,root,test/publicationImageSet.test.ts,22,46,TS2339,Property 'isDeleted' does not exist on type '{ id: number; userId: number; groupId: number; status: string; propertiesJson: string; group: { id: number; creatorId: number; isPublic: boolean;…
+TEST,root,test/securityApiUnit.test.ts,66,59,TS2352,Conversion of type '{ addSerialAutoActions: () => Promise<{ id: number; userId: number; moduleName: string; funcName: string; funcArgs: string; funcArgsEncrypted: string; isEncrypted: boolea…
+TEST,root,test/securityApiUnit.test.ts,99,61,TS2352,Conversion of type '{ getAccount: () => Promise<{ id: number; userId: number; socNet: string; username: string; apiId: string; apiKey: string; accessToken: string; sessionKey: string; isEncr…
+TEST,root,test/socNetAccountApiUnit.test.ts,43,4,TS2322,"Type '(userId: any, socNet: any, listParams: IListParams) => Promise<{ id: number; userId: any; socNet: any; username: string; apiKey: string; accessToken: string; sessionKey: string; server…"
+TEST,root,test/socNetAccountUnit.test.ts,106,56,TS2339,Property 'sortBy' does not exist on type '{}'.
+TEST,root,test/socNetAccountUnit.test.ts,107,58,TS2339,Property 'sortDir' does not exist on type '{}'.
+TEST,root,test/socNetAccountUnit.test.ts,108,92,TS2339,Property 'limit' does not exist on type '{}'.
+TEST,root,test/socNetAccountUnit.test.ts,109,95,TS2339,Property 'offset' does not exist on type '{}'.
+TEST,root,test/socNetAccountUnit.test.ts,119,45,TS2339,Property 'limit' does not exist on type '{ where?: {}; order?: any[]; offset?: number; }'.
+TEST,root,test/socNetStatistics.test.ts,161,8,TS2339,Property 'includes' does not exist on type 'URL | RequestInfo'.
+TEST,root,test/staticSiteRenderRecovery.test.ts,23,13,TS2345,Argument of type '{ logging: false; pool: { max: number; min: number; acquire: number; }; dialect: string; database: string; username: string; password: string; host: string; port: number; d…
+TEST,root,test/storageAdmissionHttp.test.ts,146,32,TS2339,Property 'code' does not exist on type 'unknown'.
+TEST,root,test/storageAdmissionHttp.test.ts,295,30,TS2339,Property 'code' does not exist on type 'unknown'.
+TEST,root,test/storageControlLock.test.ts,12,13,TS2345,Argument of type '{ logging: false; pool: { max: number; min: number; acquire: number; }; dialect: string; database: string; username: string; password: string; host: string; port: number; d…
+TEST,root,test/storageRpcUnit.test.ts,21,55,TS2339,Property 'code' does not exist on type 'unknown'.
+TEST,root,test/storageRpcUnit.test.ts,26,32,TS2339,Property 'code' does not exist on type 'unknown'.
+TEST,root,test/storageRpcUnit.test.ts,40,51,TS2339,Property 'code' does not exist on type 'unknown'.
+TEST,root,test/storageRpcUnit.test.ts,40,93,TS2339,Property 'cause' does not exist on type 'unknown'.
+TEST,root,test/storageRpcUnit.test.ts,51,19,TS2339,Property 'code' does not exist on type 'unknown'.
+TEST,root,test/storageRpcUnit.test.ts,51,57,TS2339,Property 'cause' does not exist on type 'unknown'.
+TEST,root,test/storageRpcUnit.test.ts,51,117,TS2339,Property 'message' does not exist on type 'unknown'.
+TEST,root,test/storageSpaceUsage.test.ts,125,4,TS2322,"Type '""text/plain""' is not assignable to type 'ContentMimeType'."
+TEST,root,test/storageSpaceUsage.test.ts,198,95,TS2353,"Object literal may only specify known properties, and 'parentItemId' does not exist in type 'IListParams'."
+TEST,root,test/storageSpaceUsage.test.ts,211,85,TS2353,"Object literal may only specify known properties, and 'groupId' does not exist in type 'IListParams'."
+TEST,root,test/storageSpaceUsage.test.ts,303,4,TS2353,"Object literal may only specify known properties, and 'storageId' does not exist in type 'IListParams'."
+TEST,root,test/storageSpaceUsage.test.ts,338,4,TS2353,"Object literal may only specify known properties, and 'storageId' does not exist in type 'IListParams'."
+TEST,root,test/storageSpaceUsage.test.ts,342,4,TS2353,"Object literal may only specify known properties, and 'storageId' does not exist in type 'IListParams'."
+TEST,root,test/storageSpaceUsage.test.ts,375,4,TS2353,"Object literal may only specify known properties, and 'storageId' does not exist in type 'IListParams'."
+TEST,root,test/storageSpaceUsage.test.ts,394,85,TS2353,"Object literal may only specify known properties, and 'contentId' does not exist in type 'IListParams'."
+TEST,root,test/storageSpaceUsage.test.ts,434,4,TS2353,"Object literal may only specify known properties, and 'storageId' does not exist in type 'IListParams'."
+TEST,root,test/storageSpaceUsage.test.ts,451,4,TS2353,"Object literal may only specify known properties, and 'storageId' does not exist in type 'IListParams'."
+TEST,root,test/storageSpaceUsage.test.ts,519,30,TS2322,Type 'number' is not assignable to type 'void | Promise<void>'.
+TEST,root,test/storageSpaceUsage.test.ts,566,83,TS2353,"Object literal may only specify known properties, and 'sinceDays' does not exist in type 'IListParams'."
+TEST,root,test/storageSpaceUsage.test.ts,612,96,TS2353,"Object literal may only specify known properties, and 'contentId' does not exist in type 'IListParams'."
+TEST,root,test/subgroupFeedFixture.ts,42,2,TS2322,"Type '(groupId: any, options: any, onBatch: any) => Promise<void>' is not assignable to type '(groupId: any, options: any, onBatch: any) => Promise<number>'."
+TEST,root,test/tgContentBotApiUnit.test.ts,20,71,TS2339,Property 'sortBy' does not exist on type '{}'.
+TEST,root,test/tgContentBotApiUnit.test.ts,21,73,TS2339,Property 'sortDir' does not exist on type '{}'.
+TEST,root,test/tgContentBotApiUnit.test.ts,22,107,TS2339,Property 'limit' does not exist on type '{}'.
+TEST,root,test/tgContentBotApiUnit.test.ts,23,110,TS2339,Property 'offset' does not exist on type '{}'.
+TEST,root,test/tgContentBotApiUnit.test.ts,32,54,TS2339,Property 'limit' does not exist on type '{ where?: {}; order?: any[]; offset?: number; }'.

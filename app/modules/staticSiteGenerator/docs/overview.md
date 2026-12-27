@@ -45,6 +45,94 @@ from a public gateway origin separate from the authenticated GeeSome UI.
 GeeSome additionally sends an opaque-origin sandbox policy and cache
 revalidation headers for composed content.
 
+## Managed pages for group sites
+
+Open **My sites → Edit pages** for an existing public local group site.
+The caller must own the site and administer its unencrypted group. Existing
+custom directory compositions are refused. Create a section, add a page,
+insert an image at the cursor or upload a batch into the trailing gallery.
+Use **Save draft** before publishing. The preview shows the local page content.
+
+Each site has one private versioned document in PostgreSQL. Uploaded files
+are ordinary Content records and keep their own access and retention rules.
+Do not upload sensitive images as draft protection. The owner API uses
+POST requests under `/v1/render/static-site-generator/editor/:id/`, where
+`:id` is the numeric site ID from `get-list`.
+
+- `load` returns the document and revision, starting at zero.
+- `save` accepts that pair and checks ownership and revision. A stale write
+  returns 409. Reopen the site before retrying and keep a copy of local edits.
+- `publish` takes the saved revision. It prepares the selected pages and
+  copies original images including their metadata to a directory, then returns
+  a queue ID. Poll `/v1/user/get-operation-queue/:id`. A successful render
+  switches the existing stable site ID to the new tree.
+
+The public tree contains a new home page, `section-<slug>.html` for each
+nonempty section, `<slug>.html` for included pages, and the group's public
+posts under `blog/`. Moving a page preserves its slug. Publishing with no
+selected pages removes managed pages from the next build. Older CIDs may
+remain accessible. Changes to ordinary blog posts still use group tooling.
+
+The prototype allows up to 30 sections and 100 pages in a 2 MiB document.
+Each page supports 100 ordered text or picture blocks and 100 gallery items.
+Use up to 1,000 distinct JPEG, PNG, GIF, WebP or AVIF images per site, at
+most 32 MiB each and 1 GiB total. Publishing prepares the media before
+returning the queue ID. Measure request time for large sites before rollout.
+
+### Optional managed theme
+
+Select an owned local Directory Content ID in My sites. The saved document
+pins `theme: {directoryContentId, storageId}`. Remove this property to return
+to the default layout. A theme is a separate input from the generated
+composition directory. Only upload resources intended for public access.
+The admin preview shows content only. Review the rendered result on an
+isolated public gateway origin.
+
+Use one flat directory with four required UTF-8 files.
+
+| File | Content |
+| --- | --- |
+| `index.html` | Home fragment. Use the optional cards slot for standalone pages. |
+| `section.html` | Section fragment with one cards slot. |
+| `page.html` | Work fragment with one blocks slot and one gallery slot. |
+| `style.css` | Local styles. Use simple relative asset URLs. Avoid comments, escapes and imports. Only media and font-face at-rules are accepted. |
+
+Every fragment can include one navigation slot. The generator provides
+the HTML document, a restricted browser policy and the built-in image viewer.
+Use plain text, `{{site.title}}` and `{{page.title}}` in text, title or alt.
+The managed profile shares [the shell parser](../site/htmlShell.ts) with
+Creator. Attributes are limited to class, title, alt, local image src and
+links to generated pages or #. All referenced routes must exist on publication.
+No owner code runs during rendering.
+
+In themed page text blocks, use `[caption](destination)` for links to HTTP(S)
+URLs without credentials, simple mailto addresses, flat local HTML filenames
+or anchors like `#block-2`. Block numbers start at one and follow the current
+order, including inline images. Check these content links after renaming or
+reordering pages and blocks. Unlike shell links, they are not checked for
+existence. Raw HTML is escaped. Unthemed text stays literal. Standalone
+themed pages have a `page-<slug>` body class and the index keeps `site-home`.
+
+```html
+<nav><geesome-slot name="navigation"></geesome-slot></nav>
+<main class="portfolio"><geesome-slot name="cards"></geesome-slot></main>
+```
+
+Add local PNG, JPEG, WebP, TTF and WOFF2 assets with lowercase alphanumeric
+or hyphenated base names up to 64 characters. Limit the directory to 48 files
+and 8 MiB, each fragment to 32 KiB and CSS to 128 KiB. HTML output is limited
+to 32 MiB total. Cards use optional page.coverContentId, then the first
+gallery image. Page order follows the document array within each section.
+Set optional page.article to `{date, summary, tags}` for article cards with a
+display date (32 characters), a summary (1,000 characters) and up to 20 text
+labels of 60 characters each. These fields do not create social posts.
+
+Saving checks all referenced images. Publication checks included media and
+resolves slots before Composition. A stale non-editor composition conflicts
+with the editor's last published directory. A feed refresh without an explicit
+composition reuses that directory. The Content deletion check counts current
+draft references and the published directory when the site module is loaded.
+
 ## Restart-interrupted content-list renders (#1554)
 
 An operation marked `node-restart` retains its original receipt. An owner with

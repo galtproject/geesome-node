@@ -1,0 +1,98 @@
+import {createHash} from 'node:crypto';
+import _ from 'lodash';
+import MarkdownIt from 'markdown-it';
+import {parseHtmlShell, type ShellNode} from './site/htmlShell.js';
+import type {EditorDocument} from './editorPages.js';
+
+const {escape} = _;
+
+// No owner HTML, plugins, embeds or automatic URL detection. Keep plain text intact.
+const linksOnly = new MarkdownIt('zero').enable(['link']);
+linksOnly.validateLink = (url: string) => {
+    if (/^(?:[a-z0-9-]+\.html|#block-[1-9][0-9]*)$/.test(url)) return true;
+    if (/^mailto:[^\s?@]+@[^\s?@]+$/i.test(url)) return true;
+    if (!/^https?:\/\//i.test(url)) return false;
+    try {
+        const link = new URL(url);
+        return Boolean(link.hostname && !link.username && !link.password);
+    } catch {
+        return false;
+    }
+};
+export function renderPageText(text: string) {
+    return text.includes('](') ? linksOnly.renderInline(text) : escape(text);
+}
+
+export type PageShells = {index: ShellNode[]; section: ShellNode[]; page: ShellNode[]};
+
+export function parsePageShells(doc: EditorDocument, files: Map<string, Buffer>, draft = false): PageShells {
+    const visible = doc.pages.filter(p => p.include);
+    const links = new Set(['index.html', '#']);
+    for (const page of visible) {
+        links.add(page.slug + '.html');
+        if (page.section) links.add('section-' + page.section + '.html');
+    }
+    if (draft) {
+        for (const section of doc.sections) links.add('section-' + section.slug + '.html');
+        for (const page of doc.pages) links.add(page.slug + '.html');
+    }
+    const images = new Set([...files.keys()].filter(name => /\.(png|jpe?g|webp)$/.test(name)));
+    function parse(name: string, required: string[], optional: string[] = []) {
+        return parseHtmlShell(files.get(name)?.toString(), {
+            links, images, required, slots: [...required, ...optional, 'navigation']
+        });
+    }
+    return {
+        index: parse('index.html', [], ['cards']),
+        section: parse('section.html', ['cards']),
+        page: parse('page.html', ['blocks', 'gallery'])
+    };
+}
+
+// Fixed browser behavior. Never compile theme markup or interpolate owner data into JS.
+const viewer = `const links = [...document.querySelectorAll('a[href^="media/"]')];
+const dialog = document.querySelector('dialog');
+let index;
+function show(i) {
+    index = (i + links.length) % links.length;
+    const link = links[index];
+    const image = dialog.querySelector('img');
+    image.src = link.href;
+    image.alt = link.querySelector('img').alt;
+    if (!dialog.open) dialog.showModal();
+}
+links.forEach((link,i) => link.onclick = event => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+    event.preventDefault();
+    show(i);
+});
+dialog.onclick = e => {
+    if (e.target.dataset.step) show(index + Number(e.target.dataset.step));
+    else dialog.close();
+};
+dialog.onkeydown = e => {
+    if (e.key === 'ArrowLeft') show(index - 1);
+    if (e.key === 'ArrowRight') show(index + 1);
+};`;
+const hash = createHash('sha256').update(viewer).digest('base64');
+
+export function renderShellPage(nodes: ShellNode[], site: string, title: string, slots: Record<string,string>, section = '', slug = '') {
+    const text = (value: string) => escape(value.replace(/\{\{(site|page)\.title}}/g, (_, key) => key === 'site' ? site : title));
+    function render(node: ShellNode): string {
+        if ('text' in node) return text(node.text);
+        if ('slot' in node) return slots[node.slot];
+        const attrs = Object.entries(node.attrs).map(([key,value]) => ` ${key}="${text(value)}"`).join('');
+        const start = `<${node.tag}${attrs}>`;
+        if (node.tag === 'img' || node.tag === 'br') return start;
+        return start + node.children.map(render).join('') + `</${node.tag}>`;
+    }
+    const lightbox = slots.gallery || slots.blocks?.includes('<img ') ? `<dialog aria-label="Image viewer">
+<button aria-label="Close">×</button><button data-step="-1" aria-label="Previous">‹</button>
+<img alt=""><button data-step="1" aria-label="Next">›</button></dialog><script>${viewer}</script>` : '';
+    return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; style-src 'self'; img-src 'self'; font-src 'self'; script-src 'sha256-${hash}'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${escape(title)}</title><link rel="stylesheet" href="style.css"></head>
+<body class="${section ? 'section-' + escape(section) : slug ? 'page-' + escape(slug) : 'site-home'}">${nodes.map(render).join('')}${lightbox}</body></html>`;
+}
