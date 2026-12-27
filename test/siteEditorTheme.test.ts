@@ -44,6 +44,27 @@ describe('managed page themes', () => {
         assert.doesNotMatch(Object.values(html).join(''),/private|geesome-slot|<Cloud>|hidden.html/);
     });
 
+    it('renders only inline links in themed text, with anchors for text and images', async()=>{
+        const {doc,load} = setup();
+        const page = doc.pages[0];
+        page.section = '';
+        page.blocks = [
+            {type:'text',text:'[site](https://example.org/a?x=1&y=2) [contact](mailto:a@example.org) [next](first.html) [photo](#block-2)'},
+            {type:'image',contentId:2,alt:'Sea'},
+            {type:'text',text:'<img> **bold** [bad](javascript:alert(1)) [data](data:text/html,test) [rel](//example.org) [up](../a.html) [auth](https://a@example.org)'}
+        ];
+        const html = renderEditorPages(doc,'Site',{2:'png',9:'jpeg'},(await load()).shells)['first.html'];
+        assert.ok(html.includes('<body class="page-first">'));
+        assert.ok(html.includes('<p id="block-1"'));
+        assert.ok(html.includes('<a id="block-2"'));
+        assert.ok(html.includes('&lt;img&gt; **bold**'));
+        assert.deepEqual([...html.matchAll(/<a [^>]*href="([^"]+)"/g)].map(m=>m[1]), [
+            'https://example.org/a?x=1&amp;y=2','mailto:a@example.org','first.html','#block-2','media/2.png','media/2.png'
+        ]);
+        delete doc.theme;
+        assert.ok(renderEditorPages(doc,'Site',{2:'png',9:'jpeg'})['first.html'].includes('[next](first.html)'));
+    });
+
     it('escapes optional article metadata and limits its size',async()=>{
         const {doc,load}=setup();
         doc.pages[0].article={date:'2026',summary:'<summary>',tags:['A & B']};

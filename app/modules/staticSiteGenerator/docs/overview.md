@@ -105,6 +105,14 @@ Creator. Attributes are limited to class, title, alt, local image src and
 links to generated pages or #. All referenced routes must exist on publication.
 No owner code runs during rendering.
 
+In themed page text blocks, use `[caption](destination)` for links to HTTP(S)
+URLs without credentials, simple mailto addresses, flat local HTML filenames
+or anchors like `#block-2`. Block numbers start at one and follow the current
+order, including inline images. Check these content links after renaming or
+reordering pages and blocks. Unlike shell links, they are not checked for
+existence. Raw HTML is escaped. Unthemed text stays literal. Standalone
+themed pages have a `page-<slug>` body class and the index keeps `site-home`.
+
 ```html
 <nav><geesome-slot name="navigation"></geesome-slot></nav>
 <main class="portfolio"><geesome-slot name="cards"></geesome-slot></main>

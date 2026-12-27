@@ -1,9 +1,27 @@
 import {createHash} from 'node:crypto';
 import _ from 'lodash';
+import MarkdownIt from 'markdown-it';
 import {parseHtmlShell, type ShellNode} from './site/htmlShell.js';
 import type {EditorDocument} from './editorPages.js';
 
 const {escape} = _;
+
+// No owner HTML, plugins, embeds or automatic URL detection. Keep plain text intact.
+const linksOnly = new MarkdownIt('zero').enable(['link']);
+linksOnly.validateLink = (url: string) => {
+    if (/^(?:[a-z0-9-]+\.html|#block-[1-9][0-9]*)$/.test(url)) return true;
+    if (/^mailto:[^\s?@]+@[^\s?@]+$/i.test(url)) return true;
+    if (!/^https?:\/\//i.test(url)) return false;
+    try {
+        const link = new URL(url);
+        return Boolean(link.hostname && !link.username && !link.password);
+    } catch {
+        return false;
+    }
+};
+export function renderPageText(text: string) {
+    return text.includes('](') ? linksOnly.renderInline(text) : escape(text);
+}
 
 export type PageShells = {index: ShellNode[]; section: ShellNode[]; page: ShellNode[]};
 
@@ -58,7 +76,7 @@ dialog.onkeydown = e => {
 };`;
 const hash = createHash('sha256').update(viewer).digest('base64');
 
-export function renderShellPage(nodes: ShellNode[], site: string, title: string, slots: Record<string,string>, section = '') {
+export function renderShellPage(nodes: ShellNode[], site: string, title: string, slots: Record<string,string>, section = '', slug = '') {
     const text = (value: string) => escape(value.replace(/\{\{(site|page)\.title}}/g, (_, key) => key === 'site' ? site : title));
     function render(node: ShellNode): string {
         if ('text' in node) return text(node.text);
@@ -76,5 +94,5 @@ export function renderShellPage(nodes: ShellNode[], site: string, title: string,
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; style-src 'self'; img-src 'self'; font-src 'self'; script-src 'sha256-${hash}'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escape(title)}</title><link rel="stylesheet" href="style.css"></head>
-<body class="${section ? 'section-' + escape(section) : 'site-home'}">${nodes.map(render).join('')}${lightbox}</body></html>`;
+<body class="${section ? 'section-' + escape(section) : slug ? 'page-' + escape(slug) : 'site-home'}">${nodes.map(render).join('')}${lightbox}</body></html>`;
 }
