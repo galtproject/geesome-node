@@ -1,6 +1,6 @@
 # Zeligen.art migration prototype
 
-[Decision](#decision) · [Site editor](#site-editor) · [Evidence](#evidence) · [Prototype](#prototype) · [Estimate](#estimate) · [Review](#review)
+[Decision](#decision) · [Site editor](#site-editor) · [Evidence](#evidence) · [Prototype](#prototype) · [Estimate](#estimate) · [Review](#review) · [Local rehearsal](#local-rehearsal-and-release-gates)
 
 ## Decision
 
@@ -80,3 +80,26 @@ The independent architecture review rejected mapping site pages to published pos
 - E1 + E2 integrated in [node #1761](https://github.com/galtproject/geesome-node/pull/1761) at 9a83a688. Seven focused tests and two integration cases passed. With disposable PostgreSQL and offline Kubo the HTTP trial uploaded an image, rejected foreign reads, writes and media, refused stale revisions, published twice, moved a page without changing its path and retrieved the page and original PNG through the gateway with local DNSLink resolution. The composition test checked rollback. The route inventory and API documentation generation passed.
 - E3 in [UI #44](https://github.com/galtproject/geesome-ui/pull/44) at d9a267b. All 22 browser checks passed on Node 18. Inspected editor and preview screens at 375×667 and 1280×800. Fixed sidebar contrast. No overflow or broken images remained. Vue tests use fixture requests. Production Parcel and Terser stages passed after rebuilding lmdb using installed Node headers. A clean dependency install failed with broken cached headers.
 - E4 limitations. The complete Docker node suite was blocked at dependency installation. The live API and fixture-backed UI were verified separately. No production data was written. Release the matching UI package and update the node pin after user review and merge. Before migration, validate the deployed pair against a real portfolio sample and measure image preparation time. The old PHP site remains unchanged.
+
+## Local rehearsal and release gates
+
+Use merged node 7dff40b2 and UI 67faae2. Real exported assets, tokens, local credentials, runtime wrappers and generated reports stay outside Git. Only use a disposable loopback database, offline Kubo and a separate local gateway. Keep the public domain untouched.
+
+1. R1 independent review. Inspect publication paths, file deletion and rebuild cost. Reproduce destructive cases only on a separate synthetic group. Use a read-only reference check on the real sample.
+2. R2 export owner and R3 UI owner run in parallel. Map published details into four editable sections, keep ordered galleries and record omitted fields. Compare source paths, metadata and byte hashes. Build the matching UI on Node 18. Verify routes with the real local API.
+3. R4 coordinator. Bootstrap private local services, import originals via Content, save a revision through the editor, publish it through the composition queue and verify links and images. Measure preparation separately from queue time. Repeat on the same media set. Record any limits before proposing optimization.
+
+### Backend review
+
+- **Regeneration.** The old automatic import action stores a snapshot of render options. In staticSiteGenerator/index.ts, getGroupResultOptions removes composition when absent. A stale non-editor render can revert a managed directory or leave just the blog. Keep automatic actions off here. Before rollout, resolve non-editor rebuilds against the last published managed directory and reject stale cutovers. Never rebuild a public site from unpublished edits. Check a new post, an old manager tab and a stored action with missing or stale options.
+- **Deletion.** database/index.ts countContentReferences does not include editor documents or the managed directory. A pinned published tree can still be readable after the editable original disappears. Extend the existing deletion check to include drafts and the active directory. Test removal before and after the last reference is dropped. Keep cleanup off on this stand.
+- **Cost.** editor.ts prepares all selected originals before returning the queue ID. Measure first. If necessary reuse unchanged media via storage.copyFileFromId after checking ownership, visibility, content ID, CID and format. Build a fresh selection so removed media do not leak into later snapshots.
+
+### Rehearsal results
+
+The October 3 export yielded four sections and 78 editable pages (28 Photo, 22 Art, 11 Universe, 17 Articles). Articles are pages. The separate generated blog has no imported social posts. Preserve the source mapping for eight normalized slugs and plan redirects before switching domains. Two failed source requests belong to the old blog index. The editor does not reproduce the original theme, dates or tag navigation.
+
+- Imported 742 originals (530,739,928 bytes) through Content. Saved editor revision 1. Verified home and section links, all 78 detail routes, image order across 775 gallery slots and 13 covers before text, and SHA-256 of every original fetched through the gateway.
+- First publish spent 8.34 s preparing and 1.01 s waiting for completion. An unchanged repeat spent 7.31 s and 0.51 s respectively. Both resolved to the same CID. These are local observations with offline Kubo and 500 ms polling, not a production benchmark. Keep the current implementation for the prototype. Measure a small edit on target hardware before adding reuse.
+- With zero automatic actions configured, regeneration risk remains a code review finding. Before first publication, the existing delete check allowed both content and physical removal for one draft image when accounting for removal of its catalog entry. No deletion was performed. Prioritize both data integrity fixes before enabling cleanup or automated rebuilds.
+- Chrome verified owner login, My sites, the 78-page list and a nine-image preview at 1440 and 390 px with the live API. The local proxy disables browser IPFS startup and external scripts. Node uses offline Kubo. This exercise does not validate network publication or a packaged UI upgrade.
