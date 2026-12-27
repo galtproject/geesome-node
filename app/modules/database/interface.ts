@@ -338,6 +338,7 @@ export interface IStorageIdReferenceOptions {
 }
 
 export interface IContentReferenceCounts {
+  siteEditorDrafts: number;
   posts: number;
   contentDependencies: number;
   imageCompositionOperations: number;
