@@ -1,3 +1,4 @@
+import {renderShellPage, type PageShells} from './editorShell.js';
 import _ from 'lodash';
 
 const {escape, uniq} = _;
@@ -9,13 +10,20 @@ type Page = Entry & {
 	include: boolean;
 	blocks: ({type: 'text'; text: string} | ({type: 'image'} & Picture))[];
 	gallery: Picture[];
+	coverContentId?: number;
+	article?: {date: string; summary: string; tags: string[]};
 };
 
-export type EditorDocument = {sections: Entry[]; pages: Page[]};
+export type ThemeRef = {directoryContentId: number; storageId: string};
+export type EditorDocument = {theme?: ThemeRef; sections: Entry[]; pages: Page[]};
 
 export function validateEditorDocument(value: unknown): EditorDocument {
-	requireValid(hasFields(value, ['sections', 'pages']));
-	const {sections, pages} = value as EditorDocument;
+	requireValid(hasFields(value, ['sections', 'pages'], 'theme'));
+	const {sections, pages, theme} = value as EditorDocument;
+	if (Object.hasOwn(value as EditorDocument, 'theme')) {
+		requireValid(hasFields(theme, ['directoryContentId', 'storageId']) && Number.isSafeInteger(theme.directoryContentId)
+			&& theme.directoryContentId > 0 && typeof theme.storageId === 'string' && /^[a-zA-Z0-9]{1,100}$/.test(theme.storageId));
+	}
 	requireValid(Array.isArray(sections) && sections.length <= 30 && Array.isArray(pages) && pages.length <= 100);
 	const sectionNames = new Set<string>();
 	const pageNames = new Set<string>();
@@ -24,7 +32,17 @@ export function validateEditorDocument(value: unknown): EditorDocument {
 		validateEntry(section, sectionNames);
 	}
 	for (const page of pages) {
-		requireValid(hasFields(page, ['slug', 'title', 'section', 'include', 'blocks', 'gallery']));
+		requireValid(hasFields(page, ['slug', 'title', 'section', 'include', 'blocks', 'gallery'], 'coverContentId', 'article'));
+		if (Object.hasOwn(page, 'article')) {
+			const article = page.article;
+			requireValid(hasFields(article, ['date', 'summary', 'tags'])
+				&& validString(article.date, 32) && validString(article.summary, 1000)
+				&& Array.isArray(article.tags) && article.tags.length <= 20
+				&& article.tags.every(tag => validString(tag, 60) && !!tag.trim()));
+		}
+		if (Object.hasOwn(page, 'coverContentId')) {
+			requireValid(Number.isSafeInteger(page.coverContentId) && page.coverContentId > 0);
+		}
 		validateEntry(page, pageNames);
 		requireValid(page.slug !== 'index' && !page.slug.startsWith('section-'));
 		requireValid(page.section === '' || sectionNames.has(page.section));
@@ -42,7 +60,7 @@ export function validateEditorDocument(value: unknown): EditorDocument {
 			requireValid(hasFields(image, ['contentId', 'alt']) && validPicture(image));
 		}
 	}
-	return {sections, pages};
+	return theme ? {sections, pages, theme} : {sections, pages};
 }
 
 function requireValid(condition: boolean) {
@@ -51,8 +69,9 @@ function requireValid(condition: boolean) {
 	}
 }
 
-function hasFields(value: unknown, fields: string[]) {
-	return typeof value === 'object' && value !== null && _.isPlainObject(value) && Object.keys(value).length === fields.length
+function hasFields(value: unknown, fields: string[], ...optional: string[]) {
+	return typeof value === 'object' && value !== null && _.isPlainObject(value)
+		&& Object.keys(value).every(key => fields.includes(key) || optional.includes(key))
 		&& fields.every(field => Object.hasOwn(value, field));
 }
 
@@ -76,6 +95,7 @@ export function editorImageIds(doc: EditorDocument, includedOnly: boolean): numb
 		if (includedOnly && !page.include) {
 			continue;
 		}
+		if (page.coverContentId) ids.push(page.coverContentId);
 		for (const block of page.blocks) {
 			if (block.type === 'image') {
 				ids.push(block.contentId);
@@ -86,8 +106,9 @@ export function editorImageIds(doc: EditorDocument, includedOnly: boolean): numb
 	return uniq(ids);
 }
 
-export function renderEditorPages(doc: EditorDocument, title: string, extensions: Record<number, string>): Record<string, string> {
+export function renderEditorPages(doc: EditorDocument, title: string, extensions: Record<number, string>, shells?: PageShells): Record<string, string> {
 	const {pages, sections} = validateEditorDocument(doc);
+	if (Boolean(doc.theme) !== Boolean(shells) || (shells && !validString(title, 500))) throw new Error('site_editor_theme_invalid');
 	const visible = pages.filter(page => page.include);
 	const used = sections.filter(section => visible.some(page => page.section === section.slug));
 	const sectionLink = (section: Entry) => `<a href="section-${section.slug}.html">${escape(section.title)}</a>`;
@@ -97,29 +118,62 @@ export function renderEditorPages(doc: EditorDocument, title: string, extensions
 <title>${escape(heading)}</title><style>${STYLES}</style></head>
 <body>${homePage ? '' : menu}<main><h1 dir="auto">${escape(heading)}</h1>${body}</main></body></html>`;
 
-	function picture({contentId, alt}: Picture) {
+	function media(contentId: number) {
 		const ext = extensions[contentId];
 		if (!['jpg', 'jpeg', 'png', 'gif', 'webp', 'avif'].includes(ext)) {
 			throw new Error('invalid_editor_image_extension');
 		}
-		const src = `media/${contentId}.${ext}`;
+		return `media/${contentId}.${ext}`;
+	}
+
+	function picture({contentId, alt}: Picture) {
+		const src = media(contentId);
 		return `<a href="${src}" aria-label="${escape(alt || 'View full image')}"><img loading="lazy" src="${src}" alt="${escape(alt)}"></a>`;
 	}
 
 	const list = (items: Entry[]) => items.map(item => `<a href="${item.slug}.html">${escape(item.title)}</a>`).join('');
 	const files: Record<string, string> = {};
+	let remaining = 32 * 1024 * 1024;
+	function add(name: string, html: string) {
+		remaining -= Buffer.byteLength(html);
+		if (remaining < 0) throw new Error('site_editor_too_large');
+		files[name] = html;
+	}
 	const home = used.map(sectionLink).join('') + list(visible.filter(page => !page.section));
-	files['index.html'] = layout(title, `<div class="list">${home}<a href="blog/">Blog</a></div>`, true);
+	const cards = (items: Page[]) => items.map(page => {
+		const id = page.coverContentId || page.gallery[0]?.contentId;
+		const cover = id ? `<img loading="lazy" src="${media(id)}" alt="">` : '';
+		const href = page.slug + '.html';
+		if (page.article) {
+			const {date, summary, tags} = page.article;
+			const labels = tags.map(tag => `<span>${escape(tag)}</span>`).join('');
+			return `<section class="article"><h3><a href="${href}">${escape(page.title)}</a></h3>`
+				+ `<small>${escape(date)}</small><p>${escape(summary)}</p>`
+				+ (cover ? `<a href="${href}">${cover}</a>` : '')
+				+ `<div class="tags">${labels}</div></section>`;
+		}
+		return `<a class="card" href="${href}">${cover}<span>${escape(page.title)}</span></a>`;
+	}).join('');
+	const navigation = '<a class="home-link" href="index.html">Home</a>' + used.map(section =>
+		`<a class="section-link ${section.slug}" href="section-${section.slug}.html">${escape(section.title)}</a>`
+	).join('');
+	add('index.html', shells
+		? renderShellPage(shells.index, title, title, {navigation, cards: cards(visible.filter(p => !p.section))})
+		: layout(title, `<div class="list">${home}<a href="blog/">Blog</a></div>`, true));
 	for (const section of used) {
 		const children = visible.filter(page => page.section === section.slug);
-		files[`section-${section.slug}.html`] = layout(section.title, `<div class="list">${list(children)}</div>`);
+		add(`section-${section.slug}.html`, shells
+			? renderShellPage(shells.section, title, section.title, {navigation, cards: cards(children)}, section.slug)
+			: layout(section.title, `<div class="list">${list(children)}</div>`));
 	}
 	for (const page of visible) {
 		const body = page.blocks.map(block => block.type === 'text'
 			? `<p dir="auto">${escape(block.text)}</p>` : picture(block)).join('');
-		const gallery = page.gallery.length ? `<div class="gallery">${page.gallery.map(picture).join('')}</div>` : '';
+		const gallery = page.gallery.map(picture).join('');
 		const section = used.find(item => item.slug === page.section);
-		files[`${page.slug}.html`] = layout(page.title, body + gallery + (section ? `<footer>${sectionLink(section)}</footer>` : ''));
+		add(`${page.slug}.html`, shells
+			? renderShellPage(shells.page, title, page.title, {navigation, blocks: body, gallery}, page.section)
+			: layout(page.title, body + (gallery ? `<div class="gallery">${gallery}</div>` : '') + (section ? `<footer>${sectionLink(section)}</footer>` : '')));
 	}
 	return files;
 }

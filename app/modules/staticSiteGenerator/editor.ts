@@ -1,6 +1,7 @@
 import {mkdir, mkdtemp, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {checkThemeOwner, loadEditorTheme, readEditorFile} from './editorTheme.js';
 import sharp from 'sharp';
 import {normalizeStorageId} from '../../storageIdentity.js';
 import {maxImagesPerSite, problem} from '../content/publicationInput.js';
@@ -29,26 +30,10 @@ function checkComposition(site, draft) {
 
 // Read one bounded original at a time. Never use a supplied filename or trust MIME alone.
 async function copyImage(storage, image, path: string) {
-    const input = await storage.getFileStream(image.storageId);
-    const timeout = setTimeout(() => input.destroy(new Error('site_editor_image_timeout')), 30000);
-    const chunks: Buffer[] = [];
-    let size = 0;
-    try {
-        for await (const chunk of input) {
-            size += chunk.length;
-            if (size > maxImageBytes || size > Number(image.size)) {
-                problem('site_editor_too_large', 413);
-            }
-            chunks.push(Buffer.from(chunk));
-        }
-    } finally {
-        clearTimeout(timeout);
-        input.destroy();
-    }
-    const bytes = Buffer.concat(chunks);
+    const bytes = await readEditorFile(storage, image.storageId, Number(image.size));
     const metadata = await sharp(bytes).metadata().catch(() => null);
     const expected = image.mimeType === 'image/avif' ? 'heif' : formats.get(image.mimeType);
-    if (!metadata || metadata.format !== expected || !metadata.width || !metadata.height || size !== Number(image.size)) {
+    if (!metadata || metadata.format !== expected || !metadata.width || !metadata.height) {
         problem('site_editor_image_unavailable', 400);
     }
     await writeFile(path, bytes);
@@ -124,6 +109,7 @@ export class SiteEditor {
         if (Buffer.byteLength(JSON.stringify(document)) > 2 * 1024 * 1024) {
             problem('site_editor_too_large', 413);
         }
+        await loadEditorTheme(this.app, userId, document, true);
         await this.images(userId, document, false);
         const update = {revision: input.revision + 1, document};
         const where = {staticSiteId: siteId, userId};
@@ -148,6 +134,7 @@ export class SiteEditor {
             problem('site_editor_draft_required', 400);
         }
         const document = validateEditorDocument(draft.document);
+        const theme = await loadEditorTheme(this.app, userId, document);
         const images = await this.images(userId, document, true);
         const directory = await mkdtemp(join(tmpdir(), 'geesome-editor-'));
         try {
@@ -159,7 +146,10 @@ export class SiteEditor {
                 extensions[image.id] = formats.get(image.mimeType);
                 await copyImage(this.app.ms.storage, image, join(directory, 'media', image.id + '.' + extensions[image.id]));
             }
-            const files = renderEditorPages(document, site.title || site.name, extensions);
+            const files = renderEditorPages(document, site.title || site.name, extensions, theme?.shells);
+            if (theme) {
+                for (const [name, bytes] of theme.files) await writeFile(join(directory, name), bytes);
+            }
             for (const [name, html] of Object.entries(files)) {
                 await writeFile(join(directory, name), html);
             }
@@ -185,6 +175,7 @@ export class SiteEditor {
         const draft = await this.models.EditorDraft.findOne({where: {userId, staticSiteId: site.id},
             transaction, lock: transaction.LOCK.UPDATE});
         checkRevision(draft, editor.revision);
+        if (draft.document?.theme) await checkThemeOwner(this.app, userId, draft.document.theme);
         checkComposition(site, draft);
         await draft.update({directoryContentId}, {transaction});
     }

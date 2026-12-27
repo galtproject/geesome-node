@@ -676,7 +676,7 @@ class PostgresDatabase implements IGeesomeDatabaseModule {
   // A1 reference-count helper for a specific Content row. Used by delete paths to detect
   // attachments/avatars/covers/file-catalog references that would orphan if the row is destroyed.
   async countContentReferences(contentId) {
-    const [posts, contentDependencies, imageCompositionOperations, imageCompositionIdentities, fileCatalogItems, groupAvatars, groupCovers, userAvatars, pinnedContents] = await Promise.all([
+    const [posts, contentDependencies, imageCompositionOperations, imageCompositionIdentities, fileCatalogItems, groupAvatars, groupCovers, userAvatars, pinnedContents, siteEditorDrafts] = await Promise.all([
       this.models.PostsContents.count({where: {contentId}}),
       this.models.ContentDependency.count({where: {childContentId: contentId}}),
       this.models.ImageCompositionOperation ? this.models.ImageCompositionOperation.count({where: {[Op.or]: [{resultContentId: contentId}, {candidateContentId: contentId}]}}) : 0,
@@ -688,8 +688,9 @@ class PostgresDatabase implements IGeesomeDatabaseModule {
       this.models.Group.count({where: {coverImageId: contentId}}),
       this.models.User.count({where: {avatarImageId: contentId}}),
       this.models.Content.count({where: getActiveContentWhere({id: contentId, isPinned: true})}),
+      countSiteEditorDraftReferences(this.sequelize, contentId),
     ]);
-    return {posts, contentDependencies, imageCompositionOperations, imageCompositionIdentities, fileCatalogItems, groupAvatars, groupCovers, userAvatars, pinnedContents};
+    return {posts, contentDependencies, imageCompositionOperations, imageCompositionIdentities, fileCatalogItems, groupAvatars, groupCovers, userAvatars, pinnedContents, siteEditorDrafts};
   }
 
   async getContentDeleteSafety(content, options: {allowedFileCatalogItems?: number; excludeFileCatalogItemId?: number} = {}) {
@@ -1284,6 +1285,22 @@ function getEmptyStorageObjectPinProvenance() {
   };
 }
 
+// The optional site module registers this model on the shared connection.
+// JSONB containment matches IDs anywhere in the arrays, including unpublished pages.
+export async function countSiteEditorDraftReferences(sequelize: Sequelize, contentId: number) {
+  const drafts = sequelize.models.staticSiteEditorDraft;
+  if (!drafts) {
+    return 0;
+  }
+  return drafts.count({where: {[Op.or]: [
+    {directoryContentId: contentId},
+    {document: {[Op.contains]: {theme: {directoryContentId: contentId}}}},
+    {document: {[Op.contains]: {pages: [{coverContentId: contentId}]}}},
+    {document: {[Op.contains]: {pages: [{gallery: [{contentId}]}]}}},
+    {document: {[Op.contains]: {pages: [{blocks: [{contentId}]}]}}},
+  ]}});
+}
+
 function getContentDeleteSafety(storageRefs, contentRefs, options) {
   const contentBlockers = getContentDeleteContentBlockers(contentRefs, options);
   const storageBlockers = getContentDeleteStorageBlockers(storageRefs);
@@ -1330,6 +1347,7 @@ function getContentDeleteContentBlockers(contentRefs, options): IContentDeleteSa
     getContentDeleteBlocker('content', 'groupCovers', contentRefs.groupCovers),
     getContentDeleteBlocker('content', 'userAvatars', contentRefs.userAvatars),
     getContentDeleteBlocker('content', 'pinnedContents', contentRefs.pinnedContents),
+    getContentDeleteBlocker('content', 'siteEditorDrafts', contentRefs.siteEditorDrafts),
   ].filter(isContentDeleteBlocker);
 }
 

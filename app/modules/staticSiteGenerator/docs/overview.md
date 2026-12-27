@@ -79,6 +79,52 @@ Use up to 1,000 distinct JPEG, PNG, GIF, WebP or AVIF images per site, at
 most 32 MiB each and 1 GiB total. Publishing prepares the media before
 returning the queue ID. Measure request time for large sites before rollout.
 
+### Optional managed theme
+
+Select an owned local Directory Content ID in My sites. The saved document
+pins `theme: {directoryContentId, storageId}`. Remove this property to return
+to the default layout. A theme is a separate input from the generated
+composition directory. Only upload resources intended for public access.
+The admin preview shows content only. Review the rendered result on an
+isolated public gateway origin.
+
+Use one flat directory with four required UTF-8 files.
+
+| File | Content |
+| --- | --- |
+| `index.html` | Home fragment. Use the optional cards slot for standalone pages. |
+| `section.html` | Section fragment with one cards slot. |
+| `page.html` | Work fragment with one blocks slot and one gallery slot. |
+| `style.css` | Local styles. Use simple relative asset URLs. Avoid comments, escapes and imports. Only media and font-face at-rules are accepted. |
+
+Every fragment can include one navigation slot. The generator provides
+the HTML document, a restricted browser policy and the built-in image viewer.
+Use plain text, `{{site.title}}` and `{{page.title}}` in text, title or alt.
+The managed profile shares [the shell parser](../site/htmlShell.ts) with
+Creator. Attributes are limited to class, title, alt, local image src and
+links to generated pages or #. All referenced routes must exist on publication.
+No owner code runs during rendering.
+
+```html
+<nav><geesome-slot name="navigation"></geesome-slot></nav>
+<main class="portfolio"><geesome-slot name="cards"></geesome-slot></main>
+```
+
+Add local PNG, JPEG, WebP, TTF and WOFF2 assets with lowercase alphanumeric
+or hyphenated base names up to 64 characters. Limit the directory to 48 files
+and 8 MiB, each fragment to 32 KiB and CSS to 128 KiB. HTML output is limited
+to 32 MiB total. Cards use optional page.coverContentId, then the first
+gallery image. Page order follows the document array within each section.
+Set optional page.article to `{date, summary, tags}` for article cards with a
+display date (32 characters), a summary (1,000 characters) and up to 20 text
+labels of 60 characters each. These fields do not create social posts.
+
+Saving checks all referenced images. Publication checks included media and
+resolves slots before Composition. A stale non-editor composition conflicts
+with the editor's last published directory. A feed refresh without an explicit
+composition reuses that directory. The Content deletion check counts current
+draft references and the published directory when the site module is loaded.
+
 ## Restart-interrupted content-list renders (#1554)
 
 An operation marked `node-restart` retains its original receipt. An owner with
