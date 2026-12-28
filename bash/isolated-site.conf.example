@@ -1,0 +1,94 @@
+# Standalone http-context include on a dedicated listener. See docs/isolated-site.md.
+# Never add this to a shared gateway. Replace SITE_HOST and SITE_KEY literally.
+upstream isolated_gateway {
+    server 127.0.0.1:2052;
+}
+
+map $http_host $isolated_authority {
+    default "";
+    "~^([A-Za-z0-9.-]+)(?::[0-9]{1,5})?$" $1;
+}
+
+# Classify the raw path before nginx can normalize away a traversal. No escapes
+# except spaces and parentheses in directory names. Query strings are discarded at the proxy.
+map $request_uri $isolated_route {
+    default deny;
+    ~^/favicon\.ico([?]|$) favicon;
+    ~*^/(api|v1|ipfs|ipns|content-data)(/|[?]|$) deny;
+    ~^/feed/([A-Za-z0-9][A-Za-z0-9_.-]*/)*[A-Za-z0-9][A-Za-z0-9_.-]*([?]|$) feed;
+    ~^/feed(/([1-9][0-9]*|post/[1-9][0-9]*))?/([?]|$) feed;
+    ~^/media/[1-9][0-9]*(\.(400|1024))?\.(png|jpe?g|gif|webp|avif)([?]|$) resource;
+    ~*^/(feed|media)(/|[?]|$) deny;
+    ~^/(style\.css|[a-z0-9-]+\.(png|jpe?g|webp|ttf|woff2|svg))([?]|$) resource;
+    "~^/([A-Za-z0-9]([A-Za-z0-9_().-]|%2[089])*/){0,4}([?]|$)" page;
+}
+
+# Require both managed-site markers. The gateway also serves unrelated content.
+map "$upstream_http_cache_control|$upstream_http_content_security_policy" $isolated_managed {
+    default 0;
+    "~^no-cache\|sandbox allow-scripts allow-downloads allow-popups allow-popups-to-escape-sandbox$" 1;
+}
+
+# On successful revalidation leave the original policy intact, including a
+# previously restrictive policy. Never upgrade cached bytes on a bodyless 304.
+map "$isolated_route|$isolated_managed|$upstream_status|$status|$upstream_http_content_type" $isolated_csp {
+    default "sandbox; default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'; worker-src 'none'";
+    "~^(page|feed)\|1\|304\|304\|(text/html(;\s*charset=utf-8)?)?$" "";
+    "~^page\|1\|200\|200\|text/html(;\s*charset=utf-8)?$" "sandbox allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox; connect-src 'none'; media-src 'none'; frame-src 'none'; manifest-src 'none'; img-src 'self' data:; font-src 'self' data:; script-src 'sha256-VCR5UeGFqAc6GOlHOvOI0qnD4JEdRP6RmVdAE4MhXP8='; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'; worker-src 'none'";
+    "~^feed\|1\|200\|200\|text/html(;\s*charset=utf-8)?$" "sandbox allow-popups allow-popups-to-escape-sandbox; script-src 'none'; connect-src 'none'; media-src 'none'; frame-src 'none'; manifest-src 'none'; img-src 'self' data:; font-src 'self'; worker-src 'none'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; form-action 'none'";
+}
+
+server {
+    listen 8080 default_server;
+    server_name SITE_HOST;
+    absolute_redirect off;
+
+    add_header Content-Security-Policy $isolated_csp always;
+    add_header Cache-Control "private, no-cache" always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy no-referrer always;
+
+    if ($host != SITE_HOST) { return 421; }
+    if ($isolated_authority != SITE_HOST) { return 421; }
+    if ($request_method !~ ^(GET|HEAD)$) { return 405; }
+    if ($isolated_route = favicon) { return 204; }
+    if ($isolated_route = deny) { return 404; }
+
+    location / {
+        proxy_cache off;
+        proxy_pass_request_headers off;
+        proxy_pass_request_body off;
+        proxy_set_header Host localhost;
+        proxy_set_header Content-Length "";
+        proxy_set_header If-None-Match $http_if_none_match;
+        proxy_set_header Range $http_range;
+        proxy_set_header If-Range $http_if_range;
+        proxy_ignore_headers X-Accel-Redirect;
+        proxy_hide_header Content-Security-Policy;
+        proxy_hide_header Cache-Control;
+        proxy_hide_header Expires;
+        proxy_hide_header Set-Cookie;
+        proxy_hide_header Set-Cookie2;
+        proxy_hide_header Cookie;
+        proxy_hide_header Authentication-Info;
+        proxy_hide_header Proxy-Authentication-Info;
+        proxy_hide_header Authorization;
+        proxy_hide_header Proxy-Authorization;
+        proxy_hide_header WWW-Authenticate;
+        proxy_hide_header Proxy-Authenticate;
+        proxy_hide_header Access-Control-Allow-Origin;
+        proxy_hide_header Access-Control-Allow-Credentials;
+        proxy_hide_header Timing-Allow-Origin;
+        proxy_hide_header Cross-Origin-Resource-Policy;
+        proxy_hide_header Strict-Transport-Security;
+        proxy_hide_header Location;
+        proxy_hide_header Refresh;
+        proxy_hide_header Link;
+        proxy_hide_header Service-Worker-Allowed;
+        proxy_hide_header Clear-Site-Data;
+        proxy_hide_header Alt-Svc;
+        proxy_redirect off;
+        set $args "";
+        proxy_pass http://isolated_gateway/ipns/SITE_KEY/;
+    }
+}
