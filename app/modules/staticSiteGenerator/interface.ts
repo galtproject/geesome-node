@@ -5,7 +5,7 @@ export interface IStaticSiteRenderArgs {
 	entityType: string;
 	entityId?: string | number;
 	entityIds?: any[];
-    editor?: {siteId: number, revision: number};
+    editor?: {siteId: number, revision: number, preserveSearchIndexing?: boolean};
 }
 export interface IStaticSiteOptions {
     presentation?: import('./site/presentation.js').SitePresentation;

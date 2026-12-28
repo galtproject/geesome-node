@@ -81,6 +81,7 @@ describe("staticSiteGenerator", function () {
         };
         const empty = await post('load');
         assert.equal(empty.revision, 0);
+        assert.strictEqual(empty.allowSearchIndexing, false);
         assert.equal((await request('load', {}, foreign)).ok, false);
         const createImage = async (id, background) => {
             const bytes = await sharp({create: {width: 80, height: 60, channels: 3, background}}).png().toBuffer();
@@ -112,11 +113,19 @@ describe("staticSiteGenerator", function () {
         assert.equal((await request('save', initial)).ok, false);
         assert.equal((await request('publish', {revision: 0})).ok, false);
         assert.equal((await staticSiteGenerator.getStaticSiteInfo(testUser.id, args)).storageId, site.storageId);
-        const publish = async revision => {
-            const job = await post('publish', {revision});
+        for (const allowSearchIndexing of ['true', 'false', 0, 1, null, {}, []]) {
+            const response = await request('publish', {revision: saved.revision, allowSearchIndexing});
+            assert.equal(response.status, 400);
+            assert.match(await response.text(), /invalid_editor_search_indexing/);
+        }
+        const waitForRender = async (job, failure = false) => {
             for (let i = 0; i < 300; i++) {
                 const queue = await app.ms.asyncOperation.getUserOperationQueue(testUser.id, job.id);
                 if (queue.asyncOperation && !queue.asyncOperation.inProcess) {
+                    if (failure) {
+                        assert.equal(queue.asyncOperation.errorMessage, 'site editor revision changed');
+                        return;
+                    }
                     assert.equal(queue.asyncOperation.errorMessage, null);
                     const {storageId} = JSON.parse(queue.asyncOperation.output);
                     const current = await staticSiteGenerator.getStaticSiteInfo(testUser.id, args);
@@ -127,17 +136,35 @@ describe("staticSiteGenerator", function () {
             }
             assert.fail('Editor publication timed out');
         };
+        const publish = async (revision, changes = {}) => waitForRender(await post('publish', {revision, ...changes}));
+        // Hold the worker to exercise changes between admission and render deterministically.
+        const worker = staticSiteGenerator as IGeesomeStaticSiteGeneratorModule & {processQueue(): Promise<void>};
+        const enqueue = async data => {
+            const processQueue = worker.processQueue;
+            worker.processQueue = async () => {};
+            try {
+                return await post('publish', data);
+            } finally {
+                worker.processQueue = processQueue;
+            }
+        };
         const read = async (cid, path) => Buffer.from((await app.ms.storage.getFileData(cid + '/' + path)).slice()).toString();
-        const first = await publish(saved.revision);
+        const first = await publish(saved.revision, {allowSearchIndexing: true});
+        assert.strictEqual((await post('load')).allowSearchIndexing, true);
+        assert.doesNotMatch(await read(first, 'blog/index.html'), /name="robots"/);
         assert.match(await read(first, 'section-art.html'), /coast.html/);
         assert.match(await read(first, 'coast.html'), /First paragraph[\s\S]*Waves[\s\S]*Last paragraph[\s\S]*Harbour/);
         assert.doesNotMatch(await read(first, 'index.html'), /DRAFT-CANARY|hidden.html/);
         assert.doesNotMatch(await read(first, 'blog\/index.html'), /DRAFT-CANARY|First paragraph/);
         assert((await app.ms.storage.getFileData(first + '/media/' + photo.id + '.png')).length);
         saved.document.pages[0].section = 'photo';
-        const moved = await post('save', saved);
+        const moved = await post('save', {...saved, allowSearchIndexing: false});
+        assert.strictEqual((await post('load')).allowSearchIndexing, true);
+        assert.equal('allowSearchIndexing' in moved.document, false);
         const second = await publish(moved.revision);
         assert.notEqual(first, second);
+        assert.strictEqual((await post('load')).allowSearchIndexing, true);
+        assert.doesNotMatch(await read(second, 'blog/index.html'), /name="robots"/);
         assert.match(await read(second, 'section-photo.html'), /coast.html/);
         assert.match(await read(second, 'coast.html'), /First paragraph/);
         const gateway: IGeesomeGatewayModule = app.ms['gateway'];
@@ -147,10 +174,38 @@ describe("staticSiteGenerator", function () {
             const url = 'http://127.0.0.1:' + gateway.port;
             const pageResponse = await fetch(url + '/coast.html');
             assert.equal(pageResponse.status, 200);
+            assert.equal(pageResponse.headers.get('x-robots-tag'), null);
             assert.match(await pageResponse.text(), /section-photo.html/);
             const fileResponse = await fetch(url + '/media/' + photo.id + '.png');
             assert.equal(fileResponse.status, 200);
             assert.deepEqual(Buffer.from(await fileResponse.arrayBuffer()), png);
+
+            // A newer save between queue admission and cutover must roll back the opt-out.
+            const stale = await enqueue({revision: moved.revision, allowSearchIndexing: false});
+            const latest = await post('save', moved);
+            await worker.processQueue();
+            await waitForRender(stale, true);
+            assert.strictEqual((await post('load')).allowSearchIndexing, true);
+            assert.equal((await staticSiteGenerator.getStaticSiteInfo(testUser.id, args)).storageId, second);
+            const third = await publish(latest.revision, {allowSearchIndexing: false});
+            assert.strictEqual((await post('load')).allowSearchIndexing, false);
+            assert.match(await read(third, 'blog/index.html'), /name="robots" content="noindex, nofollow"/);
+            for (const path of ['/coast.html', '/blog/index.html']) {
+                const response = await fetch(url + path);
+                assert.equal(response.status, 200);
+                assert.equal(response.headers.get('x-robots-tag'), 'noindex, nofollow');
+                await response.arrayBuffer();
+            }
+
+            const legacy = await enqueue({revision: latest.revision});
+            const current = await staticSiteGenerator.getStaticSiteInfo(testUser.id, args);
+            await staticSiteGenerator.updateStaticSiteInfo(testUser.id, site.id, {
+                options: JSON.stringify({...JSON.parse(current.options), allowSearchIndexing: true})
+            });
+            await worker.processQueue();
+            const fourth = await waitForRender(legacy);
+            assert.strictEqual((await post('load')).allowSearchIndexing, true);
+            assert.doesNotMatch(await read(fourth, 'blog/index.html'), /name="robots"/);
         } finally {
             gateway.getDnsLinkPathFromRequest = original;
         }

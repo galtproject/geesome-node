@@ -63,13 +63,19 @@ Do not upload sensitive images as draft protection. The owner API uses
 POST requests under `/v1/render/static-site-generator/editor/:id/`, where
 `:id` is the numeric site ID from `get-list`.
 
-- `load` returns the document and revision, starting at zero.
+- `load` returns the document and revision, starting at zero. The separate
+  `allowSearchIndexing` boolean reflects the published site. Only a stored
+  boolean `true` enables indexing.
 - `save` accepts that pair and checks ownership and revision. A stale write
   returns 409. Reopen the site before retrying and keep a copy of local edits.
 - `publish` takes the saved revision. It prepares the selected pages and
   copies original images including their metadata to a directory, then returns
   a queue ID. Poll `/v1/user/get-operation-queue/:id`. A successful render
-  switches the existing stable site ID to the new tree.
+  switches the existing stable site ID to the new tree. An optional boolean
+  `allowSearchIndexing` applies in that same transaction. Omission preserves
+  the policy at render time. Strings, numbers and null return HTTP 400.
+  Saving a draft never changes this setting. Disabling indexing requests
+  `noindex, nofollow` and leaves the public link accessible.
 
 The public tree contains a new home page, `section-<slug>.html` for each
 nonempty section, `<slug>.html` for included pages, and the group's public

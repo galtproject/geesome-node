@@ -69,8 +69,12 @@ export class SiteEditor {
     }
 
     async load(userId: number, siteId: number) {
-        const {draft} = await this.owned(userId, siteId);
-        return {revision: draft?.revision ?? 0, document: draft?.document ?? {sections: [], pages: []}};
+        const {site, draft} = await this.owned(userId, siteId);
+        return {
+            revision: draft?.revision ?? 0,
+            document: draft?.document ?? {sections: [], pages: []},
+            allowSearchIndexing: JSON.parse(site.options || '{}')?.allowSearchIndexing === true
+        };
     }
 
     private async images(userId: number, document: EditorDocument, includedOnly: boolean) {
@@ -141,6 +145,10 @@ export class SiteEditor {
         if (!draft) {
             problem('site_editor_draft_required', 400);
         }
+        const preserveSearchIndexing = !Object.prototype.hasOwnProperty.call(input, 'allowSearchIndexing');
+        if (!preserveSearchIndexing && typeof input.allowSearchIndexing !== 'boolean') {
+            problem('invalid_editor_search_indexing', 400);
+        }
         const document = validateEditorDocument(draft.document);
         const theme = await loadEditorTheme(this.app, userId, document);
         const images = await this.images(userId, document, true);
@@ -167,9 +175,10 @@ export class SiteEditor {
             const source = await this.app.ms.content.saveDirectoryToStorage(userId, directory, {userApiKeyId: apiKeyId});
             const options = JSON.parse(site.options || '{}');
             const job = await this.generator.addRenderToQueueAndProcess(userId, apiKeyId, {
-                entityType: 'group', entityId: groupId, editor: {siteId, revision: draft.revision}
+                entityType: 'group', entityId: groupId, editor: {siteId, revision: draft.revision, preserveSearchIndexing}
             }, {
-                site: options.site, post: options.post, postList: options.postList, allowSearchIndexing: options.allowSearchIndexing,
+                site: options.site, post: options.post, postList: options.postList,
+                allowSearchIndexing: preserveSearchIndexing ? options.allowSearchIndexing === true : input.allowSearchIndexing,
                 composition: {directoryContentId: source.id, feedPath: theme?.routes ? 'feed' : 'blog'}
             });
             return {id: job.id};
