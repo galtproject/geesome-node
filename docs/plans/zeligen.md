@@ -1,6 +1,6 @@
 # Zeligen.art migration prototype
 
-[Decision](#decision) · [Site editor](#site-editor) · [Evidence](#evidence) · [Prototype](#prototype) · [Estimate](#estimate) · [Review](#review) · [Local rehearsal](#local-rehearsal-and-release-gates) · [External templates](#external-templates) · [Clean integration](#clean-integration-and-legacy-addresses)
+[Decision](#decision) · [Site editor](#site-editor) · [Evidence](#evidence) · [Prototype](#prototype) · [Estimate](#estimate) · [Review](#review) · [Owner API import](#owner-api-import) · [Local rehearsal](#local-rehearsal-and-release-gates) · [External templates](#external-templates) · [Clean integration](#clean-integration-and-legacy-addresses) · [Stable layout and directory URLs](#stable-layout-and-directory-urls)
 
 ## Decision
 
@@ -164,6 +164,19 @@ Use the merged editor plus the [locale correction](https://github.com/galtprojec
 ### Editor usability follow-up
 
 With the template expanded on a 390 by 844 screen, the original editor heading started around pixel 735. The revised workspace uses a separate mobile page list and a searchable desktop sidebar. It keeps save and publication status accessible, moves technical fields out of the way, and folds the list of included pages in the confirmation. The UI review covered resizing while editing a section, deleting the last search result, validation focus, returning from confirmation and the mobile overlay blocking the drawer. The editor suite passed seven browser scenarios with 18 paired captures. This changes presentation and local navigation only. The site document, queue and API are unchanged.
+
+## Owner API import
+
+[Issue 1769](https://github.com/galtproject/geesome-node/issues/1769). One operator checks owner, quota and naming conflicts, validates the export, verifies a pilot upload and resumes bounded batches from private checkpoints. After originals and theme verification, create a dedicated public group and site, save the remapped document at revision zero and poll editor publication. Verify immutable routes and media independently. Keep indexing off and leave legacy routing, DNS and the previous site unchanged.
+
+Use the [import helpers](../../check/managedSiteImport.mjs) from a private Node 22 runner. Run `node --test check/managedSiteImport.test.mjs` first. The runner owns the following inputs and checks.
+
+1. Construct `api = ownerApi(origin, token)` from a fixed HTTPS origin and a private credential file. Check the returned user ID on every run. Use one private state directory per origin, owner and export with a single writer. Pass `once = checkpoint(state, persist)` where `persist(key)` synchronously saves the entire state by atomic rename. Never put credentials into state. A pending intent without a receipt stops that write. Inspect the owner catalog, site, draft or operation queue and reconcile the exact result before continuing.
+2. Call `uploadMedia({media, read, api, once, record})` with a trusted ID-to-`{file, sha256}` manifest and a reader restricted to the export. Save each receipt for every original ID passed to `record(ids, receipt)`. Verify original bytes by CID without credentials. A one-entry pilot can reuse the same checkpoint as the full batch.
+3. Build a ZIP containing only the reviewed theme files at its root. Set `document = remap(source, assets)` and `document.theme = await uploadTheme(api, once, archiveBytes)`. Verify the directory entries. Call `createSite({api, once, group, site, report})` with distinct unused names and titles. This creates a public channel and publishes an initial group site. The inventory guard currently requires all owned sites to fit in one response.
+4. Call `publish({api, once, siteId, document, report})` with the returned ID. The report callback receives incremental status fields. Check the returned CID against the stable binding and verify the actual HTML and referenced media with anonymous requests. Keep the old URL map separate.
+
+**Owner-node result.** Published revision 1 with five sections and 91 editable pages. Reopened the exact saved document. All 795 source IDs mapped to 793 distinct verified originals. Anonymous reads matched the expected SHA-256 for 97 generated HTML files, 793 media files and eight theme assets. The stable ID resolved to the queue result. Sampled HTML responses carried noindex and nofollow. All 102 legacy path entries have generated targets. Domain routing remains pending.
 
 ## Stable layout and directory URLs
 
