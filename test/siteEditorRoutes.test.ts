@@ -47,10 +47,13 @@ describe('managed directory delivery', () => {
     async function setup() {
         const site = {id: 5, options: JSON.stringify({composition: {feedPath:'feed',directoryContentId:7}})};
         const draft = {directoryContentId:7};
-        const directories = ['/tag/How to', '/about', '/feed', '/feed/2', '/feed/post/42', '/feed/0', '/feed/assets'];
+        const directories = ['/tag/How to', '/about', '/feed', '/feed/2', '/feed/post/42', '/feed/0', '/feed/assets', '/work.2'];
         const app:any = {checkModules() {},ms: {
             api:new Proxy({}, {get:()=>()=>null}),
             storage:{getFileStat:async path=> {
+                if (['robots.txt','sitemap.xml','favicon.ico'].some(name => path === cid + '/' + name + '/index.html')) {
+                    throw Error('cannot traverse a file');
+                }
                 if (directories.some(dir => path === cid + dir + '/index.html')) {
                     return {size:42};
                 }
@@ -106,6 +109,15 @@ describe('managed directory delivery', () => {
         assert.equal((await head()).status, 423);
         assert.equal(reads, 2);
         assert.equal(stats, 1);
+    });
+
+    it('passes discovery files straight to storage while resolving dotted page directories', async () => {
+        const {content} = await setup();
+        for (const name of ['robots.txt', 'sitemap.xml', 'favicon.ico']) {
+            const path = cid + '/' + name;
+            assert.equal(await content.getDataPath(path, {route:'/ipns/' + path}), path);
+        }
+        assert.equal(await content.getDataPath(cid + '/work.2', {route:'/work.2'}), cid + '/work.2/');
     });
 
     it('serves slashless domain paths and decodes aliases only for the published managed source', async()=>{
