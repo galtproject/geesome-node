@@ -82,3 +82,45 @@ Goal. Reduce measured overhead of managed domain requests without delaying permi
 4. P4. Repeat identical measurements and functional checks. Coordinator owns this plan, independent checks, final diff review and existing PR update. No live changes, merge or new PR.
 
 Review decisions. Use normal database initialization and one Sequelize instance, CID-matched original and preview fixtures plus misses. Count SQL for 200 and 304 separately. Use existing gateway timers for diagnosis, disable verbose output for timed runs and hold concurrency, URLs and instrumentation constant. Preserve Content-Digest, X-Geesome-Storage-Id, MIME, font CORS and security headers where applicable. Evaluate 304 first. Keep 200 lookups where required. No permanent benchmark framework. A driver-only named query benchmark does not justify bypassing Sequelize.
+
+### Zeligen measurements at 52e58d75 versus 5bced5d4
+
+Kept the four authorization joins. Parsed publication options are reused. The installed Sequelize PostgreSQL dialect does not pass a statement name through the normal query path. We avoided a second connection lifecycle. The shared registry now checks originals and previews in one findOne, prioritizing an exact storage ID, then the oldest preview owner, then the same active Content fallback. A separate CTE and a publication-only method were discarded.
+
+Local setup used Node 22, PostgreSQL 14, nginx, offline Kubo and the private export. The measurement harness adapted bash/test-sites.sh and check/siteGateway.ts locally, replacing its metadata stub with the normal database module and models. For each fresh run seed a registry row with the actual Kubo CIDs of a JPEG and its WebP preview and the original's SHA-256. Leave another JPEG unregistered. For the larger fixture populate 19 of the 20 CV image rows including their previews, add 10,000 synthetic objects with preview IDs and run ANALYZE. These are synthetic databases, not production snapshots.
+
+Each cell shows median / p95 milliseconds, aggregated by taking the median of each percentile across three runs per revision. Count SQL via beforeQuery. Time direct publication lookup (30 warmups, 300 samples), HTTP GET through response end with keep-alive (12 warmups, 100 samples), and CV HTML plus 20 unique external img src URLs (1,546,544 bytes, six workers, 5 warmups, 40 batches). Use If-None-Match from the previous 200 for 304. Disable verbose logging during samples. Exclude overlapping benchmark runs. These are local HTTP measurements, not browser paint times.
+
+#### One registered image pair
+
+| Scenario | Before p50 / p95 ms | SQL | After p50 / p95 ms | SQL |
+| --- | ---: | ---: | ---: | ---: |
+| lookup | 0.995 / 1.290 | 1 | 1.022 / 1.521 | 1 |
+| html200 | 7.455 / 11.470 | 4 | 6.683 / 9.914 | 3 |
+| html304 | 5.400 / 6.919 | 4 | 4.436 / 5.607 | 3 |
+| orig200 | 6.894 / 10.074 | 2 | 6.235 / 10.071 | 2 |
+| orig304 | 4.786 / 7.049 | 2 | 4.385 / 6.128 | 2 |
+| prev200 | 6.938 / 10.039 | 3 | 5.557 / 8.990 | 2 |
+| prev304 | 5.200 / 7.217 | 3 | 4.472 / 6.174 | 2 |
+| miss200 | 7.744 / 10.609 | 4 | 6.489 / 9.750 | 3 |
+| miss304 | 5.733 / 7.638 | 4 | 4.691 / 6.721 | 3 |
+| batch | 42.254 / 48.790 | 83 | 39.560 / 45.095 | 62 |
+
+#### 10,019 registered objects
+
+| Scenario | Before p50 / p95 ms | SQL | After p50 / p95 ms | SQL |
+| --- | ---: | ---: | ---: | ---: |
+| lookup | 1.746 / 2.374 | 1 | 1.853 / 2.635 | 1 |
+| html200 | 7.587 / 10.721 | 4 | 7.455 / 10.096 | 3 |
+| html304 | 5.884 / 7.279 | 4 | 5.958 / 8.104 | 3 |
+| orig200 | 6.913 / 10.842 | 2 | 7.389 / 10.351 | 2 |
+| orig304 | 5.060 / 8.797 | 2 | 5.462 / 8.231 | 2 |
+| prev200 | 8.305 / 19.973 | 3 | 7.418 / 10.599 | 2 |
+| prev304 | 5.781 / 8.218 | 3 | 5.216 / 7.193 | 2 |
+| miss200 | 7.978 / 10.516 | 4 | 7.670 / 11.362 | 3 |
+| miss304 | 6.615 / 8.470 | 4 | 6.047 / 8.777 | 3 |
+| batch | 40.730 / 47.133 | 59 | 40.327 / 45.434 | 44 |
+
+SQL count fell by roughly a quarter for both batches. The larger fixture showed faster preview reads but slower median exact hits. Batch timing overlapped (baseline medians 38.803–44.156 ms, candidate 39.217–45.828 ms), so no reliable overall latency win there. Domain lookup did not speed up. Existing behavior for a linked WebP preview still uses its JPEG owner's MIME and digest on GET 200. This needs separate compatibility work.
+
+Final verification used the larger fixture with real database metadata. 102 pages and 1,694 assets matched. GET and HEAD revalidation passed for 22 paths, along with revocation, redirects, legacy image retirement and Chrome flows at 390 and 1440 px. The 53 database and HTTP tests and 67 routing, theme and header tests overlap. No new normalized TypeScript diagnostics among 433 baseline errors. The full Docker test suite and live deployment were outside this run.
