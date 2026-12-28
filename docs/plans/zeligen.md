@@ -164,3 +164,11 @@ Use the merged editor plus the [locale correction](https://github.com/galtprojec
 ### Editor usability follow-up
 
 With the template expanded on a 390 by 844 screen, the original editor heading started around pixel 735. The revised workspace uses a separate mobile page list and a searchable desktop sidebar. It keeps save and publication status accessible, moves technical fields out of the way, and folds the list of included pages in the confirmation. The UI review covered resizing while editing a section, deleting the last search result, validation focus, returning from confirmation and the mobile overlay blocking the drawer. The editor suite passed seven browser scenarios with 18 paired captures. This changes presentation and local navigation only. The site document, queue and API are unchanged.
+
+## Stable layout and directory URLs
+
+The live theme revision reserves space for the menu, logo, illustrations and current media. It uses compressed fonts and adjusted fallback metrics. The second publication changed only the theme. The 97 generated HTML files were unchanged. In a separate Chrome navigation check at 390, 768 and 1440 px, the header stayed at 53 px through home, Art, a work and back.
+
+[Issue 1771](https://github.com/galtproject/geesome-node/issues/1771) adds opt-in directory output. Use the existing external 102-path map as routes.json inside a copy of the updated theme. Generated links point to folders. The Art and About addresses no longer need flat filenames. Blog takes the original article path, with the generated group feed at /feed/. Keep the original site, DNS and production binding intact until the server update.
+
+Local rehearsal used the updated editor publisher, the live document and all media with filesystem-backed storage and a stubbed queue. Checked all 102 paths with GET and HEAD under a domain and a gateway prefix, including query strings and encoded tags. Chrome followed About and Art into the viewer at 390 and 1440 px. After deployment, re-read the current revision, change only its theme, publish, and repeat these checks against the existing IPNS address.

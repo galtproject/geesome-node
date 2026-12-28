@@ -1,6 +1,7 @@
+import {directoryPages} from './editorRoutes.js';
 import {mkdir, mkdtemp, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
-import {join} from 'node:path';
+import {dirname, join} from 'node:path';
 import {checkThemeOwner, loadEditorTheme, readEditorFile} from './editorTheme.js';
 import sharp from 'sharp';
 import {normalizeStorageId} from '../../storageIdentity.js';
@@ -23,7 +24,7 @@ function checkRevision(draft, revision) {
 function checkComposition(site, draft) {
     const source = JSON.parse(site.options || '{}')?.composition;
     if (source && (!draft?.directoryContentId || draft.directoryContentId !== source.directoryContentId
-        || source.feedPath !== 'blog' || source.latestPosts)) {
+        || !['blog', 'feed'].includes(source.feedPath) || source.latestPosts)) {
         problem('site_editor_unmanaged_composition');
     }
 }
@@ -146,11 +147,13 @@ export class SiteEditor {
                 extensions[image.id] = formats.get(image.mimeType);
                 await copyImage(this.app.ms.storage, image, join(directory, 'media', image.id + '.' + extensions[image.id]));
             }
-            const files = renderEditorPages(document, site.title || site.name, extensions, theme?.shells);
+            const flat = renderEditorPages(document, site.title || site.name, extensions, theme?.shells);
+            const files = theme?.routes ? directoryPages(flat, theme.routes) : flat;
             if (theme) {
                 for (const [name, bytes] of theme.files) await writeFile(join(directory, name), bytes);
             }
             for (const [name, html] of Object.entries(files)) {
+                if (theme?.routes) await mkdir(dirname(join(directory, name)), {recursive: true});
                 await writeFile(join(directory, name), html);
             }
             const source = await this.app.ms.content.saveDirectoryToStorage(userId, directory, {userApiKeyId: apiKeyId});
@@ -159,7 +162,7 @@ export class SiteEditor {
                 entityType: 'group', entityId: groupId, editor: {siteId, revision: draft.revision}
             }, {
                 site: options.site, post: options.post, postList: options.postList, allowSearchIndexing: options.allowSearchIndexing,
-                composition: {directoryContentId: source.id, feedPath: 'blog'}
+                composition: {directoryContentId: source.id, feedPath: theme?.routes ? 'feed' : 'blog'}
             });
             return {id: job.id};
         } finally {
