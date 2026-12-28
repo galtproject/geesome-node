@@ -1385,7 +1385,7 @@ function getModule(app: IGeesomeApp) {
 			return dataSize;
 		}
 
-		async getDataPath(dataPath) {
+		async getDataPath(dataPath, req, res) {
 			dataPath = trimStart(dataPath, '/')
 			log('dataPath', dataPath);
 
@@ -1400,13 +1400,32 @@ function getModule(app: IGeesomeApp) {
 			if (ipfsHelper.isAccountCidHash(cid)) {
 				dataPath = dataPath.replace(cid, await app.ms.staticId.resolveStaticId(cid));
 			}
+			const separator = dataPath.indexOf('/');
+			if (separator > 0) {
+				const root = dataPath.slice(0, separator);
+				const directory = await app.ms.staticSiteGenerator?.managedDirectoryPath?.(root, dataPath.slice(separator));
+				if (directory) {
+					// Under a gateway prefix the browser must resolve ../ relative to a folder.
+					// At a domain root the same paths work at the original slashless URL.
+					if (!dataPath.endsWith('/') && /^\/?(?:ipfs|ipns|content-data)\//.test(req.route)) {
+						const queryAt = req.route.indexOf('?');
+						const query = queryAt < 0 ? '' : req.route.slice(queryAt);
+						const name = directory.split('/').at(-2);
+						res.writeHead(308, {Location: './' + encodeURIComponent(name) + '/' + query, 'Cache-Control': 'no-cache'});
+						res.stream.end();
+						return null;
+					}
+					return root + directory;
+				}
+			}
 			return dataPath;
 		}
 
 		async getFileStreamForApiRequest(req, res, dataPath) {
 			app.ms.api.setStorageHeaders(res);
 
-			dataPath = await this.getDataPath(dataPath);
+			dataPath = await this.getDataPath(dataPath, req, res);
+			if (dataPath === null) return;
 			let range = req.headers['range'];
 			if (!range) {
 				const storagePathMetadata = await this.getSharedStorageMetadataForPath(dataPath);
@@ -1511,7 +1530,8 @@ function getModule(app: IGeesomeApp) {
 
 		async getContentHead(req, res, hash) {
 			app.ms.api.setDefaultHeaders(res);
-			let dataPath = await this.getDataPath(hash);
+			let dataPath = await this.getDataPath(hash, req, res);
+			if (dataPath === null) return;
 			const storagePathMetadata = await this.getSharedStorageMetadataForPath(dataPath);
 			const {storageId} = storagePathMetadata;
 			let content = storagePathMetadata.content;

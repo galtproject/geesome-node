@@ -407,7 +407,7 @@ export default (app: IGeesomeApp, contentModule: IGeesomeContentModule) => {
      * @apiUse StorageErrors
      */
     app.ms.api.onGet('content-data/*', async (req, res) => {
-        const dataPath = req.route.replace('content-data/', '');
+        const dataPath = req.route.replace('content-data/', '').split('?')[0];
         contentModule.getFileStreamForApiRequest(req, res, dataPath).catch(
             sendBadRequestOnContentRouteError(log, res, () => ({route: 'content-data', dataPath}))
         );
@@ -422,7 +422,7 @@ export default (app: IGeesomeApp, contentModule: IGeesomeContentModule) => {
      * @apiUse StorageErrors
      */
     app.ms.api.onHead('content-data/*', async (req, res) => {
-        const dataPath = req.route.replace('content-data/', '');
+        const dataPath = req.route.replace('content-data/', '').split('?')[0];
         contentModule.getContentHead(req, res, dataPath).catch(
             sendBadRequestOnContentRouteError(log, res, () => ({route: 'content-data:head', dataPath}))
         );

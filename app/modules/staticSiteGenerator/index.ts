@@ -1,3 +1,4 @@
+import {isPagePath} from './editorRoutes.js';
 import fs from 'fs';
 import {randomUUID} from 'node:crypto';
 import {Op} from 'sequelize';
@@ -446,6 +447,21 @@ export async function getModule(app: IGeesomeApp, models) {
             return headers;
         }
 
+        // A domain may request /art without the slash. IPFS links include the slash
+        // so relative assets also resolve below an arbitrary gateway prefix.
+        async managedDirectoryPath(storageId: string, raw: string) {
+            if (raw.endsWith('/') && !raw.includes('%')) return;
+            let path: string;
+            try { path = decodeURIComponent(raw.replace(/\/$/, '')); } catch { return; }
+            if (!isPagePath(path) || /%2f/i.test(raw)) return;
+            const site = await this.getStaticSiteByStorageId(storageId);
+            const composition = parseStoredStaticSiteOptions(site).composition;
+            if (composition?.feedPath !== 'feed') return;
+            const draft = await models.EditorDraft.findByPk(site.id, {attributes: ['directoryContentId']});
+            if (!draft?.directoryContentId || draft.directoryContentId !== composition.directoryContentId) return;
+            if (await this.hasDirectoryIndex(storageId, path)) return path + '/';
+        }
+
         async isComposedDirectoryPath(storageId: string, path: string) {
             const match = /^\/([a-z0-9-]+)(?:\/(?:[1-9][0-9]*|post\/[1-9][0-9]*))?$/.exec(path);
             if (!match) {
@@ -455,6 +471,10 @@ export async function getModule(app: IGeesomeApp, models) {
             if (parseStoredStaticSiteOptions(site).composition?.feedPath !== match[1]) {
                 return false;
             }
+            return this.hasDirectoryIndex(storageId, path);
+        }
+
+        private hasDirectoryIndex(storageId: string, path: string) {
             return app.ms.storage.getFileStat(`${storageId}${path}/index.html`).then(Boolean).catch(error => {
                 if (/not found|not exist|no link named|no such file/i.test(error.message)) {
                     return false;
@@ -708,16 +728,17 @@ export async function getModule(app: IGeesomeApp, models) {
 
         // Old manager tabs and saved import actions may omit composition or still
         // point at an earlier publication. Never render from an unpublished draft.
-        private async publishedComposition(siteId: number, requested?: SiteComposition) {
-            const draft = await models.EditorDraft.findByPk(siteId, {attributes: ['directoryContentId']});
+        private async publishedComposition(site: IStaticSite, requested?: SiteComposition) {
+            const draft = await models.EditorDraft.findByPk(site.id, {attributes: ['directoryContentId']});
             if (!draft?.directoryContentId) {
                 return;
             }
+            const feedPath = parseStoredStaticSiteOptions(site).composition?.feedPath === 'feed' ? 'feed' : 'blog';
             if (requested && (requested.directoryContentId !== draft.directoryContentId
-                || requested.feedPath !== 'blog' || requested.latestPosts)) {
+                || requested.feedPath !== feedPath || requested.latestPosts)) {
                 throw new Error('site_composition_publication_changed');
             }
-            return {directoryContentId: draft.directoryContentId, feedPath: 'blog'};
+            return {directoryContentId: draft.directoryContentId, feedPath};
         }
 
         // A first editor publication can also arrive during a legacy render.
@@ -743,7 +764,7 @@ export async function getModule(app: IGeesomeApp, models) {
                 manifestStorageId,
                 renderPostCount
             } = await this.prepareGroupSiteRenderContext(userId, entityType, entityId, options);
-            const composition = await this.publishedComposition(staticSite.id);
+            const composition = await this.publishedComposition(staticSite);
             if (composition) {
                 return (await this.generateComposedGroupSite(userId, renderArgs, {...options, composition})).storageId;
             }
@@ -811,7 +832,7 @@ export async function getModule(app: IGeesomeApp, models) {
                 const {staticSite, renderData, manifestStorageId, renderPostCount} =
                     await this.prepareGroupSiteRenderContext(userId, entityType, entityId, options, blog);
                 if (!renderArgs.editor) {
-                    await this.publishedComposition(staticSite.id, composition);
+                    await this.publishedComposition(staticSite, composition);
                 }
                 const renderOptions = renderData.options;
                 delete renderOptions.compositionSourceCid;
@@ -1131,7 +1152,7 @@ export async function getModule(app: IGeesomeApp, models) {
             const {entityType, entityId, name} = staticSiteInfo;
             if (entityType === 'group' && updateData.options !== undefined) {
                 const options = JSON.parse(updateData.options);
-                const composition = await this.publishedComposition(staticSiteInfo.id, options.composition);
+                const composition = await this.publishedComposition(staticSiteInfo, options.composition);
                 if (composition) {
                     updateData.options = JSON.stringify({...options, composition});
                 }
