@@ -20,6 +20,9 @@ export default (app: IGeesomeApp, ssgModule: IGeesomeStaticSiteGeneratorModule) 
      * @apiDescription Requires save permission and assets:read-private. Returns an empty draft until first save.
      * @apiSuccess {Number} revision Current draft revision, initially zero.
      * @apiSuccess {Object} document Sections and ordered pages.
+     * @apiSuccess {Boolean} allowSearchIndexing Published site setting, true only for an explicit boolean opt-in.
+     * @apiSuccessExample {json} Before first save:
+     *   {"revision":0,"document":{"sections":[],"pages":[]},"allowSearchIndexing":false}
      * @apiError site_editor_site_unavailable Unsupported site or missing access.
      * @apiError site_editor_unmanaged_composition Site uses a custom directory.
      */
@@ -62,6 +65,10 @@ export default (app: IGeesomeApp, ssgModule: IGeesomeStaticSiteGeneratorModule) 
      * @apiParam {Number} id Owned group site ID.
      * @apiDescription Requires save and group management permissions plus assets:read-private, content:write and publishing:local. Poll the returned operation queue ID.
      * @apiBody {Number} revision Saved draft revision.
+     * @apiBody {Boolean} [allowSearchIndexing] Apply at successful publication. Omit to keep the current setting.
+     * @apiExample {json} Disable indexing:
+     *   {"revision":1,"allowSearchIndexing":false}
+     * @apiError invalid_editor_search_indexing Expected a boolean when supplied.
      * @apiSuccess (202) {Number} id Render queue ID.
      * @apiError site_editor_revision_changed Reload before publishing.
      * @apiError site_editor_unmanaged_composition Existing custom directory cannot be overwritten.

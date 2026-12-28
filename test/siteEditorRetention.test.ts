@@ -33,6 +33,18 @@ describe('managed site retention', function () {
         await db?.close();
     });
 
+    it('loads only an explicit boolean opt-in from published options', async () => {
+        const group = {isAdminInGroup: async () => true, getLocalGroup: async () => ({isPublic: true})};
+        const {editor} = await getModule({ms: {group}} as any, models);
+        for (const allowSearchIndexing of [undefined, 'true', 1, null, false, true]) {
+            await site.update({options: JSON.stringify({composition: published, allowSearchIndexing})});
+            const loaded = await editor.load(1, site.id);
+            assert.equal(loaded.allowSearchIndexing, allowSearchIndexing === true);
+            assert.equal(loaded.revision, 3);
+            assert.equal('allowSearchIndexing' in loaded.document, false);
+        }
+    });
+
     it('counts drafts once per content, including hidden images, theme and active directory until released', async () => {
         const count = id => countSiteEditorDraftReferences(db, id);
         for (const id of [9, 10, 11, 12, 13]) {
