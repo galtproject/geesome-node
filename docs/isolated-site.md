@@ -42,7 +42,7 @@ Run `bash bash/test-sites.sh` with Node 22, installed dependencies and Docker De
 
 ## Optional shared listener for published sites
 
-Review domain control, site ID, site owner, group creator, managed key and the published directory before binding. Use a separate hostname for each reviewed publication. Keep the listener on loopback. The edge must validate TLS and the requested hostname together and pass Host unchanged. Reject untrusted authorities there. All bindings start with opaque sandboxing, including new bindings after revocation.
+Review domain control, site ID, site owner, group creator, managed key and the published directory before binding. Use a separate hostname for each reviewed publication. Keep the listener on loopback. The edge must validate TLS and the requested hostname together and pass Host unchanged. Reject untrusted authorities there. Plain `bind` always starts with opaque sandboxing, including after revocation. Only use `--managed` after the dedicated hostname review below.
 
 Use the same Compose project, image and environment as the intended web service. Start web with the static site generator enabled so normal model sync creates siteDomains. The local operator command uses web's DATABASE_* settings. It accepts a lowercase ASCII DNS hostname and a positive site ID. Each domain, site and key must be unique. Check the printed identity and revoke immediately on discrepancies. Listing returns pins, including entries that are currently ineligible.
 
@@ -66,6 +66,57 @@ The proxy sends the validated hostname and original escaped path to fixed upstre
 
 Update web and sites together. The backend sets `X-Geesome-Site-Kind` on authorized reads. nginx hides it and upstream Location. Only a directory marker with status 418 triggers a local redirect. The shared listener checks kind, status and MIME before applying the viewer hash, script-free feed policy or anonymous font access. A validated document 304 retains the cached CSP. Missing or unknown markers and unexpected responses get the restrictive sandbox. The default is private revalidation.
 
+### Managed delivery for editor publications
+
+Keep the edge closed during upgrade. After merge and deployment, verify that normal startup ran model sync and `npm run migrate-all-database`. Migration `20261228020000-managed-origin.cjs` adds `siteDomains.managedOrigin` with default false. Existing shared, independent and owner approvals stay unchanged. Model sync alone only handles fresh tables.
+
+**Review before opting in.** Verify control of DNS and HTTPS, matching SNI and Host, exclusive use by this site, a trusted publisher and no previous untrusted tenant, leftover service worker or sensitive browser storage. Check all paths, aliases and redirects for privileged endpoints or other upstreams. Sibling hosts have separate origins but may be same-site. Check parent-domain cookies, credential scope and sibling trust. Keep shared mode if any check is uncertain or one hour of private image caching is unacceptable. Never grant independent owner privileges on the strength of this review.
+
+For a **new** reviewed binding only, substitute the verified host and site ID.
+
+```sh
+bash bash/docker-compose.sh exec -T web node --import tsx bash/sites.ts bind one.test 1 --managed
+```
+
+The flag permits automatic delivery on subsequent editor publications. Each read checks the pinned identity and current CID, a positive composition directory matching the editor record for that site and user, `feedPath` equal to `feed` and absence of `latestPosts`. A valid binding with an editor mismatch serves opaque pages and revalidates images. A broken publication or pin fails the normal eligibility check. The managed flag alone can never authorize custom scripts or `approve-owner`.
+
+#### Switching an existing Zeligen binding
+
+Rehearse on the local HTTPS copy first. Use the actual deployment only after the upgrade, hostname review and explicit go-ahead. Replace both sample values below with the independently verified Zeligen identity. Record the current page ETag, CSP, published CID and a versioned portrait URL before switching.
+
+```sh
+sites_cli() {
+    bash bash/docker-compose.sh exec -T web node --import tsx bash/sites.ts "$@"
+}
+host=zeligen.test
+site_id=1
+sites_cli list
+```
+
+Compare the domain, site ID, user, group, creator and key with the reviewed publication. Confirm from publication history that the current directory came from this publisher’s editor for this site and matches the published composition. Stop if the source is unknown, imported or manually reassigned. Proceed only for a shared row with both flags false and a null owner CID. Stop on discrepancies or a previous independent approval. Keep the existing binding.
+
+```sh
+sites_cli manage-origin "$host" "$site_id"
+sites_cli list
+```
+
+Confirm only `managedOrigin` is true and the pins are unchanged. No republish or nginx reload is needed for an eligible export. Check the headers below with the previous ETag, verify unchanged HTML bytes and compare About → Blog → About and CV → Contact → CV on desktop and mobile with browser caching enabled. Check the viewer, links and fonts. Expect no second transfer of fresh hashed images. Confirm the feed stays script-free, the direct gateway stays sandboxed and a shared sibling still revalidates.
+
+For rollback or forced shared mode, run the following even if the publication is unavailable.
+
+```sh
+sites_cli disable-origin "$host" "$site_id"
+sites_cli list
+```
+
+Verify both flags are false and the owner CID is null. Repeat the checks using the managed ETag and expect a fresh opaque page and private image revalidation. Allow up to one hour for cached images. Block traffic and revoke on loss of control. Switching between managed and independent modes requires an explicit disable and a fresh review.
+
+#### Downgrading the deployment
+
+1. Close the edge. Use **only the new CLI** for these checks and changes. The old CLI cannot see or clear `managedOrigin`.
+2. Save a `list` snapshot, run `disable-origin` for every managed binding and compare a second snapshot against the first. Verify all managed flags are false, affected approvals are empty and unrelated pins and independent approvals are unchanged.
+3. Switch back to the previous code and roll back the managed migration using its retained down script. Keep the edge closed until you have verified the pins and shared policy again.
+
 ### Independent origin for managed pages
 
 Upgrade web and sites together with the edge closed. Normal startup runs model sync and `npm run migrate-all-database`. The static site generator migration adds `siteDomains.independentOrigin` with default false to existing tables. Model sync alone only handles fresh tables. Verify the pins and flag with `list` before opening traffic.
@@ -78,13 +129,15 @@ For an existing reviewed binding, compare the listed site ID, user, group, creat
 bash bash/docker-compose.sh exec -T web node --import tsx bash/sites.ts enable-origin one.test 1
 ```
 
-Only an authorized managed page marked `independent-page` with 200 and HTML MIME at the sites listener gains `allow-same-origin`. The pinned viewer and all other sandbox restrictions remain. The feed, assets and direct backend keep their existing browser isolation policies. Test GET and HEAD with the previous page ETag after each switch, even on an unchanged CID. Expect 200 with a new ETag and CSP, then 304 with the new validator. Check a warmed browser and purge intermediary caches. Feed and asset ETags stay unchanged.
+### Checking delivery in either mode
+
+Only an authorized page marked `independent-page` with 200 and HTML MIME at the sites listener gains `allow-same-origin`. The pinned viewer and all other sandbox restrictions remain. The feed, assets and direct backend keep their existing browser isolation policies. Test GET and HEAD with the previous page ETag after each switch, even on an unchanged CID. Expect 200 with a new ETag and CSP, then 304 with the new validator. Check a warmed browser and purge intermediary caches. Feed and asset ETags stay unchanged.
 
 The sites listener sends `Cache-Control: private, max-age=3600` only for full 200 raster responses and matching 304 revalidations marked `independent-image`. **Allow one hour for previously fetched images to expire after removal, revocation or rollback.** Do not enable this mode when immediate revocation is required. Shared sites, standalone nginx, documents, feed, theme assets, numeric media URLs, errors and partial responses keep revalidating. Owner resources use no-store. Queries cannot opt in.
 
 Republish through the editor with directory routes to generate `media/ID.SHA256.ext` and `media/ID.EDGE.SHA256.webp`. Each lowercase hex digest covers the exact original or encoded preview bytes. Update standalone includes before serving a new export. Existing trees keep their original paths. The current composition must match the published editor directory for this site and user. A directory upload with similar names is insufficient. Never manually assign a draft directory ID to an uploaded tree.
 
-Check a generated image with GET and HEAD. Compare its Content-Digest against the file, check that a byte range returns 206 without a digest or freshness lifetime, and repeat after disabling independent mode. Expect `private, no-cache` on new requests in shared mode. A legacy preview without its own verified digest omits Content-Digest.
+Check a generated image with GET and HEAD. Compare its Content-Digest against the file, check that a byte range returns 206 without a digest or freshness lifetime, and repeat after disabling either mode. Expect `private, no-cache` on new requests in shared mode. A legacy preview without its own verified digest omits Content-Digest.
 
 To return to shared mode, disable before downgrading either service. This works even if the publication is unavailable and requires the expected site ID.
 
