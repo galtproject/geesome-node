@@ -61,8 +61,8 @@ describe("content headers", function () {
 		});
 
 		async function request(method: string, condition: string, options = {}) {
-			const {allowed, exists, managed, cid, path, range, owner} = {
-				allowed: true, exists: true, managed: true, cid: true, owner: null, path: 'root/style.css', range: '', ...options
+			const {allowed, exists, managed, cid, path, range, owner, kind, registered} = {
+				allowed: true, exists: true, managed: true, cid: true, owner: null, kind: null, registered: null, path: 'root/style.css', range: '', ...options
 			};
 			const stream = new PassThrough();
 			const headers = {};
@@ -74,7 +74,7 @@ describe("content headers", function () {
 				callHook: async () => managed ? [policy] : [],
 				ms: {
 					api: {...getApiStub(), setStorageHeaders: res => res.setHeader('Cache-Control', 'public, max-age=3600')},
-					database: {getSharedStorageMetadataByStorageId: async id => id === fileId ? owner : null},
+					database: {getSharedStorageMetadataByStorageId: async id => id === fileId ? owner : id === "root" ? registered : null},
 					storage: {
 						getFileStat: async () => {
 							assert.ok(allowed);
@@ -99,21 +99,51 @@ describe("content headers", function () {
 					}
 				}
 			};
+			const context = kind ? {publication: {kind, storageId: 'root', options: {}},
+				siteHeaders: {storageId: 'root', headers: policy}} : undefined;
 			if (method === 'GET') {
-				await content.getFileStreamForApiRequest(req, res, path);
+				await content.getFileStreamForApiRequest(req, res, path, context);
 			} else {
-				await content.getContentHead(req, res, path);
+				await content.getContentHead(req, res, path, context);
 			}
 			return {status, headers, opened, stream};
 		}
 
+		it('sandboxes registered source directories and direct HTML on the shared origin', async () => {
+			for (const [path, mimeType] of [['root/index.html', 'directory'], ['root', 'text/html; charset=utf-8'], ['root', 'application/xhtml+xml']]) {
+				const registered = {storageId: 'root', mimeType};
+				for (const [method, range] of [['GET', ''], ['HEAD', ''], ['GET', 'bytes=0-1']]) {
+					const result = await request(method, '', {path, registered, owner: path === 'root' ? registered : null, range});
+					assert.equal(result.status, range ? 206 : 200);
+					assert.equal(result.headers['content-security-policy'], 'sandbox');
+				}
+			}
+		});
+
 		for (const method of ['GET', 'HEAD']) {
-			it(method + ' keeps the preview owner and MIME on 304 and sends the digest only on 200', async () => {
-				const owner = {storageId: 'owner', mimeType: 'image/jpeg', sha256: 'ab'.repeat(32), mediumPreviewStorageId: fileId};
+			it(method + ' uses owner path MIME even if identical bytes have unrelated metadata', async () => {
+				const owner = {storageId: fileId, mimeType: 'image/png'};
+				for (const [file, kind, mime] of [['index.html', 'owner-page', 'text/html'],
+					['app.js', 'owner-resource', 'text/javascript'], ['site.css', 'owner-resource', 'text/css']]) {
+					const opts = {owner, path: 'root/' + file, kind};
+					const fresh = await request(method, '"' + fileId + '"', opts);
+					assert.equal(fresh.status, 200);
+					assert.equal(fresh.headers['content-type'], mime);
+					assert.equal(fresh.headers['etag'], '"' + fileId + '-' + kind + '"');
+					assert.equal((await request(method, fresh.headers['etag'], opts)).status, 304);
+				}
+			});
+
+			it(method + ' uses the preview MIME and never sends the original digest', async () => {
+				const owner = {storageId: 'owner', mimeType: 'image/jpeg', sha256: 'ab'.repeat(32), mediumPreviewStorageId: fileId, previewMimeType: 'image/webp'};
 				const opts = {owner, path: 'root/media/1.webp'};
 				const fresh = await request(method, '', opts);
 				assert.equal(fresh.status, 200);
-				assert.equal(fresh.headers['content-digest'], 'sha-256=:' + Buffer.alloc(32, 0xab).toString('base64') + ':');
+				assert.equal(fresh.headers['content-digest'], undefined);
+				const partial = await request(method, '', {...opts, range: 'bytes=0-1'});
+				assert.equal(partial.status, method === 'GET' ? 206 : 200);
+				assert.equal(partial.headers['content-type'], owner.previewMimeType);
+				assert.equal(partial.headers['content-digest'], undefined);
 				const cached = await request(method, fresh.headers['etag'], opts);
 				assert.equal(cached.status, 304);
 				assert.equal(cached.headers['content-digest'], undefined);
@@ -121,7 +151,7 @@ describe("content headers", function () {
 				for (const {headers} of [fresh, cached]) {
 					assert.equal(headers['x-geesome-storage-id'], owner.storageId);
 					assert.equal(headers['etag'], '"' + fileId + '"');
-					assert.equal(headers['content-type'], owner.mimeType);
+					assert.equal(headers['content-type'], owner.previewMimeType);
 				}
 			});
 
@@ -751,6 +781,7 @@ describe("content headers", function () {
 		assert.equal(writes.headers["Content-Type"], "text/html");
 		assert.equal(writes.headers["Content-Length"], 5);
 		assert.equal(streamPath, "docs-root/index.html");
+		assert.equal(writes.headers["Content-Security-Policy"], undefined);
 		assert.equal(hookCalls, 0);
 		assert.deepEqual(sends, []);
 	});

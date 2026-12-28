@@ -222,7 +222,7 @@ export async function getModule(app: IGeesomeApp, models) {
 
     class StaticSiteGenerator implements IGeesomeStaticSiteGeneratorModule {
         moduleName = 'static-site-generator';
-        editor = new SiteEditor(app, models, this);
+        editor = new SiteEditor(app, models, {addRenderToQueueAndProcess: this.enqueueRender.bind(this)});
 
         renderRecoveryPolicy(queue) {
             return renderRecovery.policy(queue);
@@ -248,6 +248,14 @@ export async function getModule(app: IGeesomeApp, models) {
         }
 
         async addRenderToQueueAndProcess(userId: number, userApiKeyId: number, renderArgs: IStaticSiteRenderArgs, options: any) {
+            // Auto actions can supply render arguments. Only SiteEditor may attest a directory.
+            if (renderArgs.editor) {
+                throw Error('incorrect_site_composition_source');
+            }
+            return this.enqueueRender(userId, userApiKeyId, renderArgs, options);
+        }
+
+        private async enqueueRender(userId: number, userApiKeyId: number, renderArgs: IStaticSiteRenderArgs, options: any) {
             const {entityType, entityId, entityIds} = renderArgs;
             if (entityType === 'group') {
                 const isAdmin = await app.ms.group.isAdminInGroup(userId, entityId);

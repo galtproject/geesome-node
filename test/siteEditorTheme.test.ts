@@ -1,4 +1,5 @@
-import {mkdir, mkdtemp, rm} from 'node:fs/promises';
+import {SiteEditor} from '../app/modules/staticSiteGenerator/editor.js';
+import {mkdir, mkdtemp, readFile, readdir, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import sharp from 'sharp';
@@ -33,10 +34,51 @@ function setup() {
         getFileStat: async path=>({type:'file',size:file(path).length}),
         getFileStream: async path=>Readable.from([file(path)])
     }}};
-    return {doc,files,source,load:(draft = false)=>loadEditorTheme(app as any,1,doc,draft)};
+    return {app,doc,files,source,load:(draft = false)=>loadEditorTheme(app as any,1,doc,draft)};
 }
 
 describe('managed page themes', () => {
+    it('hashes the original and each encoded preview separately in routed editor publications', async () => {
+        const {doc,files,app} = setup();
+        const page = doc.pages[0];
+        page.blocks.push({type:'image', contentId:9, alt:'Sky'});
+        page.gallery = [{contentId:9, alt:'Sky'}];
+        files['routes.json'] = '{"/nested/page":"first.html"}';
+        files['performance.json'] = '{"previews":true}';
+        const bytes = await sharp({create:{width:1600,height:800,channels:4,background:'#abcd'}}).png().toBuffer();
+        const storageId = 'bafybeihwiatovspuo5s3ek44u56xqcuflz5lrrrjfjlsstd3stde6gig6a';
+        const themeStream = app.ms.storage.getFileStream;
+        app.ms.storage.getFileStream = async path => path === storageId ? Readable.from([bytes]) : themeStream(path);
+        Object.assign(app.ms.database, {
+            getUserContentListByIds: async () => [{id:9,userId:1,mimeType:'image/png',size:bytes.length,storageId}],
+            sequelize:{model:()=>({findOne:async()=>null})}
+        });
+        Object.assign(app.ms, {
+            group:{isAdminInGroup:async()=>true, getLocalGroup:async()=>({isPublic:true})},
+            content:{saveDirectoryToStorage:async (userId, directory) => {
+                const html = await readFile(join(directory,'nested/page/index.html'),'utf8');
+                const names = await readdir(join(directory,'media'));
+                assert.equal(names.length, 3);
+                for (const prefix of ['9.', '9.400.', '9.1024.']) {
+                    const ext = prefix === '9.' ? 'png' : 'webp';
+                    const name = names.find(name => name.startsWith(prefix) && name.endsWith(ext));
+                    const data = await readFile(join(directory,'media',name));
+                    assert.equal(name, prefix + createHash('sha256').update(data).digest('hex') + '.' + ext);
+                    assert(html.includes('../../media/' + name));
+                    if (ext === 'png') {
+                        assert.deepEqual(data, bytes);
+                    }
+                }
+                return {id: 20};
+            }}
+        });
+        const editor = new SiteEditor(app as any, {
+            StaticSite:{findOne:async()=>({entityId:'5',title:'Test'})},
+            EditorDraft:{findOne:async()=>({revision:2,document:doc})}
+        }, {addRenderToQueueAndProcess:async()=>({id:42} as any)});
+        assert.deepEqual(await editor.publish(1,1,{revision:2}), {id:42});
+    });
+
     it('opts into article covers and linked tags without nesting links or dropping gallery images', async () => {
         const {doc,files,load} = setup();
         const first = doc.pages[0];

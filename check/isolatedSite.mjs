@@ -156,6 +156,7 @@ if (process.argv[2] === 'fixture') {
     await check('/logo.png',304,'strict',conditional);
     await check('/locked/',200,'page');
     await check('/locked/',423,'strict',conditional);
+    await check('/media/90567.' + 'ab'.repeat(32) + '.png',200,'strict');
     const partial = await check('/media/90567.png',206,'strict',range);
     assert.equal(partial.body,'bc');
     assert.equal(partial.h['content-range'],'bytes 1-2/4');

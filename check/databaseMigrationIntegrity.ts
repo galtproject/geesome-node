@@ -78,6 +78,7 @@ const migrationDirs: Record<MigrationModule, string> = {
 };
 
 const coveredMigrations: CoveredMigration[] = [
+  {module: 'staticSiteGenerator', file: '20261228010000-owner-site.cjs', verifies: ['owner CID defaults off']},
   {module: 'staticSiteGenerator', file: '20261228000000-independent-origin.cjs', verifies: ['site domain approval defaults off']},
   {module: 'database', file: '20261114000000-publication-destination-shuffle.cjs', verifies: ['destination shuffle defaults on and random delay defaults off', 'persisted per-destination random delay checks']},
   {module: 'database', file: '20261113000000-publication-destination-delay.cjs', verifies: ['nullable destination posting interval']},
@@ -512,6 +513,16 @@ const storageObjectMetadataColumns = [
 ];
 
 const countChecks: CountCheck[] = [
+  {
+    name: 'siteDomains.approvedOwnerCid is nullable and defaults to null',
+    requirements: [{table: 'siteDomains'}],
+    sql: `SELECT count(*) FROM (SELECT 1) AS expected WHERE NOT EXISTS (
+      SELECT 1 FROM information_schema.columns WHERE table_schema = current_schema()
+        AND table_name = 'siteDomains' AND column_name = 'approvedOwnerCid'
+        AND data_type = 'character varying' AND character_maximum_length = 100
+        AND is_nullable = 'YES' AND column_default IS NULL
+    )`,
+  },
   {
     name: 'siteDomains.independentOrigin is a non-null boolean defaulting to false',
     requirements: [{table: 'siteDomains'}],

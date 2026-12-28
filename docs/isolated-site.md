@@ -62,9 +62,9 @@ The domain pins the site ID, site user, group, creator and local key. Only an ac
 
 The proxy sends the validated hostname and original escaped path to fixed upstream web:2052. It drops the query, credentials, forwarding headers and any client-supplied site kind. The anonymous backend path `/_sites/DOMAIN/` ignores authority headers and checks the publication independently. No operator endpoint exists.
 
-[editorRoutes.ts](../app/modules/staticSiteGenerator/editorRoutes.ts) classifies the path once. The same page rules apply to generated aliases and domain reads. Existing pages such as `/images/gallery`, `/v1/help` and `/img` can resolve inside the approved CID. These paths never dispatch to an API or another gateway. The roots `api`, `ipfs`, `ipns`, `feed` and `media` are reserved for page generation. Only supported feed and media paths, root assets and discovery files are exposed alongside pages. Old image URLs such as `/images/1.png` remain unavailable. Page escapes are limited to spaces and parentheses.
+[editorRoutes.ts](../app/modules/staticSiteGenerator/editorRoutes.ts) classifies managed paths. The same page rules apply to generated aliases and domain reads. Existing pages such as `/images/gallery`, `/v1/help` and `/img` can resolve inside the approved CID. These paths never dispatch to an API or another gateway. The roots `api`, `ipfs`, `ipns`, `feed` and `media` are reserved for page generation. Only supported feed and media paths, root assets and discovery files are exposed alongside pages. Old image URLs such as `/images/1.png` remain unavailable. Page escapes are limited to spaces and parentheses.
 
-Update web and sites together. The backend sets `X-Geesome-Site-Kind` on authorized reads. nginx hides it and upstream Location. Only a directory marker with status 418 triggers a local redirect. The shared listener checks kind, status and MIME before applying the viewer hash, script-free feed policy or anonymous font access. A validated document 304 retains the cached CSP. Missing or unknown markers and unexpected responses get the restrictive sandbox. All modes keep private revalidation.
+Update web and sites together. The backend sets `X-Geesome-Site-Kind` on authorized reads. nginx hides it and upstream Location. Only a directory marker with status 418 triggers a local redirect. The shared listener checks kind, status and MIME before applying the viewer hash, script-free feed policy or anonymous font access. A validated document 304 retains the cached CSP. Missing or unknown markers and unexpected responses get the restrictive sandbox. The default is private revalidation.
 
 ### Independent origin for managed pages
 
@@ -78,7 +78,13 @@ For an existing reviewed binding, compare the listed site ID, user, group, creat
 bash bash/docker-compose.sh exec -T web node --import tsx bash/sites.ts enable-origin one.test 1
 ```
 
-Only an authorized managed page marked `independent-page` with 200 and HTML MIME at the sites listener gains `allow-same-origin`. The pinned viewer and all other sandbox restrictions remain. The feed, assets and direct backend keep their existing policies. Test GET and HEAD with the previous page ETag after each switch, even on an unchanged CID. Expect 200 with a new ETag and CSP, then 304 with the new validator. Check a warmed browser and purge intermediary caches. Feed and asset ETags stay unchanged.
+Only an authorized managed page marked `independent-page` with 200 and HTML MIME at the sites listener gains `allow-same-origin`. The pinned viewer and all other sandbox restrictions remain. The feed, assets and direct backend keep their existing browser isolation policies. Test GET and HEAD with the previous page ETag after each switch, even on an unchanged CID. Expect 200 with a new ETag and CSP, then 304 with the new validator. Check a warmed browser and purge intermediary caches. Feed and asset ETags stay unchanged.
+
+The sites listener sends `Cache-Control: private, max-age=3600` only for full 200 raster responses and matching 304 revalidations marked `independent-image`. **Allow one hour for previously fetched images to expire after removal, revocation or rollback.** Do not enable this mode when immediate revocation is required. Shared sites, standalone nginx, documents, feed, theme assets, numeric media URLs, errors and partial responses keep revalidating. Owner resources use no-store. Queries cannot opt in.
+
+Republish through the editor with directory routes to generate `media/ID.SHA256.ext` and `media/ID.EDGE.SHA256.webp`. Each lowercase hex digest covers the exact original or encoded preview bytes. Update standalone includes before serving a new export. Existing trees keep their original paths. The current composition must match the published editor directory for this site and user. A directory upload with similar names is insufficient. Never manually assign a draft directory ID to an uploaded tree.
+
+Check a generated image with GET and HEAD. Compare its Content-Digest against the file, check that a byte range returns 206 without a digest or freshness lifetime, and repeat after disabling independent mode. Expect `private, no-cache` on new requests in shared mode. A legacy preview without its own verified digest omits Content-Digest.
 
 To return to shared mode, disable before downgrading either service. This works even if the publication is unavailable and requires the expected site ID.
 
@@ -87,6 +93,36 @@ bash bash/docker-compose.sh exec -T web node --import tsx bash/sites.ts disable-
 ```
 
 On loss of control, block traffic and revoke immediately. Browser state can survive withdrawal. Reserve the origin and never reassign it to another tenant.
+
+### Approving an owner-authored directory
+
+Use a dedicated site owned by the public group's creator, with exclusive control of its independent origin as above. Keep the editor and its preview separate. Use the existing directory import and group composition workflow. The migration adds nullable `siteDomains.approvedOwnerCid`. New and upgraded rows start without approval.
+
+1. Prepare just the reviewed public output in a fresh directory. Include a root `index.html` up to 1 MiB. Use plain HTML, CSS and JavaScript with relative links. Nested directories can have their own `index.html`. Use lowercase extensions `html css js png jpg jpeg gif webp avif ico woff2 ttf`. Start names with an ASCII letter or digit and use letters, digits, underscores and hyphens, plus dots in filenames. See [the path rules](../app/modules/staticSiteGenerator/ownerSite.ts) for exact lengths and reserved roots. Leave `feed` absent. Allow up to four directory levels, 4,096 entries including directories, 8 MiB per file and 128 MiB total outside the generated feed.
+2. Keep the staging tree read-only and inaccessible to other writers through import. Inspect all bytes, including scripts, embeds and external requests. Exclude credentials, private data, hidden files, control files, hard links, symlinks, devices and sockets **before** import. Check the real directory and its parents for links. For example, on a trusted local snapshot the following command must succeed with no output. Storage may follow links or omit hidden files before approval can inspect them. Never pass an untrusted server path, working checkout or unreviewed archive to the importer. IPFS bytes can remain public after withdrawal.
+
+   ```sh
+   find -P "$STAGE" \( -name '.*' -o ! \( -type d -o -type f \) -o \( -type f -links +1 \) \) -print
+   ```
+
+3. With the owner's authenticated session on the trusted node, POST `{"path":"/reviewed/read-only/site"}` to `/v1/user/save-directory` using the absolute path visible inside web. Use the returned directory Content ID in a POST to `/v1/render/static-site-generator/run`, for example `{"entityType":"group","entityId":"11","options":{"composition":{"directoryContentId":9,"feedPath":"feed"}}}`. Omit `latestPosts` to keep the owner files unchanged. Poll `POST /v1/user/get-operation-queue/:operationId` with the returned queue ID. On success check the site ID, key and final `storageId` via `POST /v1/render/static-site-generator/get-info` with the same entity type and ID. Review the final immutable tree and record its CID.
+4. Bind and enable the independent origin as above after the domain checks. Use the **composed** CID, including the generated feed, for approval. The command uses web's trusted Kubo `STORAGE_URL`, compares the source and published links, checks the owner tree and rechecks the publication under lock. It never evaluates scripts. This checks structure and ownership, so the operator still needs to review what the code does.
+
+```sh
+bash bash/docker-compose.sh exec -T web node --import tsx bash/sites.ts approve-owner one.test 1 "$CID"
+bash bash/docker-compose.sh exec -T web node --import tsx bash/sites.ts list
+curl -si https://one.test/
+curl -sI https://one.test/assets/app.js
+curl -sI https://one.test/feed/
+```
+
+Only approved 200 HTML pages receive `worker-src 'none'; frame-ancestors 'none'` at the sites listener. Owner meta policies still apply. Owner resources use `private, no-store` to avoid reusing custom styles after withdrawal. Expect `text/html`, `text/javascript` and `text/css` for the corresponding files. Verify a warmed tab runs the reviewed code, the feed retains `script-src 'none'` and direct gateway reads remain sandboxed. Repeat the GET and HEAD validator checks above on approval and withdrawal. Run `SITES_BROWSER=chrome bash bash/test-sites.sh` locally for a synthetic browser check with installed Chrome.
+
+```sh
+bash bash/docker-compose.sh exec -T web node --import tsx bash/sites.ts withdraw-owner one.test 1
+```
+
+Withdrawal leaves the independent managed policy enabled. Check that the viewer hash returns and custom script paths fail. Disabling the origin also clears approval. Changing any published bytes, including a feed update, changes the CID and requires fresh approval for that CID. Restoring an approved CID under the same pins can restore its policy, so withdraw before replacing it. Close the edge and revoke for immediate shutdown. Existing tabs, browser state and stored bytes can outlive a policy change.
 
 ### Migration and rollback
 
