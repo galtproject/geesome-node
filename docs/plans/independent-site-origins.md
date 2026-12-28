@@ -188,3 +188,43 @@ upgrade an existing table. Check the expected site identity when enabling. Only 
 need a distinct kind and policy-specific validator. Keep feed and asset validators unchanged. Verify
 200 → 304 → mode switch → 200 → 304 with GET and HEAD in both directions. No extra service, policy
 registry, new editor flow or platform feature for managing browser applications.
+
+## Pilot results
+
+A/B inventory. The outer TLS edge pins the hostname. The registry verifies the local publisher and
+active CID. The content module supplies the raw gateway sandbox, response kind and validator.
+The sites listener drops credentials and internal markers, checks status and MIME and sets the
+browser policy. Asset, font, feed, range and local redirect paths still need the existing rules.
+No standalone configuration or viewer hash can be retired yet. Use a domain isolated from node
+cookies, application credentials and privileged services. This pilot does not certify third-party
+domains or change API authentication, CORS or CSRF handling.
+
+The managed generator validates bounded theme files, parses Shell as data, escapes page text and
+embeds a meta policy with the viewer hash. The existing editor preview uses text interpolation and
+image elements. No changes to rendering, import, admin UI or stored pages were needed. Keep active
+uploads, externally authored code and editor preview changes outside the pilot.
+
+### Local comparison
+
+Chrome over loopback HTTPS with a local test certificate, PostgreSQL, nginx and offline Kubo.
+Use the same private export, CID, hostname and private revalidation policy. For each width and
+mode run CV → Contact → CV → Contact in three fresh contexts. Record network statuses and encoded
+transfer for visible media using Chrome DevTools Protocol. Values below are medians on return to CV.
+Load means navigation start to loadEventEnd, not full gallery download.
+
+| Width | Mode | Image 200 / 304 | Image transfer including headers | TTFB / load |
+| --- | --- | --- | ---: | ---: |
+| 1440 | Shared | 12 / 0 | 605,810 B | 20 / 54 ms |
+| 1440 | Independent | 0 / 12 | 17,723 B | 14 / 53 ms |
+| 390 | Shared | 4 / 0 | 217,046 B | 20 / 50 ms |
+| 390 | Independent | 0 / 4 | 5,915 B | 16 / 38 ms |
+
+The first CV visit fetched image bodies in both modes. Revalidation saved about 97% of repeat
+image transfer and still made network requests. Timing is illustrative only. Contact requested
+no external images. A warmed tab switched from opaque to stable and back on an unchanged CID,
+while a second domain remained opaque. Explicit GET and HEAD with old validators returned 200,
+then 304 with current validators. Existing image validators still returned 304.
+
+The independent listener matched 102 HTML documents and 1,694 assets byte for byte. Verified
+102 redirects including an alternative encoding, 906 retired image URLs, gallery dialogs, CV
+fragment and About. No remote hostname, certificate or production binding changed.
