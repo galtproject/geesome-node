@@ -158,12 +158,12 @@ export function renderEditorPages(doc: EditorDocument, title: string, extensions
 		`<a class="section-link ${section.slug}" href="section-${section.slug}.html">${escape(section.title)}</a>`
 	).join('');
 	add('index.html', shells
-		? renderShellPage(shells.index, title, title, {navigation, cards: cards(visible.filter(p => !p.section))})
+		? renderShellPage(shells, 'index', title, title, {navigation, cards: cards(visible.filter(p => !p.section))})
 		: layout(title, `<div class="list">${home}<a href="blog/">Blog</a></div>`, true));
 	for (const section of used) {
 		const children = visible.filter(page => page.section === section.slug);
 		add(`section-${section.slug}.html`, shells
-			? renderShellPage(shells.section, title, section.title, {navigation, cards: cards(children)}, section.slug)
+			? renderShellPage(shells, 'section', title, section.title, {navigation, cards: cards(children)}, section.slug)
 			: layout(section.title, `<div class="list">${list(children)}</div>`));
 	}
 	for (const page of visible) {
@@ -176,7 +176,7 @@ export function renderEditorPages(doc: EditorDocument, title: string, extensions
 		const gallery = page.gallery.map(image => picture(image)).join('');
 		const section = used.find(item => item.slug === page.section);
 		add(`${page.slug}.html`, shells
-			? renderShellPage(shells.page, title, page.title, {navigation, blocks: body, gallery}, page.section, page.slug)
+			? renderShellPage(shells, 'page', title, page.title, {navigation, blocks: body, gallery}, page.section, page.slug)
 			: layout(page.title, body + (gallery ? `<div class="gallery">${gallery}</div>` : '') + (section ? `<footer>${sectionLink(section)}</footer>` : '')));
 	}
 	return files;

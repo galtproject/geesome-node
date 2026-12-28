@@ -43,7 +43,11 @@ to the existing stable site ID in the same SQL transaction that updates the
 active CID. The result includes `storageId` and `staticSiteId`. Serve the site
 from a public gateway origin separate from the authenticated GeeSome UI.
 GeeSome additionally sends an opaque-origin sandbox policy and cache
-revalidation headers for composed content.
+revalidation headers for composed content. GET and HEAD with a matching
+`If-None-Match` return 304 only after access and file existence checks.
+The ETag identifies the file CID, falling back to a hash of the resolved
+root CID and path. Responses keep `Cache-Control: no-cache` so a browser
+must revalidate before reuse. Locked and missing files use `no-store`.
 
 ## Managed pages for group sites
 
@@ -126,6 +130,20 @@ gallery image. Page order follows the document array within each section.
 Set optional page.article to `{date, summary, tags}` for article cards with a
 display date (32 characters), a summary (1,000 characters) and up to 20 text
 labels of 60 characters each. These fields do not create social posts.
+
+### Embedding a menu font
+
+Name a local WOFF2 file with the prefix `critical-` and reference it in
+`style.css`, for example `@font-face { font-family: Menu; src: url(critical-menu.woff2) format("woff2"); }`.
+After validation the generator embeds the font in the stylesheet so the
+browser can render the menu without another request. Each reference counts
+toward a combined 96 KiB limit before Base64 encoding, including repeated
+uses of the same file. If the total exceeds the limit, all URLs stay local
+and the original stylesheet is published unchanged.
+
+Only pages with embedded fonts allow `data:` in `font-src`. Theme authors
+must still use local file names. External URLs and supplied data URLs are
+rejected. The original font files remain available in the published tree.
 
 ### Directory URLs for a managed theme
 

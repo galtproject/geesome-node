@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import {VideoWatermark} from './videoWatermark.js';
 import {DurableUploads} from './durableUploads.js';
 import {imageResaveSpan} from './resaveTimings.js';
@@ -1426,6 +1427,7 @@ function getModule(app: IGeesomeApp) {
 				if (!content) {
 					const storageIdAllowed = await isStorageIdAllowedForApi(storageId);
 					if (!storageIdAllowed) {
+						res.setHeader('Cache-Control', 'no-store');
 						return sendApiProblem(res, new ApiProblemError(423, 'content_locked', 'Content locked', 'The supplied storage ID is not publicly readable.'), req.requestId);
 					}
 					storageResponseHeaders = await getStorageResponseHeadersForApi(storageId);
@@ -1435,14 +1437,13 @@ function getModule(app: IGeesomeApp) {
 				const fileStat = await getGatewayFileStat(dataPath);
 				log('getFileStat', fileStat);
 				if (!fileStat) {
+					res.setHeader('Cache-Control', 'no-store');
 					return sendApiProblem(res, new ApiProblemError(404, 'content_not_found', 'Content not found', 'No readable content exists for the supplied storage ID.'), req.requestId);
 				}
-				if (fileStat.cid) {
-					content = await app.ms.database.getSharedStorageMetadataByStorageId(ipfsHelper.cidToIpfsHash(fileStat.cid), {includePreviews: true});
+				const status = await this.writeGatewayFileHeaders(req, res, dataPath, content, fileStat, storageResponseHeaders, false);
+				if (status === 304) {
+					return res.stream.end();
 				}
-				const headers = await this.getIpfsHashHeadersObj(content, dataPath, fileStat.size, false, storageResponseHeaders);
-				log('headers', headers);
-				res.writeHead(200, headers);
 				return this.getFileStream(dataPath).then((stream) => {
 					pipeStorageStream(stream, res);
 				});
@@ -1455,6 +1456,7 @@ function getModule(app: IGeesomeApp) {
 			if (!content) {
 				const storageIdAllowed = await isStorageIdAllowedForApi(storageId);
 				if (!storageIdAllowed) {
+					res.setHeader('Cache-Control', 'no-store');
 					return sendApiProblem(res, new ApiProblemError(423, 'content_locked', 'Content locked', 'The supplied storage ID is not publicly readable.'), req.requestId);
 				}
 				storageResponseHeaders = await getStorageResponseHeadersForApi(storageId);
@@ -1464,6 +1466,7 @@ function getModule(app: IGeesomeApp) {
 			dataPath = this.prepareContentStorageDataPath(dataPath, content);
 			const dataSize = await this.getGatewayFileSize(dataPath, content);
 			if (dataSize === null) {
+				res.setHeader('Cache-Control', 'no-store');
 				return sendApiProblem(res, new ApiProblemError(404, 'content_not_found', 'Content not found', 'No readable content exists for the supplied storage ID.'), req.requestId);
 			}
 			log('dataSize', dataSize);
@@ -1529,7 +1532,7 @@ function getModule(app: IGeesomeApp) {
 			if (!content) {
 				const storageIdAllowed = await isStorageIdAllowedForApi(storageId);
 				if (!storageIdAllowed) {
-					res.writeHead(423, {'Cross-Origin-Resource-Policy': 'cross-origin'});
+					res.writeHead(423, {'Cache-Control': 'no-store', 'Cross-Origin-Resource-Policy': 'cross-origin'});
 					return res.stream.end();
 				}
 				storageResponseHeaders = await getStorageResponseHeadersForApi(storageId);
@@ -1538,15 +1541,37 @@ function getModule(app: IGeesomeApp) {
 			dataPath = this.prepareContentStoragePathResponse(res, dataPath, content);
 			const fileStat = await getGatewayFileStat(dataPath);
 			if (!fileStat) {
-				res.writeHead(404, {'Cross-Origin-Resource-Policy': 'cross-origin'});
+				res.writeHead(404, {'Cache-Control': 'no-store', 'Cross-Origin-Resource-Policy': 'cross-origin'});
 				return res.stream.end();
 			}
-			if (fileStat.cid) {
-				content = await app.ms.database.getSharedStorageMetadataByStorageId(ipfsHelper.cidToIpfsHash(fileStat.cid), {includePreviews: true});
-			}
-			const headersObj = await this.getIpfsHashHeadersObj(content, dataPath, fileStat.size, this.isContentPreviewStoragePath(content, dataPath), storageResponseHeaders);
-			res.writeHead(200, headersObj);
+			await this.writeGatewayFileHeaders(req, res, dataPath, content, fileStat, storageResponseHeaders, true);
 			res.stream.end();
+		}
+
+		async writeGatewayFileHeaders(req, res, dataPath, content, fileStat, storageHeaders, head: boolean) {
+			const fileId = fileStat.cid && ipfsHelper.cidToIpfsHash(fileStat.cid);
+			if (fileId) {
+				content = await app.ms.database.getSharedStorageMetadataByStorageId(fileId, {includePreviews: true});
+			}
+			const preview = head && this.isContentPreviewStoragePath(content, dataPath);
+			const headers = await this.getIpfsHashHeadersObj(content, dataPath, fileStat.size, preview, storageHeaders);
+			// Only composed sites supply this revalidation policy through the storage hook.
+			if (storageHeaders['cache-control'] === 'no-cache') {
+				// The resolved path includes the immutable root CID and distinguishes sibling files.
+				const validator = fileId || createHash('sha256').update(dataPath).digest('hex');
+				headers.ETag = `"${validator}"`;
+				const condition = req.headers?.['if-none-match'];
+				if (!req.headers?.range && typeof condition === 'string' && (condition.trim() === '*'
+					|| condition.split(',').some(tag => tag.trim().replace(/^W\//, '') === headers.ETag))) {
+					delete headers['Content-Length'];
+					delete headers['Content-Digest'];
+					res.writeHead(304, headers);
+					return 304;
+				}
+			}
+			log('headers', headers);
+			res.writeHead(200, headers);
+			return 200;
 		}
 
 		async getIpfsHashHeadersObj(content, dataPath, dataSize?, preview?, extraHeaders = {}) {
