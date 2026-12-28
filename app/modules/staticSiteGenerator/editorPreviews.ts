@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import sharp, {type Metadata} from 'sharp';
 import {writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
@@ -7,8 +8,12 @@ import type {EditorDocument} from './editorPages.js';
 
 export type EditorPreviews = Map<string, {src: string; width: number; height: number}>;
 
+export function mediaSuffix(bytes: Buffer, extension: string, versioned: boolean) {
+    return versioned ? createHash('sha256').update(bytes).digest('hex') + '.' + extension : extension;
+}
+
 // Plan only the sizes used by visible slots. Keep encoded buffers local to one iteration.
-export function editorPreviews(document: EditorDocument, directory: string) {
+export function editorPreviews(document: EditorDocument, directory: string, versioned = false) {
     const edges = new Map<number, Set<number>>();
     const files: EditorPreviews = new Map();
     let remaining = 128 * 1024 * 1024;
@@ -55,7 +60,7 @@ export function editorPreviews(document: EditorDocument, directory: string) {
             }
             remaining -= result.data.length;
             const key = id + '.' + edge;
-            const src = 'media/' + key + '.webp';
+            const src = 'media/' + key + '.' + mediaSuffix(result.data, 'webp', versioned);
             await writeFile(join(directory, src), result.data);
             files.set(key, {src, width: result.info.width, height: result.info.height});
         }

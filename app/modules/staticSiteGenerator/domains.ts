@@ -9,7 +9,7 @@ export function validDomain(domain: string) {
 
 type Publication = {
     staticSiteId: number, staticId: string, userId: number, groupId: number, creatorId: number,
-    storageId: string, options: string, independentOrigin: boolean
+    storageId: string, options: string, independentOrigin: boolean, editorDirectoryId: number | null
 };
 
 // Enrollment and reads use the same eligibility predicate. Never resolve a
@@ -21,7 +21,9 @@ export async function publishedSite(db: Sequelize, lookup: {domain: string} | {s
         WHERE d.domain = $domain` : 'WHERE s.id = $staticSiteId';
     const rows = await db.query<Publication>(`
         SELECT s.id AS "staticSiteId", s."staticId", s."storageId", s."userId", s.options,
-               g.id AS "groupId", g."creatorId", ${approved ? 'd."independentOrigin"' : 'false'} AS "independentOrigin"
+               g.id AS "groupId", g."creatorId", ${approved ? 'd."independentOrigin"' : 'false'} AS "independentOrigin",
+               (SELECT e."directoryContentId" FROM "staticSiteEditorDrafts" e
+                WHERE e."staticSiteId" = s.id AND e."userId" = s."userId") AS "editorDirectoryId"
         FROM "staticSites" s
         JOIN "staticIdBindings" b ON b."staticId" = s."staticId" AND b."dynamicId" = s."storageId" AND b."isActive"
         JOIN accounts a ON a."staticId" = s."staticId" AND NOT a."isRemote"

@@ -80,6 +80,13 @@ describe('managed directory delivery', () => {
         });
         return {content:await contentModule(app) as any,site,draft,ssg:app.ms.staticSiteGenerator};
     }
+    it('rejects editor attestations through the public render queue used by auto actions', async () => {
+        const {ssg} = await setup();
+        await assert.rejects(ssg.addRenderToQueueAndProcess(1, null, {
+            entityType:'group', entityId:5, editor:{siteId:5,revision:1}
+        }, {composition:{directoryContentId:7,feedPath:'feed'}}), /incorrect_site_composition_source/);
+    });
+
     it('reuses authorized site headers via the hook dispatcher only within one request', async () => {
         let reads = 0;
         let stats = 0;

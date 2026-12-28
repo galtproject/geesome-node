@@ -48,7 +48,7 @@ type PostHookArguments = [userId: number, postId: number];
 
 // Created for a single storage authorization and the corresponding header hooks.
 export type StorageReadContext = {
-  publication?: {storageId: string; options: Partial<IStaticSiteOptions>; kind: ManagedRouteKind | 'independent-page'};
+  publication?: {storageId: string; options: Partial<IStaticSiteOptions>; imageSha256?: string; kind: ManagedRouteKind | 'independent-page' | 'independent-image'};
   siteHeaders?: {storageId: string; headers: Record<string, string>};
 };
 

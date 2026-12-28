@@ -1370,16 +1370,6 @@ function getModule(app: IGeesomeApp) {
 			return dataSize;
 		}
 
-		async getGatewayFileSize(dataPath, content) {
-			let dataSize = content ? content.size : null;
-			const stat = await getGatewayFileStat(dataPath);
-			if (!stat) {
-				return null;
-			}
-			dataSize = stat.size;
-			return dataSize;
-		}
-
 		async getDataPath(dataPath, req, res) {
 			dataPath = trimStart(dataPath, '/')
 			log('dataPath', dataPath);
@@ -1437,7 +1427,7 @@ function getModule(app: IGeesomeApp) {
 					res.setHeader('Cache-Control', 'no-store');
 					return sendApiProblem(res, new ApiProblemError(404, 'content_not_found', 'Content not found', 'No readable content exists for the supplied storage ID.'), req.requestId);
 				}
-				const status = await this.writeGatewayFileHeaders(req, res, dataPath, content, fileStat, storageResponseHeaders, false);
+				const status = await this.writeGatewayFileHeaders(req, res, dataPath, content, fileStat, storageResponseHeaders, context?.publication?.imageSha256);
 				if (status === 304) {
 					return res.stream.end();
 				}
@@ -1450,13 +1440,13 @@ function getModule(app: IGeesomeApp) {
 				});
 			}
 
-			const contentStoragePath = dataPath;
 			dataPath = this.prepareContentStorageDataPath(dataPath, content);
-			const dataSize = await this.getGatewayFileSize(dataPath, content);
-			if (dataSize === null) {
+			const fileStat = await getGatewayFileStat(dataPath);
+			if (!fileStat) {
 				res.setHeader('Cache-Control', 'no-store');
 				return sendApiProblem(res, new ApiProblemError(404, 'content_not_found', 'Content not found', 'No readable content exists for the supplied storage ID.'), req.requestId);
 			}
+			const dataSize = fileStat.size;
 			log('dataSize', dataSize);
 
 			let chunkSize = 1024 * 1024;
@@ -1481,6 +1471,7 @@ function getModule(app: IGeesomeApp) {
 				length: contentLength
 			};
 
+			const {mimeType} = await this.gatewayFileMetadata(dataPath, content, fileStat, context?.publication?.imageSha256);
 			const firstByte = startGatewayTimer('firstByte');
 			return this.getFileStream(dataPath, fileStreamOptions).then((stream) => {
 				if (gatewayTiming.enabled) {
@@ -1496,7 +1487,6 @@ function getModule(app: IGeesomeApp) {
 					});
 				}
 
-				const mimeType = this.getContentStorageMimeType(content ? contentStoragePath : dataPath, content);
 				res.writeHead(206, {
 					// 'Cache-Control': 'no-cache, no-store, must-revalidate',
 					// 'Pragma': 'no-cache',
@@ -1530,19 +1520,32 @@ function getModule(app: IGeesomeApp) {
 				res.writeHead(404, {'Cache-Control': 'no-store', 'Cross-Origin-Resource-Policy': 'cross-origin'});
 				return res.stream.end();
 			}
-			await this.writeGatewayFileHeaders(req, res, dataPath, content, fileStat, storageResponseHeaders, true);
+			await this.writeGatewayFileHeaders(req, res, dataPath, content, fileStat, storageResponseHeaders, context?.publication?.imageSha256);
 			res.stream.end();
 		}
 
-		async writeGatewayFileHeaders(req, res, dataPath, content, fileStat, storageHeaders, head: boolean) {
+		async gatewayFileMetadata(dataPath, content, fileStat, imageSha256?: string) {
 			const fileId = fileStat.cid && ipfsHelper.cidToIpfsHash(fileStat.cid);
-			if (fileId && (fileId !== dataPath || fileId !== content?.storageId)) {
+			// The routed editor verified the raster format and hashed the actual output.
+			if (imageSha256) {
+				return {fileId, content: null, mimeType: this.getContentStorageMimeType(dataPath, null), sha256: imageSha256};
+			}
+			if (fileId && fileId !== content?.storageId && !this.isContentPreviewStoragePath(content, fileId)) {
 				const done = startGatewayTimer('fileMetadata');
 				content = await app.ms.database.getSharedStorageMetadataByStorageId(fileId, {includePreviews: true});
 				done();
 			}
-			const preview = head && this.isContentPreviewStoragePath(content, dataPath);
-			const headers = await this.getIpfsHashHeadersObj(content, dataPath, fileStat.size, preview, storageHeaders);
+			const resolved = fileId || dataPath;
+			const preview = this.isContentPreviewStoragePath(content, resolved);
+			const mimeType = (preview ? content.previewMimeType : content?.mimeType) || this.getContentStorageMimeType(dataPath, null);
+			const sha256 = content?.storageId === resolved ? content.sha256 : undefined;
+			return {fileId, content, mimeType, sha256};
+		}
+
+		async writeGatewayFileHeaders(req, res, dataPath, content, fileStat, storageHeaders, imageSha256?: string) {
+			const metadata = await this.gatewayFileMetadata(dataPath, content, fileStat, imageSha256);
+			const {fileId} = metadata;
+			const headers = this.getIpfsHashHeadersObj(metadata, dataPath, fileStat.size, storageHeaders);
 			// Only composed sites supply this revalidation policy through the storage hook.
 			if (storageHeaders['cache-control'] === 'no-cache') {
 				// The resolved path includes the immutable root CID and distinguishes sibling files.
@@ -1564,22 +1567,18 @@ function getModule(app: IGeesomeApp) {
 			return 200;
 		}
 
-		async getIpfsHashHeadersObj(content, dataPath, dataSize?, preview?, extraHeaders = {}) {
-			if (!dataSize && dataSize !== 0) {
-				dataSize = await this.getFileSize(dataPath, content);
-			}
-			let contentData = {}
-			if (content) {
-				contentData['Content-Type'] = content.storageId !== dataPath && preview ? content.previewMimeType : content.mimeType;
+		getIpfsHashHeadersObj({content, mimeType, sha256}, dataPath, dataSize, extraHeaders) {
+			const contentData = {};
+			if (mimeType) {
+				contentData['Content-Type'] = mimeType;
 			}
 			if (dataSize || dataSize === 0) {
 				contentData['Content-Length'] = dataSize;
 				contentData['x-ipfs-datasize'] = dataSize;
 			}
-			const mimeType = contentData['Content-Type'];
 			const storageId = content?.storageId || dataPath.split('/')[0];
-			if (content?.sha256 && /^[a-f0-9]{64}$/i.test(content.sha256)) {
-				contentData['Content-Digest'] = `sha-256=:${Buffer.from(content.sha256, 'hex').toString('base64')}:`;
+			if (sha256 && /^[a-f0-9]{64}$/i.test(sha256)) {
+				contentData['Content-Digest'] = `sha-256=:${Buffer.from(sha256, 'hex').toString('base64')}:`;
 			}
 			return {
 				...contentData,

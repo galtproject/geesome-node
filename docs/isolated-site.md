@@ -64,7 +64,7 @@ The proxy sends the validated hostname and original escaped path to fixed upstre
 
 [editorRoutes.ts](../app/modules/staticSiteGenerator/editorRoutes.ts) classifies the path once. The same page rules apply to generated aliases and domain reads. Existing pages such as `/images/gallery`, `/v1/help` and `/img` can resolve inside the approved CID. These paths never dispatch to an API or another gateway. The roots `api`, `ipfs`, `ipns`, `feed` and `media` are reserved for page generation. Only supported feed and media paths, root assets and discovery files are exposed alongside pages. Old image URLs such as `/images/1.png` remain unavailable. Page escapes are limited to spaces and parentheses.
 
-Update web and sites together. The backend sets `X-Geesome-Site-Kind` on authorized reads. nginx hides it and upstream Location. Only a directory marker with status 418 triggers a local redirect. The shared listener checks kind, status and MIME before applying the viewer hash, script-free feed policy or anonymous font access. A validated document 304 retains the cached CSP. Missing or unknown markers and unexpected responses get the restrictive sandbox. All modes keep private revalidation.
+Update web and sites together. The backend sets `X-Geesome-Site-Kind` on authorized reads. nginx hides it and upstream Location. Only a directory marker with status 418 triggers a local redirect. The shared listener checks kind, status and MIME before applying the viewer hash, script-free feed policy or anonymous font access. A validated document 304 retains the cached CSP. Missing or unknown markers and unexpected responses get the restrictive sandbox. The default is private revalidation.
 
 ### Independent origin for managed pages
 
@@ -78,7 +78,13 @@ For an existing reviewed binding, compare the listed site ID, user, group, creat
 bash bash/docker-compose.sh exec -T web node --import tsx bash/sites.ts enable-origin one.test 1
 ```
 
-Only an authorized managed page marked `independent-page` with 200 and HTML MIME at the sites listener gains `allow-same-origin`. The pinned viewer and all other sandbox restrictions remain. The feed, assets and direct backend keep their existing policies. Test GET and HEAD with the previous page ETag after each switch, even on an unchanged CID. Expect 200 with a new ETag and CSP, then 304 with the new validator. Check a warmed browser and purge intermediary caches. Feed and asset ETags stay unchanged.
+Only an authorized managed page marked `independent-page` with 200 and HTML MIME at the sites listener gains `allow-same-origin`. The pinned viewer and all other sandbox restrictions remain. The feed, assets and direct backend keep their existing browser isolation policies. Test GET and HEAD with the previous page ETag after each switch, even on an unchanged CID. Expect 200 with a new ETag and CSP, then 304 with the new validator. Check a warmed browser and purge intermediary caches. Feed and asset ETags stay unchanged.
+
+The sites listener sends `Cache-Control: private, max-age=3600` only for full 200 raster responses marked `independent-image`. **Allow one hour for previously fetched images to expire after removal, revocation or rollback.** Do not enable this mode when immediate revocation is required. Shared sites, standalone nginx, documents, feed, owner output, theme assets, numeric media URLs, errors and partial responses keep revalidating. Queries cannot opt in.
+
+Republish through the editor with directory routes to generate `media/ID.SHA256.ext` and `media/ID.EDGE.SHA256.webp`. Each lowercase hex digest covers the exact original or encoded preview bytes. Update standalone includes before serving a new export. Existing trees keep their original paths. The current composition must match the published editor directory for this site and user. A directory upload with similar names is insufficient. Never manually assign a draft directory ID to an uploaded tree.
+
+Check a generated image with GET and HEAD. Compare its Content-Digest against the file, check that a byte range returns 206 without a digest or freshness lifetime, and repeat after disabling independent mode. Expect `private, no-cache` on new requests in shared mode. A legacy preview without its own verified digest omits Content-Digest.
 
 To return to shared mode, disable before downgrading either service. This works even if the publication is unavailable and requires the expected site ID.
 

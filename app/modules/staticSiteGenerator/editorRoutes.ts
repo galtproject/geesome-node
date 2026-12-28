@@ -21,12 +21,15 @@ export function feedDirectoryRoot(path: string) {
 
 export type ManagedRouteKind = 'page' | 'feed' | 'font' | 'resource';
 
+export const versionedMedia = /^\/media\/[1-9][0-9]*(?:\.(?:400|1024))?\.([a-f0-9]{64})\.(?:png|jpeg|gif|webp|avif)$/;
+
 // Directory paths omit the trailing slash, including the empty root.
 export function managedRoute(raw: string): {kind: ManagedRouteKind, path: string} | undefined {
     if (/^\/[a-z0-9-]+\.(?:ttf|woff2)$/.test(raw)) {
         return {kind: 'font', path: raw};
     }
     if (/^\/(?:robots\.txt|sitemap\.xml|favicon\.ico|style\.css|[a-z0-9-]+\.(?:png|jpe?g|webp|svg))$/.test(raw)
+        || versionedMedia.test(raw)
         || /^\/media\/[1-9][0-9]*(?:\.(?:400|1024))?\.(?:png|jpe?g|gif|webp|avif)$/.test(raw)
         || /^\/feed\/(?:[A-Za-z0-9][A-Za-z0-9_.-]*\/)*[A-Za-z0-9][A-Za-z0-9_.-]*\.[a-z0-9]+$/.test(raw)) {
         return {kind: 'resource', path: raw};

@@ -1,5 +1,5 @@
 import type {IGeesomeApp} from '../../interface.js';
-import {managedRoute} from './editorRoutes.js';
+import {managedRoute, versionedMedia} from './editorRoutes.js';
 import {publishedSite, validDomain} from './domains.js';
 
 // Anonymous public read only. The literal path selects a registry entry. No
@@ -37,8 +37,11 @@ export async function serveDomain(app: IGeesomeApp, req, res) {
             res.writeHead(418, {'Cache-Control': 'no-store', 'X-Geesome-Site-Kind': 'directory'});
             return res.stream.end();
         }
-        const context = {publication: {storageId, options,
-            kind: kind === 'page' && publication.independentOrigin === true ? 'independent-page' as const : kind}};
+        const independent = publication.independentOrigin === true;
+        const imageSha256 = independent && publication.editorDirectoryId === options.composition.directoryContentId
+            ? versionedMedia.exec(path)?.[1] : undefined;
+        const context = {publication: {storageId, options, imageSha256,
+            kind: imageSha256 ? 'independent-image' as const : independent && kind === 'page' ? 'independent-page' as const : kind}};
         const dataPath = storageId + path + (directory ? '/' : '');
         if (req.stream.method === 'HEAD') {
             return await app.ms.content.getContentHead(req, res, dataPath, context);

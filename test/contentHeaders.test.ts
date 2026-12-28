@@ -108,12 +108,16 @@ describe("content headers", function () {
 		}
 
 		for (const method of ['GET', 'HEAD']) {
-			it(method + ' keeps the preview owner and MIME on 304 and sends the digest only on 200', async () => {
-				const owner = {storageId: 'owner', mimeType: 'image/jpeg', sha256: 'ab'.repeat(32), mediumPreviewStorageId: fileId};
+			it(method + ' uses the preview MIME and never sends the original digest', async () => {
+				const owner = {storageId: 'owner', mimeType: 'image/jpeg', sha256: 'ab'.repeat(32), mediumPreviewStorageId: fileId, previewMimeType: 'image/webp'};
 				const opts = {owner, path: 'root/media/1.webp'};
 				const fresh = await request(method, '', opts);
 				assert.equal(fresh.status, 200);
-				assert.equal(fresh.headers['content-digest'], 'sha-256=:' + Buffer.alloc(32, 0xab).toString('base64') + ':');
+				assert.equal(fresh.headers['content-digest'], undefined);
+				const partial = await request(method, '', {...opts, range: 'bytes=0-1'});
+				assert.equal(partial.status, method === 'GET' ? 206 : 200);
+				assert.equal(partial.headers['content-type'], owner.previewMimeType);
+				assert.equal(partial.headers['content-digest'], undefined);
 				const cached = await request(method, fresh.headers['etag'], opts);
 				assert.equal(cached.status, 304);
 				assert.equal(cached.headers['content-digest'], undefined);
@@ -121,7 +125,7 @@ describe("content headers", function () {
 				for (const {headers} of [fresh, cached]) {
 					assert.equal(headers['x-geesome-storage-id'], owner.storageId);
 					assert.equal(headers['etag'], '"' + fileId + '"');
-					assert.equal(headers['content-type'], owner.mimeType);
+					assert.equal(headers['content-type'], owner.previewMimeType);
 				}
 			});
 

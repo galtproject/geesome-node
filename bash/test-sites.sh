@@ -52,6 +52,17 @@ done
 for file in robots.txt sitemap.xml favicon.ico media/1.png style.css site.woff2 site.ttf feed/style.css; do
     echo "$file" > "$directory/tree/one/$file"
 done
+image=$(node --input-type=module - "$directory/tree/one/media" <<'JS'
+import sharp from 'sharp';
+import {createHash} from 'node:crypto';
+import {writeFileSync} from 'node:fs';
+const bytes = await sharp({create:{width:8,height:8,channels:3,background:'blue'}}).png().toBuffer();
+const hash = createHash('sha256').update(bytes).digest('hex');
+writeFileSync(process.argv[2] + '/1.' + hash + '.png', bytes);
+console.log(hash);
+JS
+)
+media="/media/1.$image.png"
 cp -R "$directory/tree/one" "$directory/tree/changed"
 echo changed > "$directory/tree/changed/index.html"
 mv "$directory/tree/changed/Tag" "$directory/tree/changed/New"
@@ -187,6 +198,30 @@ assetTag=$(header 'ETag:')
 for mode in enable-origin disable-origin; do
     operator "$mode" isolated.test 1
     reject_operator disable-origin isolated.test 2
+    request 200 "$media" -H 'X-Geesome-Site-Kind: independent-image'
+    header 'Cache-Control: private, no-cache'
+    sql -c 'UPDATE "staticSiteEditorDrafts" SET "directoryContentId" = 9 WHERE "staticSiteId" = 1'
+    for method in --get --head; do
+        request 200 "$media" "$method"
+        if [[ $mode == enable-origin ]]; then
+            header 'Cache-Control: private, max-age=3600'
+            header "Content-Digest: sha-256=:$(node -e 'console.log(Buffer.from(process.argv[1],"hex").toString("base64"))' "$image"):"
+        else
+            header 'Cache-Control: private, no-cache'
+        fi
+    done
+    request 304 "$media" -H "If-None-Match: $(header 'ETag:' | cut -d' ' -f2)"
+    header 'Cache-Control: private, no-cache'
+    request 206 "$media" -H 'Range: bytes=0-1'
+    header 'Cache-Control: private, no-cache'
+    if header "Content-Digest:"; then
+        exit 1
+    fi
+    request 404 "/media/2.$image.png"
+    header 'Cache-Control: private, no-cache'
+    request 200 "/media/1.png?v=$image"
+    header 'Cache-Control: private, no-cache'
+    sql -c 'UPDATE "staticSiteEditorDrafts" SET "directoryContentId" = 10 WHERE "staticSiteId" = 1'
     for method in --get --head; do
         request 200 / "$method" -H "$condition"
         if [[ $method == --get ]]; then
