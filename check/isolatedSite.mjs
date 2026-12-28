@@ -4,13 +4,12 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 
 const marker = 'sandbox allow-scripts allow-downloads allow-popups allow-popups-to-escape-sandbox';
-const shared = process.argv.includes('--sites');
 const host = 'isolated.test';
 
 if (process.argv[2] === 'fixture') {
     const locked = new Set();
     http.createServer((req, res) => {
-        const prefix = shared && req.url.startsWith('/ipns/k51second/') ? '/ipns/k51second/' : '/ipns/k51fixture/';
+        const prefix = '/ipns/k51fixture/';
         const path = req.url.slice(prefix.length);
         const headers = req.headers;
         if (!req.url.startsWith(prefix) || req.url.includes('?') || headers.host !== 'localhost'
@@ -59,7 +58,7 @@ if (process.argv[2] === 'fixture') {
         } else {
             res.writeHead(path === 'error/' ? 500 : 200).end(path || 'home');
         }
-    }).listen(2052, shared ? '0.0.0.0' : '127.0.0.1');
+    }).listen(2052, '127.0.0.1');
 } else {
     const {render} = await import('../bash/isolated-site.mjs');
     const root = {'/':'index.html'};
@@ -100,7 +99,7 @@ if (process.argv[2] === 'fixture') {
         } else {
             assert(!csp.includes('unsafe-inline'));
             assert.match(csp, /^sandbox/, path);
-            assert.equal(csp.includes('allow-same-origin'), !shared && mode === 'page', path + ' ' + csp);
+            assert.equal(csp.includes('allow-same-origin'), mode === 'page', path + ' ' + csp);
             assert.equal(csp.includes('allow-scripts'), mode === 'page', path);
             for (const directive of ['worker-src','frame-ancestors','object-src','form-action','base-uri']) {
                 assert(csp.includes(directive + " 'none'"));
@@ -119,19 +118,6 @@ if (process.argv[2] === 'fixture') {
     assert.equal(home.body, 'home');
     assert.equal(home.h['x-robots-tag'],'noindex, nofollow');
     assert.equal(home.h.etag,'"v1"');
-    if (shared) {
-        const second = {Host:'second.test'};
-        assert.equal((await check('/identity/',200,'page')).body, '/ipns/k51fixture/');
-        assert.equal((await check('/identity/',200,'page',second)).body, '/ipns/k51second/');
-        await check('/img/logo.svg?x',404,'strict',second);
-        await check('/locked',404,'strict',second);
-        await check('/only-second',404);
-        await check('/only-second',308,'strict',second,'GET','/only-second/');
-        for (const font of ['/site.woff2?x','/site.ttf']) {
-            await check(font,200,'font',{Origin:'null'});
-            await check(font,304,'font',conditional);
-        }
-    }
     await check('/../',400);
     await check('/img/logo.svg',404);
     await check('/images//_A.JPG',404);
@@ -230,7 +216,7 @@ if (process.argv[2] === 'fixture') {
                     await page.getByText(label,{exact:true}).click();
                     await page.waitForLoadState('load');
                     assert.equal(await page.title(), '');
-                    assert.equal(await page.evaluate(() => self.origin), shared || label === 'Feed' ? 'null' : origin);
+                    assert.equal(await page.evaluate(() => self.origin), label === 'Feed' ? 'null' : origin);
                 }
                 assert.equal(await page.locator('body').evaluate(body => getComputedStyle(body).color), 'rgb(10, 20, 30)');
                 assert(statuses.filter(status => status === 304).length >= 2, JSON.stringify(statuses));

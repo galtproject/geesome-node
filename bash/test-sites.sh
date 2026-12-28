@@ -3,67 +3,62 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 umask 077
 directory=$(mktemp -d /tmp/gee-sites.XXXXXX)
-export SITES_CONFIG_DIR="$directory/conf" SITES_PORT=0 COMPOSE_PROFILES=
+export SITES_PORT=0 COMPOSE_PROFILES=
 project="sites-$$-${RANDOM}"
-export COMPOSE_PROJECT_NAME="$project"
 compose() {
     docker compose -p "$project" -f docker-compose.yml -f "$directory/fixture.yml" --profile sites "$@"
 }
 cleanup() {
+    if [[ -n ${gateway:-} ]]; then
+        kill "$gateway" 2>/dev/null || true
+        wait "$gateway" 2>/dev/null || true
+    fi
     compose down -v -t 1 >/dev/null
     rm -rf "$directory"
 }
 test "$(docker compose -p "$project" -f docker-compose.yml config --services | sort | xargs)" = "client ipfs postgres temp-cleaner web"
+# Run the real TS handlers with host dependencies. Bridge the container network
+# to the loopback-only process on Docker Desktop without forwarding extra headers.
+export PORT=$(node -e 'const s=require("net").createServer().listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})')
+cat > "$directory/nginx.conf" <<YAML
+events {}
+stream { server { listen 2052; proxy_pass host.docker.internal:$PORT; } }
+YAML
 cat > "$directory/fixture.yml" <<YAML
 services:
   web: !override
-    image: node:24-trixie-slim
-    command: node check/isolatedSite.mjs fixture --sites
-    working_dir: /test
-    environment:
-      DATABASE_HOST: postgres
-      DATABASE_NAME: postgres
-      DATABASE_USER: postgres
-      DATABASE_PASSWORD: disposable
-    stop_grace_period: 1s
+    image: nginx:1.27-alpine
     volumes:
-      - "$PWD/app/modules:/test/modules:ro"
-      - "$PWD/bash:/test/bash:ro"
-      - "$PWD/check:/test/check:ro"
-      - "$(cd node_modules && pwd -P):/test/node_modules:ro"
+      - "$directory/nginx.conf:/etc/nginx/nginx.conf:ro"
   postgres: !override
     image: postgres:14-alpine
+    ports: ["127.0.0.1::5432"]
     environment:
       POSTGRES_PASSWORD: disposable
   ipfs: !override
     image: ipfs/kubo:v0.42.0
     environment:
       IPFS_TELEMETRY: "off"
+    ports: ["127.0.0.1::5001"]
     command: ["daemon", "--offline"]
     volumes:
       - "$directory/tree:/export:ro"
 YAML
 trap cleanup EXIT
-if compose up -d --no-deps sites > "$directory/missing.log" 2>&1; then
-    echo "Missing config directory accepted" >&2
-    exit 1
-fi
-mkdir "$SITES_CONFIG_DIR"
-compose up -d --no-deps sites
+mkdir -p "$directory/tree/"{one/Tag/How\ to\ \(A\),one/media,one/feed/post/7,two/only-second}
+for path in one "one/Tag/How to (A)" one/feed one/feed/post/7 two two/only-second; do
+    echo "$path" > "$directory/tree/$path/index.html"
+done
+for file in robots.txt sitemap.xml favicon.ico media/1.png style.css site.woff2 site.ttf feed/style.css; do
+    echo "$file" > "$directory/tree/one/$file"
+done
+cp -R "$directory/tree/one" "$directory/tree/changed"
+echo changed > "$directory/tree/changed/index.html"
+mv "$directory/tree/changed/Tag" "$directory/tree/changed/New"
+compose up -d --no-deps web postgres ipfs sites
+compose exec -T sites nginx -t
 endpoint=$(compose port sites 8080)
 [[ $endpoint == 127.0.0.1:* ]]
-compose exec -T sites nginx -T > "$directory/empty.txt"
-if grep -Eq '^[[:space:]]*(listen|server)[[:space:]]' "$directory/empty.txt" || \
-    curl -s --max-time 2 --noproxy '*' "http://$endpoint/"; then
-    echo "Unexpected server with empty configuration" >&2
-    exit 1
-fi
-echo '{"/":"index.html","/Tag/How to":"one.html","/Test-(A).2":"two.html","/locked":"three.html"}' > "$directory/routes.json"
-mkdir -p "$directory/tree/one/"{Tag/How\ to,Test-\(A\).2,locked,media,feed} "$directory/tree/two/only-second"
-for path in "$directory/tree/"{one,one/Tag/*,one/Test*,one/locked,one/media,one/feed,two,two/only-second}; do
-    echo page > "$path/index.html"
-done
-compose up -d --no-deps web postgres ipfs
 sql() {
     compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U postgres "$@"
 }
@@ -76,163 +71,167 @@ for attempt in {1..40}; do
     fi
     sleep 1
 done
+export DATABASE_HOST=127.0.0.1 DATABASE_NAME=postgres DATABASE_USER=postgres DATABASE_PASSWORD=disposable
+export DATABASE_PORT=$(compose port postgres 5432 | cut -d: -f2)
+export STORAGE_URL="http://$(compose port ipfs 5001)" IPFS_PROFILE=
 one=$(publish one)
 two=$(publish two)
-compose exec -T web node --input-type=module - "$one" "$two" <<'JS'
-import {Sequelize} from 'sequelize';
-import groups from './modules/group/models/group.ts';
-import sites from './modules/staticSiteGenerator/models.ts';
-import accounts from './modules/accountStorage/models.ts';
-import bindings from './modules/staticId/models.ts';
-
-const db = new Sequelize('postgres', 'postgres', 'disposable', {host:'postgres', dialect:'postgres', logging:false});
-const User = await db.define('user', {}).sync();
-const Content = await db.define('content', {}).sync();
-const Group = await groups(db, {User, Content});
-const {StaticSite, EditorDraft} = await sites(db);
-const {Account} = await accounts(db);
-const {StaticIdBinding} = await bindings(db);
-for (const [id, staticId, storageId] of [[1,'k51fixture',process.argv[2]], [2,'k51second',process.argv[3]]]) {
-    const groupId = id * 11;
-    await User.create({id});
-    await Group.create({id:groupId, creatorId:id, isPublic:true});
-    await Account.create({staticId, userId:id, groupId, isRemote:false});
-    await StaticSite.create({id, staticId, storageId, userId:id, entityType:'group', entityId:String(groupId),
-        options:JSON.stringify({composition:{feedPath:'feed',directoryContentId:9},seo:{domain:'other.test'}})});
-    await StaticIdBinding.create({staticId, dynamicId:storageId, isActive:true});
-    await EditorDraft.create({staticSiteId:id, userId:id, revision:1, document:{routes:{'/draft':'index.html'}}});
-}
-await db.close();
-JS
-cat > "$directory/sites.json" <<'JSON'
-[
-  {"domain":"isolated.test","staticSiteId":1},
-  {"domain":"second.test","staticSiteId":2}
-]
-JSON
-for invalid in isolated.test '*.test' 'a..test' 'x:80' 'x;return.test'; do
-    sed "s/second.test/$invalid/" "$directory/sites.json" > "$directory/bad.json"
-    if node bash/sites.mjs "$directory/bad.json" 2>"$directory/errors"; then
-        exit 1
+node --import tsx check/siteGateway.ts "$one" "$two" "$directory/ready" &
+gateway=$!
+for attempt in {1..80}; do
+    kill -0 "$gateway"
+    if [[ -e "$directory/ready" ]]; then
+        break
     fi
-    grep -Eq 'Invalid or duplicate domain|Expected unique' "$directory/errors"
+    sleep .25
 done
-for invalid in '1' '0' '2,"media":"media.json"' '2,"key":"k51fixture"' '2,"routes":"routes.json"'; do
-    sed "s/:2}/:$invalid}/" "$directory/sites.json" > "$directory/bad.json"
-    if node bash/sites.mjs "$directory/bad.json" 2>"$directory/errors"; then
-        exit 1
-    fi
-    grep -Eq 'Invalid or duplicate domain|Expected unique' "$directory/errors"
-done
-refresh() {
-    bash bash/refresh-sites.sh "$directory/sites.json" "$@"
+test -e "$directory/ready"
+operator() {
+    node --import tsx bash/sites.ts "$@"
 }
-node --input-type=module <<'JS'
-import assert from 'node:assert/strict';
-import {renderSites} from './bash/sites.mjs';
-const first = {domain:'one.test', key:'k51fixture', routes:{'/':true}};
-for (const key of ['k51fixture','x;return','x/y','$host']) {
-    assert.throws(() => renderSites([first, {...first,domain:'two.test',key}]), /Invalid or duplicate site/);
-}
-JS
-refresh --enroll
-if grep -E 'allow-same-origin|SITE_HOST|SITE_KEY|# (MIGRATION_|REDIRECTS)' "$SITES_CONFIG_DIR/sites.conf"; then
-    exit 1
-fi
-compose exec -T sites nginx -t
-compose exec -T sites nginx -s reload
-probe() {
-    curl -fsS --noproxy '*' --retry 20 --retry-delay 1 --retry-all-errors -H 'Host: second.test' "http://$endpoint/identity/" | grep -Fx /ipns/k51second/
-}
-probe
-node check/isolatedSite.mjs "${endpoint##*:}" "$directory/routes.json" --sites
-compose up -d --no-deps --force-recreate web
-probe
-compose exec -T sites nginx -t
-compose exec -T sites nginx -s reload
-probe
-
-expect_status() {
-    local status
-    for attempt in {1..30}; do
-        status=$(curl --noproxy '*' -sS -o /dev/null -w '%{http_code}' -H "Host: ${3:-isolated.test}" "http://$endpoint$1")
-        if [[ $status == "$2" ]]; then
-            return
-        fi
-        sleep 0.2
-    done
-    echo "$1 expected $2, got $status" >&2
-    exit 1
-}
-expect_status /draft 404
-expect_status / 421 other.test
-live="$SITES_CONFIG_DIR/sites.conf"
-cp "$live" "$directory/initial"
-reject_refresh() {
-    if refresh > "$directory/error" 2>&1; then
-        echo 'Unexpected successful refresh' >&2
-        exit 1
-    fi
-    cmp "$live" "$directory/initial"
-    probe
-}
-sql -c 'ALTER TABLE "staticSites" RENAME TO unavailable'
-reject_refresh
-sql -c 'ALTER TABLE unavailable RENAME TO "staticSites"'
-compose stop -t 1 ipfs
-refresh # unchanged CID needs no Kubo
-mkdir -p "$directory/tree/one/"{updated,alias}
-cp "$directory/tree/one/index.html" "$directory/tree/one/updated/"
-cp "$directory/tree/one/index.html" "$directory/tree/one/alias/"
-rm "$directory/tree/one/locked/index.html"
-update_publication() {
-    sql <<SQL
+operator bind isolated.test 1
+operator bind second.test 2
+operator list
+republish() {
+    sql -v cid="$1" <<'SQL'
 BEGIN;
-UPDATE "staticSites" SET "storageId"='$1' WHERE id=1;
-UPDATE "staticIdBindings" SET "dynamicId"='$1' WHERE "staticId"='k51fixture';
+UPDATE "staticSites" SET "storageId" = :'cid' WHERE id = 1;
+UPDATE "staticIdBindings" SET "dynamicId" = :'cid' WHERE "staticId" = 'k51fixture1';
 COMMIT;
 SQL
 }
-update_publication missing
-reject_refresh
-compose start ipfs
-for attempt in {1..30}; do
-    if compose exec -T ipfs ipfs id >/dev/null; then
-        break
+if [[ -n ${SITES_EXPORT:-} ]]; then
+    test -f "$SITES_EXPORT/index.html"
+    mkdir "$directory/tree/private"
+    cp -R "$SITES_EXPORT/." "$directory/tree/private/"
+    republish "$(publish private)"
+    curl --noproxy '*' -fsS -H 'Host: isolated.test' "http://$endpoint/" | cmp - "$SITES_EXPORT/index.html"
+    echo "SITES_READY http://$endpoint/ Host: isolated.test (second.test also active). Press Enter to clean up."
+    read -r || true
+    exit 0
+fi
+for invalid in '*.test' 'a..test' 'x:80' 'x;return.test' 'isolated.test' 'third.test'; do
+    if operator bind "$invalid" 2 >"$directory/out" 2>&1; then
+        exit 1
     fi
-    sleep 1
 done
-update_publication "$(publish one)"
-echo 'invalid_nginx_directive;' > "$SITES_CONFIG_DIR/bad.conf"
-reject_refresh
-grep -q invalid_nginx_directive "$directory/error"
-rm "$SITES_CONFIG_DIR/bad.conf"
-refresh
-expect_status /updated 308
-expect_status /alias 308
-expect_status /locked 404
-probe
-cp "$live" "$directory/before-content"
-echo changed > "$directory/tree/one/index.html"
-update_publication "$(publish one)"
-refresh > "$directory/content-log" 2>&1
-test ! -s "$directory/content-log"
-! cmp -s "$directory/before-content" "$live" || exit 1
-touch "$SITES_CONFIG_DIR/.reload"
-refresh
-test ! -e "$SITES_CONFIG_DIR/.reload"
-sql -c 'UPDATE "staticIdBindings" SET "isActive"=false WHERE id=2'
-refresh
-expect_status / 421 second.test
-expect_status /alias 308
-sql -c 'UPDATE "staticSites" SET "userId"=2 WHERE id=1'
-refresh
-expect_status / 421
-sql -c 'UPDATE "staticSites" SET "userId"=1 WHERE id=1'
-refresh
-expect_status / 421
-refresh --enroll
-expect_status /alias 308
-echo '[]' > "$directory/sites.json"
-refresh
-expect_status / 421
+if operator bind third.test 3 k51manual >"$directory/out" 2>&1; then
+    exit 1
+fi
+request() {
+    local expected=$1 uri=$2 status
+    shift 2
+    status=$(curl --noproxy '*' -sS --max-time 10 --path-as-is -D "$directory/headers" -o "$directory/body" \
+        -w '%{http_code}' -H "Host: ${domain:-isolated.test}" "$@" "http://$endpoint$uri")
+    if [[ $status != "$expected" ]]; then
+        echo "Expected $expected for $uri, got $status" >&2
+        cat "$directory/headers" >&2
+        exit 1
+    fi
+}
+header() {
+    tr -d '\r' < "$directory/headers" | grep -Fi -- "$1"
+}
+request 200 '/?query=dropped' -H 'Cookie: x' -H 'Authorization: secret' -H 'Proxy-Authorization: x' \
+    -H 'X-Forwarded-Host: second.test' -H 'Forwarded: host=second.test' -H 'X-Forwarded-For: 127.0.0.1'
+grep -qx one "$directory/body"
+header 'Cache-Control: private, no-cache'
+header 'X-Robots-Tag: noindex, nofollow'
+hash=$(node -e 'const viewer=require("fs").readFileSync("app/modules/staticSiteGenerator/editorShell.ts","utf8").split("const viewer = `")[1].split("`;")[0];console.log(require("crypto").createHash("sha256").update(viewer).digest("base64"))')
+header "script-src 'sha256-$hash'"
+if header allow-same-origin; then
+    exit 1
+fi
+etag=$(header 'ETag:' | cut -d' ' -f2)
+condition="If-None-Match: $etag"
+request 200 / -I
+header 'Content-Length: 4'
+request 304 / -I -H "$condition"
+request 304 / -H "$condition"
+if header Content-Security-Policy; then
+    exit 1
+fi
+request 206 / -H 'Range: bytes=1-2'
+grep -qx ne "$directory/body"
+domain=second.test request 200 / -H "$condition"
+grep -qx two "$directory/body"
+domain=other.test request 421 /
+test "$(curl --noproxy '*' -s -o /dev/null -w '%{http_code}' -H 'Host: isolated.test' \
+    -H 'X-Forwarded-Host: second.test' "http://127.0.0.1:$PORT/_sites/other.test/")" = 421
+domain=isolated.test:8080 request 200 /
+request 421 / --request-target http://second.test/
+request 405 / -X POST
+for name in 'How%20to%20(A)' 'How%20to%20%28A%29'; do
+    aliasPath="/Tag/$name"
+    request 308 "$aliasPath?a=b%20c&x=1"
+    header "Location: $aliasPath/?a=b%20c&x=1"
+    request 308 "$aliasPath" -I
+    request 200 "$aliasPath/"
+    grep -Fxq 'one/Tag/How to (A)' "$directory/body"
+    domain=second.test request 404 "$aliasPath"
+done
+request 404 /only-second
+domain=second.test request 308 /only-second
+for uri in /feed /feed/post/7; do
+    request 308 "$uri"
+    request 200 "$uri/"
+    header "script-src 'none'"
+done
+for uri in /robots.txt /sitemap.xml /favicon.ico /media/1.png /style.css /feed/style.css; do
+    request 200 "$uri"
+done
+for uri in /site.ttf /site.woff2; do
+    request 200 "$uri" -H 'Origin: null'
+    header 'Access-Control-Allow-Origin: *'
+    request 304 "$uri" -H "If-None-Match: $(header 'ETag:' | cut -d' ' -f2)"
+    header 'Access-Control-Allow-Origin: *'
+done
+for uri in /draft /draft/ /api /v1/ /ipfs/abc /IpNs/abc /content-data/ /img/1.png /images/1.png \
+    /media.json /routes.json /foo/../ /feed/0 /a%2fb /a//b /_sites/second.test/; do
+    request 404 "$uri"
+done
+request 400 /%2e%2e/
+request 404 /unknown
+request 404 /unknown/
+sleep 3
+kill -0 "$gateway"
+request 200 /
+for uri in /api/ /ipfs/ /v1/ /routes.json /%2e%2e/ /a%2fb; do
+    test "$(curl --noproxy '*' -s -o /dev/null -w '%{http_code}' --path-as-is \
+        "http://127.0.0.1:$PORT/_sites/isolated.test$uri")" = 404
+done
+republish "$(publish changed)"
+request 200 / -H "$condition"
+grep -qx changed "$directory/body"
+request 404 "$aliasPath"
+request 308 "/New/$name"
+sql -c 'UPDATE groups SET "isPublic"=false WHERE id=11'
+request 421 / -H 'If-None-Match: *'
+request 421 "/New/$name"
+sql -c 'UPDATE groups SET "isPublic"=true, "creatorId"=2 WHERE id=11; UPDATE accounts SET "userId"=2 WHERE "groupId"=11'
+request 421 / -I -H 'If-None-Match: *'
+sql -c 'UPDATE groups SET "creatorId"=1 WHERE id=11; UPDATE accounts SET "userId"=1 WHERE "groupId"=11; UPDATE "staticSites" SET "userId"=2 WHERE id=1'
+request 421 /
+sql -c 'UPDATE "staticSites" SET "userId"=1 WHERE id=1; UPDATE "staticIdBindings" SET "isActive"=false'
+request 421 /
+sql -c 'UPDATE "staticIdBindings" SET "isActive"=true'
+request 200 /
+sql <<'SQL'
+UPDATE "staticSites" SET "staticId"='rotated' WHERE id=1;
+UPDATE accounts SET "staticId"='rotated' WHERE "groupId"=11;
+UPDATE "staticIdBindings" SET "staticId"='rotated' WHERE "staticId"='k51fixture1';
+SQL
+request 421 /
+operator revoke isolated.test
+operator bind isolated.test 1
+request 200 /
+operator revoke isolated.test
+request 421 / -H 'If-None-Match: *'
+domain=second.test request 200 /
+operator bind isolated.test 1
+request 200 /
+compose stop -t 1 ipfs
+request 503 / -H 'If-None-Match: *'
+sql -c 'ALTER TABLE "siteDomains" RENAME TO unavailable'
+request 503 /
+echo "Dynamic sites checks passed"

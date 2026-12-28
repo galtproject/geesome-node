@@ -49,7 +49,7 @@ export default interface IGeesomeStaticSiteGeneratorModule {
 
 	isStorageIdAllowed(storageId: string): Promise<boolean>;
 
-	managedDirectoryPath?(storageId: string, path: string): Promise<string | undefined>;
+	managedDirectoryPath?(storageId: string, path: string, published?: boolean): Promise<string | undefined>;
 	isComposedDirectoryPath(storageId: string, path: string): Promise<boolean>;
 
 	getStaticSiteByStorageId(storageId: string): Promise<IStaticSite>;

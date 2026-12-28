@@ -97,7 +97,7 @@ services:
         host_ip: 127.0.0.1
     volumes:
       - type: bind
-        source: ${SITES_CONFIG_DIR:-./.docker-data/sites}
+        source: ./bash/sites-nginx
         target: /etc/nginx/conf.d
         read_only: true
         bind:

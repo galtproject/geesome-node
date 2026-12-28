@@ -45,7 +45,10 @@ type ContentHookArguments = [userId: number, content: IContent, options: object]
 type PostHookArguments = [userId: number, postId: number];
 
 // Created for a single storage authorization and the corresponding header hooks.
-export type StorageReadContext = {siteHeaders?: {storageId: string; headers: Record<string, string>}};
+export type StorageReadContext = {
+  publication?: {storageId: string; options: string};
+  siteHeaders?: {storageId: string; headers: Record<string, string>};
+};
 
 /** Extend this interface when adding a new hook to a feature module. */
 export interface HookArguments {

@@ -38,44 +38,32 @@ A marked document 304 with HTML or absent Content-Type omits the replacement CSP
 
 Run `bash bash/test-isolated-site.sh` with Docker and Node. The script runs nginx and a synthetic gateway in a shared network namespace with only a random loopback port exposed. It checks the fixed path, wrong hosts, credentials, methods, 304 with and without MIME, changed policies, access denial, ranges, HEAD, viewer hash, feed and traversal. It tests both the default and generated profiles. Set SITE_ROUTES to a local routes.json file for an additional generated profile run. Set SITE_CHROME=1 with Playwright and Google Chrome installed for repeat navigation, script blocking and feed stylesheet checks at 390 and 1280 pixels. These fixtures complement independent checks against a real publication.
 
-Run `bash bash/test-sites.sh` with installed dependencies and Docker Compose supporting `!override`. A unique disposable project uses PostgreSQL with the repository models, offline Kubo, a synthetic web gateway and the optional sites listener on a random loopback port. It exercises publication changes, aliases, host isolation, gateway replacement, failures and deactivation. A brief 502 during gateway replacement is expected. Both scripts remove their containers on exit.
+Run `bash bash/test-sites.sh` with Node 22, installed dependencies and Docker Desktop with Compose supporting `!override`. The unique test project runs PostgreSQL with the repository models, offline Kubo and sites nginx. A TCP bridge to host.docker.internal lets the loopback Node process use local dependencies. It runs the API, content, storage and static site handlers with fixture records and no extra file metadata. Checks cover two hosts, changing publication and ownership, revocation, failures, anonymous reads, redirect encoding, viewer policy and validation before 304. With `SITES_EXPORT=/absolute/path/to/published-root bash bash/test-sites.sh`, the script instead copies a trusted local tree with index.html to disposable storage, verifies the home page and prints the loopback URL. Use Host isolated.test or second.test and keep stdin open. Press Enter to clean up. Only use public export files, including in this offline test.
 
 ## Optional shared listener for published sites
 
-Use a private operator-owned approvals file outside the checkout, web root and nginx mount. Review ownership of every domain, site, group and managed key against the intended database before enrollment. Up to 256 unique lowercase ASCII DNS names and distinct positive integer site IDs are allowed. The old host/key/routes/media manifest is rejected. Example `approvals.json`:
+Review domain control, site ID, site owner, group creator, managed key and the published directory before binding. Use a separate hostname for each reviewed publication. Keep the listener on loopback. The edge must validate TLS and the requested hostname together and pass Host unchanged. Reject untrusted authorities there. All shared pages use opaque sandboxing. The separate single-owner profile above remains the only stable-origin option.
 
-```json
-[
-  {"domain":"one.test","staticSiteId":1},
-  {"domain":"two.test","staticSiteId":2}
-]
-```
-
-Use the same Compose project and environment as the trusted running web, PostgreSQL and Kubo services. The web image must contain these scripts. Choose an empty dedicated directory with an absolute path, writable only by the operator. Persist this path and the project name for subsequent commands. The read-only mount replaces nginx's entire conf.d directory. A missing directory prevents startup and an empty one has no listener. Start only the optional listener:
+Use the same Compose project, image and environment as the intended web service. Start web with the static site generator enabled so normal model sync creates siteDomains. The local operator command uses web's DATABASE_* settings. It accepts a lowercase ASCII DNS hostname and a positive site ID. Each domain, site and key must be unique. Check the printed identity and revoke immediately on discrepancies. Listing returns pins, including entries that are currently ineligible.
 
 ```sh
-export COMPOSE_PROJECT_NAME=myproject SITES_CONFIG_DIR=/private/path/sites-conf SITES_PORT=0
-mkdir -m 700 "$SITES_CONFIG_DIR"
+bash bash/docker-compose.sh exec -T web node --import tsx bash/sites.ts bind one.test 1
+bash bash/docker-compose.sh exec -T web node --import tsx bash/sites.ts list
+export SITES_PORT=0
 bash bash/docker-compose.sh --profile sites up -d --no-deps sites
-bash bash/refresh-sites.sh /private/path/approvals.json --enroll
+bash bash/docker-compose.sh --profile sites exec -T sites nginx -t
 curl -i -H 'Host: one.test' "http://$(bash bash/docker-compose.sh --profile sites port sites 8080)/"
+bash bash/docker-compose.sh exec -T web node --import tsx bash/sites.ts revoke one.test
 ```
 
-The wrapper runs `node bash/sites.mjs -` inside web with approvals on stdin. For a preview only, use `bash bash/docker-compose.sh exec -T web node bash/sites.mjs - < /private/path/approvals.json` or `node bash/sites.mjs approvals.json` inside that trusted environment. Never redirect stdout to the live include. The generator uses web's DATABASE_* settings and STORAGE_URL (default http://ipfs:5001). No DB or Kubo credentials enter nginx.
+Every allowed GET or HEAD costs one indexed domain and publication query, plus normal storage authorization, metadata and Kubo reads. A bare directory candidate needs an index.html stat before nginx returns a local 308 with the original escaping and query. No tree walk, IPNS lookup, cross-request authorization cache or nginx reload is needed. Committed changes affect subsequent lookups. Already admitted transfers can finish. Revoke before ownership transfers, database restores or key changes and review again before rebinding. A temporary mismatch blocks delivery while it lasts. A restored matching identity can serve again unless revoked.
 
-A single SQL read checks the local public unencrypted group, local group account owned by its creator, active static ID binding matching the published CID and stored composition with a directory content ID and feedPath=feed. Neither draft data nor SEO grants hosting. Kubo lists the immutable publication, including every directory with index.html and each alias, skipping the root feed and media trees. The same directory grammar and limits apply. Duplicate keys fail generation. Only fixed IPNS keys reach the gateway, which still enforces anonymous access on each request.
+The domain pins the site ID, site user, group, creator and local key. Only an active matching CID on a local public, unencrypted, undeleted group with its creator's account and a published feed composition is eligible. Draft and SEO edits grant no access. Missing or ineligible hosts return 421 on valid paths, forbidden paths return 404, and dependency failures can cause 5xx. Docker DNS refreshes web every five seconds, so recreation can briefly interrupt service.
 
-### Refresh and withdrawal
+The proxy forwards only the validated hostname in the path on fixed upstream web:2052, dropping query strings, credentials and forwarding headers. The backend /_sites/DOMAIN/ path is an anonymous public read surface with independent checks. It ignores authority headers and uses 418 internally for a confirmed slash redirect. nginx hides upstream Location. No operator endpoint exists. Managed fonts allow anonymous cross-origin reads. Document 304 responses keep the cached CSP. The original viewer hash, private revalidation, restrictive error policy and retirement of historical image redirects still apply.
 
-After checking all hosts, schedule the following from the same trusted environment, for example in the operator's crontab with Docker on PATH. Never schedule `--enroll`. That flag approves **all** current eligible identities, including any changed owners or keys.
+### Migration and rollback
 
-```cron
-*/5 * * * * cd /path/to/geesome-node && COMPOSE_PROJECT_NAME=myproject SITES_CONFIG_DIR=/private/path/sites-conf bash bash/refresh-sites.sh /private/path/approvals.json
-```
+Stop the old sites listener and remove its refresh cron before upgrading. Keep the old approvals outside the web root for review. Remove SITES_CONFIG_DIR from the environment. The new read-only policy in bash/sites-nginx replaces the generated configuration. Start with an empty registry, explicitly approve each reviewed identity and recreate the optional service. Old fingerprints, keys, route files and generated includes are never imported.
 
-* The first line of sites.conf stores fingerprints of the approved domain, site ID, key, site user, group and creator. A scheduled run can only retain those identities. A reused ID with a different key or owner cannot take over a domain. A new or previously removed identity requires a fresh review and enrollment. Keep the file intact. Stop the listener before switching databases or transferring ownership.
-* Remove an entry and run refresh immediately to withdraw a domain. Missing sites, inactive or mismatched bindings and ineligible groups are skipped with a warning and withdrawn on successful refresh. An empty array withdraws all hosts without querying PostgreSQL or Kubo and leaves a 421 listener. IPNS content can change before redirects refresh. Probe after each change.
-* Unchanged publication fingerprints and generator files skip Kubo and reload. A change rechecks all eligible trees. If the nginx body is unchanged only the fingerprint line changes. Otherwise the command tests the mounted candidate, replaces sites.conf atomically, tests the full config and signals reload. A failed full test or signal restores the previous file. A pending .reload forces a retry. Reload is asynchronous, so monitor nginx logs and check the served hosts.
-* Invalid input, database errors or a failed directory walk can block the whole update, including other withdrawals. The previous config can remain active. Monitor stderr and exit status. For urgent revocation block the domain at the edge or stop the whole listener with `bash bash/docker-compose.sh --profile sites stop sites`. Resolve failures before restarting. Concurrent refreshes are excluded by the .refresh directory. After an interrupted run inspect the live file and clear a stale lock only after confirming the job has exited.
-
-This HTTP listener is for loopback only. The edge must terminate TLS, validate the requested hostname against the TLS name and pass the original Host unchanged. nginx checks both authorities, selects a fixed key and uses Docker DNS to refresh web:2052 every five seconds. Gateway requests retain the standalone header filtering and fixed upstream Host. All sites use opaque sandboxing. Managed TTF and WOFF2 responses with matching font MIME types allow anonymous cross-origin reads so sandboxed pages can load fonts. There is no per-host trust setting. Stable origin requires the separate reviewed single-owner deployment above.
+For immediate withdrawal block the domain at the edge and revoke its row. To disable the listener run `bash bash/docker-compose.sh --profile sites stop sites`. Revoke all pins to also disable direct backend reads. If rolling back the image, leave sites stopped until ownership and the older configuration have been rechecked. The default stack and standalone profile need no sites configuration.

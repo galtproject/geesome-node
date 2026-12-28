@@ -48,6 +48,16 @@ export default async function (sequelize: Sequelize) {
 		]
 	} as any);
 
+    const SiteDomain = sequelize.define('siteDomain', {
+        domain: {type: DataTypes.STRING(253), primaryKey: true},
+        staticSiteId: {type: DataTypes.INTEGER, allowNull: false, unique: true},
+        staticId: {type: DataTypes.STRING(100), allowNull: false, unique: true},
+        userId: {type: DataTypes.INTEGER, allowNull: false},
+        groupId: {type: DataTypes.INTEGER, allowNull: false},
+        creatorId: {type: DataTypes.INTEGER, allowNull: false},
+    }, {timestamps: false});
+    await SiteDomain.sync({});
+
     const EditorDraft = sequelize.define('staticSiteEditorDraft', {
         staticSiteId: {type: DataTypes.INTEGER, primaryKey: true},
         userId: {type: DataTypes.INTEGER, allowNull: false},
@@ -88,6 +98,7 @@ export default async function (sequelize: Sequelize) {
     });
     await RenderReceipt.sync({});
 	return {
+        SiteDomain,
         EditorDraft,
         RenderReceipt,
         RenderRecovery,
