@@ -2,7 +2,7 @@ import {feedDirectoryRoot, isPagePath} from './editorRoutes.js';
 import fs from 'fs';
 import {randomUUID} from 'node:crypto';
 import {Op} from 'sequelize';
-import {normalizeStorageId} from '../../storageIdentity.js';
+import {normalizeStorageId, sameCid} from '../../storageIdentity.js';
 import {normalizeSitePresentation} from './site/presentation.js';
 import {SiteEditor} from './editor.js';
 import {SiteReplacements} from './replacements.js';
@@ -153,7 +153,7 @@ function parseStoredStaticSiteOptions(staticSite) {
         return {};
     }
     try {
-        return JSON.parse(staticSite.options);
+        return JSON.parse(staticSite.options) || {};
     } catch (e) {
         return {};
     }
@@ -411,13 +411,16 @@ export async function getModule(app: IGeesomeApp, models) {
         }
 
         async isStorageIdAllowed(storageId: string, context?: StorageReadContext): Promise<boolean> {
-            const site = context?.publication ?? await this.getStaticSiteByStorageId(storageId);
-            if (context?.publication && context.publication.storageId !== storageId) {
-                return false;
+            if (context?.publication) {
+                if (context.publication.storageId !== storageId) {
+                    return false;
+                }
+                context.siteHeaders = {storageId, headers: this.siteHeaders(context.publication.options, 'group')};
+                return true;
             }
-            if (context && site) {
-                const options = context.publication?.options ?? parseStoredStaticSiteOptions(site);
-                context.siteHeaders = {storageId, headers: this.siteHeaders(options)};
+            const site = await this.getStaticSiteByStorageId(storageId);
+            if (context) {
+                context.siteHeaders = {storageId, site, headers: this.storedSiteHeaders(site)};
             }
             return !!site;
         }
@@ -447,16 +450,62 @@ export async function getModule(app: IGeesomeApp, models) {
             if (context?.siteHeaders?.storageId === storageId) {
                 return context.siteHeaders.headers;
             }
-            const site = await this.getStaticSiteByStorageId(storageId);
-            return site ? this.siteHeaders(parseStoredStaticSiteOptions(site)) : {};
+            return this.storedSiteHeaders(await this.getStaticSiteByStorageId(storageId));
         }
 
-        private siteHeaders(options: Partial<IStaticSiteOptions>): Record<string, string> {
+        private storedSiteHeaders(site: IStaticSite) {
+            return site ? this.siteHeaders(parseStoredStaticSiteOptions(site), site.entityType) : {};
+        }
+
+        // Only the renderer writes content-list roots (including replacement revisions).
+        // Group rows also publish uploaded trees, so require the ordinary renderer's
+        // working directory to attest this exact immutable root, even after option edits.
+        async generatedDocumentHeaders(dataPath: string, context: StorageReadContext): Promise<Record<string, string> | undefined> {
+            const [root, ...parts] = dataPath.split('/');
+            const path = parts.join('/');
+            if (context.publication || !/^(?:(?:page|post)\/[1-9]\d*\/)?index\.html$/.test(path)) {
+                return;
+            }
+            const site = context.siteHeaders?.storageId === root ? context.siteHeaders.site
+                : await this.getStaticSiteByStorageId(root);
+            if (!site?.id || !site.staticId || !site.entityId) {
+                return;
+            }
+            let options: Partial<IStaticSiteOptions>;
+            try {
+                options = JSON.parse(site.options);
+                if (!options || typeof options !== 'object' || Array.isArray(options) || options.composition !== undefined
+                    || !sameCid(root, site.storageId)) {
+                    return;
+                }
+            } catch {
+                return;
+            }
+            if (site.entityType === 'group') {
+                // A render can temporarily move the working tree away from the
+                // published CID. Never cache the restricted response across recovery.
+                const restricted = {...this.siteHeaders(options, site.entityType), 'cache-control': 'no-store'};
+                try {
+                    if (!/^[a-zA-Z0-9]+$/.test(site.staticId)
+                        || !sameCid(root, await app.ms.storage.getDirectoryId(`/${site.staticId}-site`))) {
+                        return restricted;
+                    }
+                } catch {
+                    return restricted;
+                }
+            } else if (site.entityType !== 'content-list' || path !== 'index.html') {
+                return;
+            }
+            return {...this.siteHeaders(options, site.entityType), 'cache-control': 'no-cache',
+                'Content-Security-Policy': 'sandbox allow-scripts allow-downloads'};
+        }
+
+        private siteHeaders(options: Partial<IStaticSiteOptions>, entityType: string): Record<string, string> {
             const headers: Record<string, string> = {};
             if (options.allowSearchIndexing !== true) {
                 headers['X-Robots-Tag'] = staticSiteNoIndexHeaderValue;
             }
-            if (options.composition) {
+            if (entityType === 'group' && options.composition) {
                 headers['cache-control'] = 'no-cache';
                 headers['Content-Security-Policy'] = 'sandbox allow-scripts allow-downloads allow-popups allow-popups-to-escape-sandbox';
             }

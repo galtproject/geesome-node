@@ -1427,7 +1427,7 @@ function getModule(app: IGeesomeApp) {
 			return dataPath;
 		}
 
-		async getFileStreamForApiRequest(req, res, dataPath, context?: StorageReadContext) {
+		async getFileStreamForApiRequest(req, res, dataPath, context: StorageReadContext = {}) {
 			app.ms.api.setStorageHeaders(res);
 
 			dataPath = context?.publication ? dataPath : await this.getDataPath(dataPath, req, res);
@@ -1448,7 +1448,7 @@ function getModule(app: IGeesomeApp) {
 					res.setHeader('Cache-Control', 'no-store');
 					return sendApiProblem(res, new ApiProblemError(404, 'content_not_found', 'Content not found', 'No readable content exists for the supplied storage ID.'), req.requestId);
 				}
-				const status = await this.writeGatewayFileHeaders(req, res, dataPath, content, fileStat, storageResponseHeaders, context?.publication?.imageSha256);
+				const status = await this.writeGatewayFileHeaders(req, res, dataPath, content, fileStat, storageResponseHeaders, context);
 				if (status === 304) {
 					return res.stream.end();
 				}
@@ -1492,7 +1492,7 @@ function getModule(app: IGeesomeApp) {
 				length: contentLength
 			};
 
-			const {mimeType} = await this.gatewayFileMetadata(dataPath, content, fileStat, storageResponseHeaders, context?.publication?.imageSha256);
+			const {mimeType} = await this.gatewayFileMetadata(dataPath, content, fileStat, storageResponseHeaders, context);
 			const firstByte = startGatewayTimer('firstByte');
 			return this.getFileStream(dataPath, fileStreamOptions).then((stream) => {
 				if (gatewayTiming.enabled) {
@@ -1524,7 +1524,7 @@ function getModule(app: IGeesomeApp) {
 			});
 		}
 
-		async getContentHead(req, res, hash, context?: StorageReadContext) {
+		async getContentHead(req, res, hash, context: StorageReadContext = {}) {
 			app.ms.api.setDefaultHeaders(res);
 			let dataPath = context?.publication ? hash : await this.getDataPath(hash, req, res);
 			if (dataPath === null) return;
@@ -1541,11 +1541,12 @@ function getModule(app: IGeesomeApp) {
 				res.writeHead(404, {'Cache-Control': 'no-store', 'Cross-Origin-Resource-Policy': 'cross-origin'});
 				return res.stream.end();
 			}
-			await this.writeGatewayFileHeaders(req, res, dataPath, content, fileStat, storageResponseHeaders, context?.publication?.imageSha256);
+			await this.writeGatewayFileHeaders(req, res, dataPath, content, fileStat, storageResponseHeaders, context);
 			res.stream.end();
 		}
 
-		async gatewayFileMetadata(dataPath, content, fileStat, storageHeaders, imageSha256?: string) {
+		async gatewayFileMetadata(dataPath, content, fileStat, storageHeaders, context: StorageReadContext) {
+			const imageSha256 = context.publication?.imageSha256;
 			const fileId = fileStat.cid && ipfsHelper.cidToIpfsHash(fileStat.cid);
 			// Use the publication path for owner files and verified editor images.
 			// Identical bytes in unrelated uploads must not determine their MIME.
@@ -1562,22 +1563,38 @@ function getModule(app: IGeesomeApp) {
 			const preview = this.isContentPreviewStoragePath(content, resolved);
 			const mimeType = (preview ? content.previewMimeType : content?.mimeType) || this.getContentStorageMimeType(dataPath, null);
 			const sha256 = content?.storageId === resolved ? content.sha256 : undefined;
+			// A registered root bypasses authorization hooks. Resolve overlaps only
+			// for HTML documents, after determining the actual file MIME.
+			if (mimeType.split(';', 1)[0].trim().toLowerCase() === 'text/html'
+				&& !context.publication && !storageHeaders['Content-Security-Policy']
+				&& !isPublishedAppStorageId(dataPath.split('/')[0])) {
+				const policy = await app.ms.staticSiteGenerator?.generatedDocumentHeaders?.(dataPath, context);
+				if (policy) {
+					Object.assign(storageHeaders, policy);
+					if (policy['cache-control'] === 'no-cache') {
+						const validator = createHash('sha256').update(JSON.stringify([dataPath, fileId, policy])).digest('hex');
+						storageHeaders.ETag = `"${validator}"`;
+					}
+				}
+			}
 			return {fileId, content, mimeType, sha256};
 		}
 
-		async writeGatewayFileHeaders(req, res, dataPath, content, fileStat, storageHeaders, imageSha256?: string) {
-			const metadata = await this.gatewayFileMetadata(dataPath, content, fileStat, storageHeaders, imageSha256);
+		async writeGatewayFileHeaders(req, res, dataPath, content, fileStat, storageHeaders, context: StorageReadContext) {
+			const metadata = await this.gatewayFileMetadata(dataPath, content, fileStat, storageHeaders, context);
 			const {fileId} = metadata;
 			const headers = this.getIpfsHashHeadersObj(metadata, dataPath, fileStat.size, storageHeaders);
-			// Only composed sites supply this revalidation policy through the storage hook.
-			if (storageHeaders['cache-control'] === 'no-cache') {
+			// Generated documents already carry a validator bound to their delivery policy.
+			if (storageHeaders['cache-control'] === 'no-store') {
+				delete headers.ETag;
+			} else if (storageHeaders['cache-control'] === 'no-cache') {
 				// The resolved path includes the immutable root CID and distinguishes sibling files.
 				const validator = fileId || createHash('sha256').update(dataPath).digest('hex');
 				// A 304 retains the cached CSP. Force a new document on either policy transition.
 				const kind = storageHeaders['X-Geesome-Site-Kind'];
 				const suffix = kind === 'independent-page' ? '-independent'
 					: kind === 'owner-page' || kind === 'owner-resource' ? '-' + kind : '';
-				headers.ETag = `"${validator}${suffix}"`;
+				headers.ETag = storageHeaders.ETag || `"${validator}${suffix}"`;
 				const condition = req.headers?.['if-none-match'];
 				if (!req.headers?.range && typeof condition === 'string' && (condition.trim() === '*'
 					|| condition.split(',').some(tag => tag.trim().replace(/^W\//, '') === headers.ETag))) {
@@ -1667,7 +1684,7 @@ function getModule(app: IGeesomeApp) {
 				}
 			}
 			if (content?.mimeType === ContentMimeType.Directory && !(last(dataPath.split('/')) as string).includes('.')) {
-				return dataPath + '/index.html';
+				return dataPath.replace(/\/+$/, '') + '/index.html';
 			}
 			return dataPath;
 		}

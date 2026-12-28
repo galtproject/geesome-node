@@ -59,6 +59,7 @@
     "test:prepare-resources": "bash bash/prepare-test-resources.sh",
     "test": "yarn -W && bash bash/test-run.sh",
     "test:run": "bash bash/test-run.sh",
+    "test:ssg-gateway": "SSG_GATEWAY_BROWSER=1 node --import tsx --experimental-global-customevent ./node_modules/.bin/mocha --require ./test/setupQuietLogs.cjs test/staticSiteGenerator.test.ts --grep \"archives a standalone gallery|revalidates generated documents\" --exit",
     "test:ssg-offline": "node --import tsx check/staticSiteOfflineBrowser.ts",
     "test:ssg-blog-hydration": "node --import tsx check/staticSiteBlogHydration.mjs",
     "test:ssg-creator-types": "vue-tsc --noEmit -p app/modules/staticSiteGenerator/site/tsconfig.json",
