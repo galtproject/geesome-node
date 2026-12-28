@@ -290,3 +290,28 @@ Upgrade from a populated database preserved independent mode and left owner appr
 Migration integrity passed 303 checks with 14 optional skips. The focused suites passed 96 tests
 and 11 configuration, deployment and import checks. Standalone and dynamic nginx checks passed.
 TypeScript reported the same 433 diagnostics as the baseline after normalizing line numbers.
+
+## Automatic managed origins · P1–P6
+
+[Issue #1801](https://github.com/galtproject/geesome-node/issues/1801), starting at dev c30ad8f6.
+The shared staging hostname still downloads the same 65,546-byte About portrait on each menu return.
+A local Chrome control with one hour of freshness alone did the same. Stable origin plus freshness
+eliminated the request. Let an operator bind a dedicated managed host once and let subsequent verified
+editor publications benefit automatically. Sibling domains have separate origins but can share cookie
+scope and same-site behavior. Check the hostname, TLS, exclusive use, parent cookies and absence of
+privileged endpoints or prior untrusted owners. Do not infer independence from the hostname.
+
+1. **P1** Use one managed-publication check after publishedSite. Require matching positive published
+   editor directory for this user and site, feed composition, no latestPosts and current binding.
+2. **P2** Separate managed delivery from explicit independent owner privileges. Consider a single
+   shared/managed/independent binding mode. No implicit owner approval, including on sibling hosts.
+3. **P3** Select managed by default at new operator binding of eligible hosts. Reuse existing nginx
+   markers, viewer hash, page ETags and versioned image TTL. No new request query, UI or service.
+4. **P4** Preserve existing shared and independent bindings and approvals. Provide explicit forced
+   shared mode and rollback. Handle rebind and ownership changes without carrying over approval.
+5. **P5** Implementation session owns code, migration if needed, CLI guide and tests in gs-managed-origin.
+   Coordinator owns this plan, local HTTPS real export, final integration and PR. Compare About → Blog →
+   About and CV → Contact → CV on desktop and mobile. Verify two sibling hosts, shared fallback,
+   owner denial, feed, raw gateway, GET/HEAD, 304, range, rollback, migration and document parity.
+6. **P6** Rehearse switching an existing Zeligen binding locally. Provide an operator runbook for the
+   actual switch after merge, deployment, hostname review and explicit go-ahead. No live changes here.
