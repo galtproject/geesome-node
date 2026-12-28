@@ -24,7 +24,7 @@ function pattern(path) {
     return escaped;
 }
 
-export function render(routes, media) {
+export function redirectMap(routes, media, variable) {
     if (!routes || Array.isArray(routes) || typeof routes !== 'object' || routes['/'] === undefined
         || Object.keys(routes).length > 1024 || !Array.isArray(media) || media.length > 4096) {
         throw new Error('Expected routes.json with root and an array of media pairs within limits');
@@ -54,15 +54,23 @@ export function render(routes, media) {
     }
     // nginx literal map keys are case insensitive. Match only approved raw spellings.
     const entries = Array.from(redirects, ([path, value]) => '    ~^' + pattern(path) + '$ ' + value + ';');
+    return `map $isolated_path ${variable} {
+    default "";
+${entries.join('\n')}
+}`;
+}
+
+export function render(routes, media) {
+    return renderTemplate(redirectMap(routes, media, '$isolated_redirect'));
+}
+
+export function renderTemplate(redirects) {
     const maps = `map $request_uri $isolated_path {
     default "";
     ~^([^?]+) $1;
 }
 
-map $isolated_path $isolated_redirect {
-    default "";
-${entries.join('\n')}
-}`;
+${redirects}`;
     return readFileSync(new URL('./isolated-site.conf.example', import.meta.url), 'utf8')
         .replace('# MIGRATION_MAPS', () => maps)
         .replace('# MIGRATION_RESOURCES', '~^/(robots\\.txt|sitemap\\.xml|favicon\\.ico)([?]|$) resource;')
@@ -71,7 +79,7 @@ ${entries.join('\n')}
     }`);
 }
 
-function readJson(path) {
+export function readJson(path) {
     const stat = statSync(path);
     if (!stat.isFile() || stat.size > 4 * 1024 * 1024) {
         throw new Error('Expected regular JSON file up to 4 MiB');

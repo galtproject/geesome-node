@@ -4,12 +4,13 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 
 const marker = 'sandbox allow-scripts allow-downloads allow-popups allow-popups-to-escape-sandbox';
-const prefix = '/ipns/k51fixture/';
+const shared = process.argv.includes('--sites');
 const host = 'isolated.test';
 
 if (process.argv[2] === 'fixture') {
     const locked = new Set();
     http.createServer((req, res) => {
+        const prefix = shared && req.url.startsWith('/ipns/k51second/') ? '/ipns/k51second/' : '/ipns/k51fixture/';
         const path = req.url.slice(prefix.length);
         const headers = req.headers;
         if (!req.url.startsWith(prefix) || req.url.includes('?') || headers.host !== 'localhost'
@@ -25,14 +26,15 @@ if (process.argv[2] === 'fixture') {
         if (path !== 'unmarked/') {
             res.setHeader('Content-Security-Policy', path === 'changed/' ? marker + ' allow-forms' : marker);
         }
-        if (locked.has(path)) {
+        if (locked.has(req.url)) {
             res.writeHead(423).end();
             return;
         }
         if (path === 'locked/' || path === 'robots.txt') {
-            locked.add(path);
+            locked.add(req.url);
         }
-        const type = path.endsWith('.css') ? 'text/css' : path.endsWith('.svg') || path === 'svg/' ? 'image/svg+xml'
+        const type = path.endsWith('.woff2') ? 'font/woff2' : path.endsWith('.ttf') ? 'font/ttf'
+            : path.endsWith('.css') ? 'text/css' : path.endsWith('.svg') || path === 'svg/' ? 'image/svg+xml'
             : path.endsWith('.png') ? 'image/png' : path === 'wrong/' ? 'text/htmlx' : 'text/html';
         res.setHeader('ETag', '"v1"');
         const cached = headers['if-none-match'] === '"v1"';
@@ -43,6 +45,8 @@ if (process.argv[2] === 'fixture') {
             res.writeHead(304).end();
         } else if (headers.range === 'bytes=1-2') {
             res.writeHead(206, {'Content-Range':'bytes 1-2/4'}).end('bc');
+        } else if (path === 'identity/') {
+            res.end(prefix);
         } else if (path === 'feed/style.css') {
             res.end('body{color:rgb(10,20,30)}');
         } else if (['bare/', 'feed/', 'CV/'].includes(path)) {
@@ -55,7 +59,7 @@ if (process.argv[2] === 'fixture') {
         } else {
             res.writeHead(path === 'error/' ? 500 : 200).end(path || 'home');
         }
-    }).listen(2052, '127.0.0.1');
+    }).listen(2052, shared ? '0.0.0.0' : '127.0.0.1');
 } else {
     const {render} = await import('../bash/isolated-site.mjs');
     const root = {'/':'index.html'};
@@ -93,9 +97,10 @@ if (process.argv[2] === 'fixture') {
         const h = response.headers;
         const csp = h['content-security-policy'];
         assert.equal(response.statusCode, status, path + ' ' + body);
-        for (const name of ['set-cookie','www-authenticate','access-control-allow-origin']) {
+        for (const name of ['set-cookie','www-authenticate','access-control-allow-credentials']) {
             assert.equal(h[name], undefined, name);
         }
+        assert.equal(h['access-control-allow-origin'], mode === 'font' ? '*' : undefined, path);
         assert.equal(h.location, location, path);
         assert.equal(h['cache-control'], 'private, no-cache');
         if (mode === 'keep') {
@@ -103,7 +108,7 @@ if (process.argv[2] === 'fixture') {
         } else {
             assert(!csp.includes('unsafe-inline'));
             assert.match(csp, /^sandbox/, path);
-            assert.equal(csp.includes('allow-same-origin'), mode === 'page', path + ' ' + csp);
+            assert.equal(csp.includes('allow-same-origin'), !shared && mode === 'page', path + ' ' + csp);
             assert.equal(csp.includes('allow-scripts'), mode === 'page', path);
             for (const directive of ['worker-src','frame-ancestors','object-src','form-action','base-uri']) {
                 assert(csp.includes(directive + " 'none'"));
@@ -122,6 +127,19 @@ if (process.argv[2] === 'fixture') {
     assert.equal(home.body, 'home');
     assert.equal(home.h['x-robots-tag'],'noindex, nofollow');
     assert.equal(home.h.etag,'"v1"');
+    if (shared) {
+        const second = {Host:'second.test'};
+        assert.equal((await check('/identity/',200,'page')).body, '/ipns/k51fixture/');
+        assert.equal((await check('/identity/',200,'page',second)).body, '/ipns/k51second/');
+        await check('/img/logo.svg?x',308,'strict',second,'GET','/second.png?x');
+        await check('/locked',404,'strict',second);
+        await check('/only-second',404);
+        await check('/only-second',308,'strict',second,'GET','/only-second/');
+        for (const font of ['/site.woff2?x','/site.ttf']) {
+            await check(font,200,'font',{Origin:'null'});
+            await check(font,304,'font',conditional);
+        }
+    }
     await check('/../',400);
     if (!routesFile) {
         await check('/favicon.ico',204);
@@ -226,7 +244,7 @@ if (process.argv[2] === 'fixture') {
                     await page.getByText(label,{exact:true}).click();
                     await page.waitForLoadState('load');
                     assert.equal(await page.title(), '');
-                    assert.equal(await page.evaluate(() => self.origin), label === 'Feed' ? 'null' : origin);
+                    assert.equal(await page.evaluate(() => self.origin), shared || label === 'Feed' ? 'null' : origin);
                 }
                 assert.equal(await page.locator('body').evaluate(body => getComputedStyle(body).color), 'rgb(10, 20, 30)');
                 assert(statuses.filter(status => status === 304).length >= 2, JSON.stringify(statuses));

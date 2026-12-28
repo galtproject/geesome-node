@@ -37,3 +37,31 @@ A marked document 304 with HTML or absent Content-Type omits the replacement CSP
 ## Disposable local verification
 
 Run `bash bash/test-isolated-site.sh` with Docker and Node. The script runs nginx and a synthetic gateway in a shared network namespace with only a random loopback port exposed. It checks the fixed path, wrong hosts, credentials, methods, 304 with and without MIME, changed policies, access denial, ranges, HEAD, viewer hash, feed and traversal. It tests both the default and generated profiles. Set SITE_ROUTES to a local routes.json file and optionally SITE_MEDIA to the private image pairs file for an additional generated profile run. Set SITE_CHROME=1 with Playwright and Google Chrome installed for repeat navigation, script blocking and feed stylesheet checks at 390 and 1280 pixels. These fixtures complement independent checks against a real publication.
+
+## Local multi-host prototype
+
+Run `bash bash/test-sites.sh` from the repository root with Node and Docker Compose. It creates a unique disposable project, binds a random loopback port and starts only the optional `sites` profile's nginx and a synthetic gateway aliased as `web`. It checks the default service list, missing and empty config, two hosts, conflicting redirects, opaque policy, font CORS, viewer hash, access and revalidation, gateway recreation and nginx reload. A transient 502 is possible during startup or replacement. The test retries and removes its containers and network on exit.
+
+For a separate local experiment, keep a private operator-owned manifest outside the checkout. Paths are relative to the manifest. Use the migration input formats above. Omit `media` for no image redirects. Hosts must be unique lowercase ASCII DNS names without ports. Keys must be distinct literal alphanumeric strings up to 128 characters. Validation checks syntax only. Verify ownership and publication separately.
+
+```json
+[
+  {"host":"one.test","key":"k51fixture","routes":"one/routes.json","media":"one/media.json"},
+  {"host":"two.test","key":"k51second","routes":"two/routes.json"}
+]
+```
+
+With a disposable gateway already named `web` on the same local Compose project's default network, set `COMPOSE_PROJECT_NAME` to that project's unique name. Use an empty, dedicated config directory. Only the generated include belongs there. The read-only mount replaces the image's entire conf.d directory. A missing directory prevents startup and an empty one has no listener.
+
+```sh
+export SITES_CONFIG_DIR="$(mktemp -d /tmp/sites-conf.XXXXXX)" SITES_PORT=0
+node bash/sites.mjs /private/path/sites.json > "$SITES_CONFIG_DIR/candidate" &&
+  mv "$SITES_CONFIG_DIR/candidate" "$SITES_CONFIG_DIR/sites.conf" &&
+  docker compose --profile sites up -d --no-deps sites
+docker compose --profile sites exec -T sites nginx -t
+curl -i -H 'Host: one.test' "http://$(docker compose --profile sites port sites 8080)/"
+```
+
+For changes, save the previous include outside the mount. Generate to a fresh filename without a .conf suffix, review and atomically rename it as above. Run `docker compose --profile sites exec -T sites nginx -t && docker compose --profile sites exec -T sites nginx -s reload` and probe both hosts. On failure restore the previous file and repeat validation and reload. To disable, run `docker compose --profile sites rm -sf sites`. Keep the profile disabled for ordinary startup.
+
+This HTTP listener is for loopback only. The edge must terminate TLS, validate the requested hostname against the TLS name and pass the original Host unchanged. nginx checks both authorities, selects a fixed key and uses Docker DNS to refresh web:2052 every five seconds. Gateway requests retain the standalone header filtering and fixed upstream Host. All sites use opaque sandboxing. Managed TTF and WOFF2 responses with matching font MIME types allow anonymous cross-origin reads so sandboxed pages can load fonts. There is no per-host trust setting. Stable origin requires the separate reviewed single-owner deployment above.

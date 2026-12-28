@@ -88,6 +88,21 @@ services:
       - POSTGRES_USER=geesome
       - POSTGRES_DB=geesome_node
 
+  sites:
+    profiles: [sites]
+    image: nginx:1.27-alpine
+    ports:
+      - target: 8080
+        published: "${SITES_PORT:-0}"
+        host_ip: 127.0.0.1
+    volumes:
+      - type: bind
+        source: ${SITES_CONFIG_DIR:-./.docker-data/sites}
+        target: /etc/nginx/conf.d
+        read_only: true
+        bind:
+          create_host_path: false
+
   client:
     image: nginx:1.31.9
     ports:
