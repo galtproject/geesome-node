@@ -1,3 +1,4 @@
+import {readRoutes} from './editorRoutes.js';
 import sharp from 'sharp';
 import {ContentMimeType} from '../database/interface.js';
 import {problem} from '../content/publicationInput.js';
@@ -72,12 +73,13 @@ export async function loadEditorTheme(app: IGeesomeApp, userId: number, doc: Edi
         check(entries.length <= 48);
         let budget = 8 * 1024 * 1024;
         for (const {name} of entries) {
-            check(typeof name === 'string' && !files.has(name) && (required.includes(name) || assetPattern.test(name)));
+            check(typeof name === 'string' && !files.has(name) && (required.includes(name) || name === 'routes.json' || assetPattern.test(name)));
             const path = root + '/' + name;
             const stat = await storage.getFileStat(path, {attempts: 0});
             const size = Number(stat.size);
             budget -= size;
             check(['file','raw'].includes(stat.type) && Number.isSafeInteger(size) && size > 0 && budget >= 0);
+            check(name !== 'routes.json' || size <= 65536);
             check(!required.includes(name) || size <= (name === 'style.css' ? 131072 : 32768));
             const bytes = await readEditorFile(storage, path, size);
             if (assetPattern.test(name)) await checkAsset(name, bytes);
@@ -87,7 +89,9 @@ export async function loadEditorTheme(app: IGeesomeApp, userId: number, doc: Edi
         checkCss(files.get('style.css').toString(), files);
         const shells = parsePageShells(doc, files, draft);
         for (const name of required) if (name.endsWith('.html')) files.delete(name);
-        return {shells, files};
+        const routes = files.has('routes.json') ? readRoutes(files.get('routes.json')) : undefined;
+        files.delete('routes.json');
+        return {shells, files, routes};
     } catch {
         problem('site_editor_theme_invalid', 400);
     }

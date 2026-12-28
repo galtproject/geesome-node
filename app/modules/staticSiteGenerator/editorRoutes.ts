@@ -1,0 +1,58 @@
+import {Buffer} from 'node:buffer';
+
+// Keys are decoded site paths, not filesystem paths or arbitrary URLs.
+export function isPagePath(path: string) {
+    return path.length <= 240 && /^\/(?:[A-Za-z0-9][A-Za-z0-9_(). -]{0,79}\/){0,3}[A-Za-z0-9][A-Za-z0-9_(). -]{0,79}$/.test(path)
+        && path.split('/').every(part => !/[. ]$/.test(part))
+        && !/^\/(?:media|feed|ipfs|ipns|api)(?:\/|$)/i.test(path)
+        && !/\.(?:html?|css|js|json|png|jpe?g|webp|woff2|ttf)(?:\/|$)/i.test(path);
+}
+
+export function readRoutes(bytes: Buffer) {
+    const data = JSON.parse(bytes.toString());
+    if (!data || typeof data !== 'object' || Array.isArray(data) || Object.keys(data).length > 256) {
+        throw Error('invalid_site_routes');
+    }
+    const routes = new Map<string,string[]>();
+    for (const [path, file] of Object.entries(data)) {
+        if (path === '/' && file === 'index.html') continue;
+        if (!isPagePath(path) || typeof file !== 'string' || file === 'index.html' || !/^[a-z0-9-]+\.html$/.test(file)) {
+            throw Error('invalid_site_route');
+        }
+        const paths = routes.get(file) || [];
+        paths.push(path.slice(1) + '/');
+        routes.set(file, paths);
+    }
+    return routes;
+}
+
+// Only rewrite the generator's quoted local attributes, never page text or viewer code.
+// Relative directory links work both on a domain and below a CID/IPNS mount point.
+export function directoryPages(files: Record<string,string>, routes: Map<string,string[]>) {
+    const paths = new Map<string,string[]>([['index.html', ['']]]);
+    for (const file of Object.keys(files)) {
+        if (file === 'index.html') continue;
+        const fallback = file.slice(0, -5);
+        if (!routes.has(file) && !isPagePath('/' + fallback)) throw Error('invalid_site_route');
+        paths.set(file, routes.get(file) || [fallback + '/']);
+    }
+    const result: Record<string,string> = {};
+    let budget = 32 * 1024 * 1024;
+    for (const [file, names] of paths) {
+        for (const name of names) {
+            const output = name + 'index.html';
+            if (Object.hasOwn(result, output)) throw Error('duplicate_site_route');
+            const root = '../'.repeat(name.split('/').length - 1);
+            const html = files[file].replace(/ (href|src)="((?:media\/)?[a-z0-9.-]+)"/g, (original, attr, url) => {
+                const target = paths.get(url)?.[0];
+                if (target !== undefined) return ' ' + attr + '="' + (root + encodeURI(target) || './') + '"';
+                if (!url.startsWith('media/') && !/\.(?:css|png|jpe?g|webp)$/.test(url)) return original;
+                return ' ' + attr + '="' + root + url + '"';
+            });
+            budget -= Buffer.byteLength(html);
+            if (budget < 0) throw Error('site_editor_too_large');
+            result[output] = html;
+        }
+    }
+    return result;
+}

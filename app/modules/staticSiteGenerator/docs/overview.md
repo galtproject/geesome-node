@@ -127,6 +127,35 @@ Set optional page.article to `{date, summary, tags}` for article cards with a
 display date (32 characters), a summary (1,000 characters) and up to 20 text
 labels of 60 characters each. These fields do not create social posts.
 
+### Directory URLs for a managed theme
+
+Add an optional `routes.json` to the theme directory. A missing file keeps
+the flat HTML layout and the feed at `blog/`. An empty JSON object opts in
+to directory URLs using the generated filenames without the extension.
+In this mode the group feed lives at `feed/`, leaving `blog/` available
+for a section. The stored document and shell fragments keep their relative
+HTML references. Publishing writes each page as a folder containing
+`index.html` and adjusts links and assets relative to the folder depth.
+
+```json
+{
+  "/": "index.html",
+  "/blog": "section-articles.html",
+  "/tag/1": "tag-1.html",
+  "/tag/Illustration": "tag-1.html"
+}
+```
+
+The first entry for a filename is the link target. Other entries create
+aliases with the same content. Only included pages generate files. Update the
+map and shell links when renaming slugs. Keep keys decoded, with one leading
+slash and up to four safe ASCII segments. Do not use the feed, media or API
+roots or asset names. The map is limited to 64 KiB and 256 entries. Its
+contents stay out of public output. The HTML limit also applies to aliases.
+A domain serves original slashless paths directly. CID and IPNS gateways
+redirect a slashless request to the folder URL to retain the mount prefix.
+Reverting to a flat theme moves the feed back to `blog/` on publication.
+
 Saving checks all referenced images. Publication checks included media and
 resolves slots before Composition. A stale non-editor composition conflicts
 with the editor's last published directory. A feed refresh without an explicit

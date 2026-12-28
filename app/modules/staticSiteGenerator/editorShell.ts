@@ -50,7 +50,7 @@ export function parsePageShells(doc: EditorDocument, files: Map<string, Buffer>,
 }
 
 // Fixed browser behavior. Never compile theme markup or interpolate owner data into JS.
-const viewer = `const links = [...document.querySelectorAll('a[href^="media/"]')];
+const viewer = `const links = [...document.querySelectorAll('a[aria-label][href]')];
 const dialog = document.querySelector('dialog');
 let index;
 function show(i) {

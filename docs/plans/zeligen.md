@@ -1,6 +1,6 @@
 # Zeligen.art migration prototype
 
-[Decision](#decision) · [Site editor](#site-editor) · [Evidence](#evidence) · [Prototype](#prototype) · [Estimate](#estimate) · [Review](#review) · [Owner API import](#owner-api-import) · [Local rehearsal](#local-rehearsal-and-release-gates) · [External templates](#external-templates) · [Clean integration](#clean-integration-and-legacy-addresses)
+[Decision](#decision) · [Site editor](#site-editor) · [Evidence](#evidence) · [Prototype](#prototype) · [Estimate](#estimate) · [Review](#review) · [Owner API import](#owner-api-import) · [Local rehearsal](#local-rehearsal-and-release-gates) · [External templates](#external-templates) · [Clean integration](#clean-integration-and-legacy-addresses) · [Stable layout and directory URLs](#stable-layout-and-directory-urls)
 
 ## Decision
 
@@ -177,3 +177,11 @@ Use the [import helpers](../../check/managedSiteImport.mjs) from a private Node 
 4. Call `publish({api, once, siteId, document, report})` with the returned ID. The report callback receives incremental status fields. Check the returned CID against the stable binding and verify the actual HTML and referenced media with anonymous requests. Keep the old URL map separate.
 
 **Owner-node result.** Published revision 1 with five sections and 91 editable pages. Reopened the exact saved document. All 795 source IDs mapped to 793 distinct verified originals. Anonymous reads matched the expected SHA-256 for 97 generated HTML files, 793 media files and eight theme assets. The stable ID resolved to the queue result. Sampled HTML responses carried noindex and nofollow. All 102 legacy path entries have generated targets. Domain routing remains pending.
+
+## Stable layout and directory URLs
+
+The live theme revision reserves space for the menu, logo, illustrations and current media. It uses compressed fonts and adjusted fallback metrics. The second publication changed only the theme. The 97 generated HTML files were unchanged. In a separate Chrome navigation check at 390, 768 and 1440 px, the header stayed at 53 px through home, Art, a work and back.
+
+[Issue 1771](https://github.com/galtproject/geesome-node/issues/1771) adds opt-in directory output. Use the existing external 102-path map as routes.json inside a copy of the updated theme. Generated links point to folders. The Art and About addresses no longer need flat filenames. Blog takes the original article path, with the generated group feed at /feed/. Keep the original site, DNS and production binding intact until the server update.
+
+Local rehearsal used the updated editor publisher, the live document and all media with filesystem-backed storage and a stubbed queue. Checked all 102 paths with GET and HEAD under a domain and a gateway prefix, including query strings and encoded tags. Chrome followed About and Art into the viewer at 390 and 1440 px. After deployment, re-read the current revision, change only its theme, publish, and repeat these checks against the existing IPNS address.
