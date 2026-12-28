@@ -290,3 +290,67 @@ Upgrade from a populated database preserved independent mode and left owner appr
 Migration integrity passed 303 checks with 14 optional skips. The focused suites passed 96 tests
 and 11 configuration, deployment and import checks. Standalone and dynamic nginx checks passed.
 TypeScript reported the same 433 diagnostics as the baseline after normalizing line numbers.
+
+## Automatic managed origins · P1–P6
+
+[Issue #1801](https://github.com/galtproject/geesome-node/issues/1801), starting at dev c30ad8f6.
+The shared staging hostname still downloads the same 65,546-byte About portrait on each menu return.
+A local Chrome control with one hour of freshness alone did the same. Stable origin plus freshness
+eliminated the request. Let an operator bind a dedicated managed host once and let subsequent verified
+editor publications benefit automatically. Sibling domains have separate origins but can share cookie
+scope and same-site behavior. Check the hostname, TLS, exclusive use, parent cookies and absence of
+privileged endpoints or prior untrusted owners. Do not infer independence from the hostname.
+
+1. **P1** Use one managed-publication check after publishedSite. Require matching positive published
+   editor directory for this user and site, feed composition, no latestPosts and current binding.
+2. **P2** Separate managed delivery from explicit independent owner privileges. Add a default-false
+   managedOrigin capability to the binding. Keep independentOrigin as the explicit owner prerequisite. No implicit owner approval, including on sibling hosts.
+3. **P3** Select managed at bind time with an explicit dedicated-host opt-in. Existing bind calls stay shared. Reuse existing nginx
+   markers, viewer hash, page ETags and versioned image TTL. No new request query, UI or service.
+4. **P4** Preserve existing shared and independent bindings and approvals. Provide explicit forced
+   shared mode and rollback. Handle rebind and ownership changes without carrying over approval.
+5. **P5** Implementation session owns code, migration if needed, CLI guide and tests in gs-managed-origin.
+   Coordinator owns this plan, local HTTPS real export, final integration and PR. Compare About → Blog →
+   About and CV → Contact → CV on desktop and mobile. Verify two sibling hosts, shared fallback,
+   owner denial, feed, raw gateway, GET/HEAD, 304, range, rollback, migration and document parity.
+6. **P6** Rehearse switching an existing Zeligen binding locally. Provide an operator runbook for the
+   actual switch after merge, deployment, hostname review and explicit go-ahead. No live changes here.
+
+Review decision. The old false value is also an explicit denial. A separate boolean avoids replacing
+a live column, rewriting approvals or maintaining another registry. Keep CLI modes exclusive. Both
+managed and disable transitions clear owner approval. Do not silently downgrade an independent host
+or reassign it to another publisher. A managed-only host must fall back to opaque delivery on any
+editor mismatch. Keep the existing independent contract. Test populated upgrades and downgrades.
+
+### Local verification for #1801
+
+Session 01a2be31-3442-7540-b4e1-0aada307e0f8 delivered d840d230 after plan review
+(7da3dab0 → af5f3e58). The second review prompted a draft fixture reset.
+Compared c30ad8f6 and d840d230 over local HTTPS with Docker nginx, PostgreSQL 14,
+the TypeScript gateway, offline Kubo and the real revision 10 Zeligen export
+`bafybeiboyonlaupxvojdpvl7gmolbbpbmj7b4sd5s73xkmf3d5fv3ind5i`.
+Local fixture rows and editor metadata represented the binding. Production authentication
+and deployment remain outside this rehearsal.
+
+Chrome visited About → Blog → About → CV → Contact → CV in three fresh contexts per
+viewport per build. Counts and transferred bytes include only the returning portrait
+or visible CV images. Times are local median page load times.
+
+| Width | Return | Shared requests / bytes | Managed requests / bytes | Shared → managed ms |
+| --- | --- | --- | --- | --- |
+| 1440 | About | 1 / 67209 | 0 / 0 | 39 → 25 |
+| 1440 | CV | 12 / 607838 | 0 / 0 | 38 → 25 |
+| 390 | About | 1 / 67209 | 0 / 0 | 45 → 26 |
+| 390 | CV | 4 / 217722 | 0 / 0 | 50 → 25 |
+
+- Checked 102 pages, feed, 1694 resources, 102 redirects, 906 retired paths and gallery interactions.
+- Rehearsed shared → managed → disabled → managed on one CID. Verified warm navigation,
+  GET/HEAD validator changes and 304 responses. Feed and a second sibling stayed isolated.
+- Chrome Compose tests passed. Populated migration preserved approvals and defaults on
+  upgrade and restored the old rows on downgrade. Integrity audit passed 304 with 14 skips.
+- 107 targeted tests passed. Both builds reported the same 433 TypeScript diagnostics.
+  The full suite was not run.
+
+P6 remains local until deployment and explicit approval. Follow the
+[operator checklist](../isolated-site.md#switching-an-existing-zeligen-binding)
+after migration and host review. Cached images can remain available for up to one hour.

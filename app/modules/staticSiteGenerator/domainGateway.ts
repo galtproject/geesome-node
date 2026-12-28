@@ -29,7 +29,8 @@ export async function serveDomain(app: IGeesomeApp, req, res) {
             return fail(421);
         }
         const {storageId, options} = publication;
-        const active = publication.independentOrigin === true && publication.userId === publication.creatorId
+        const independent = publication.independentOrigin === true && !publication.managedOrigin;
+        const active = independent && publication.userId === publication.creatorId
             && publication.approvedOwnerCid === storageId;
         const route = active && owner ? owner : managed;
         if (!route) {
@@ -45,11 +46,12 @@ export async function serveDomain(app: IGeesomeApp, req, res) {
             res.writeHead(418, {'Cache-Control': 'no-store', 'X-Geesome-Site-Kind': 'directory'});
             return res.stream.end();
         }
-        const independent = publication.independentOrigin === true;
-        const imageSha256 = independent && !active && publication.editorDirectoryId === options.composition.directoryContentId
+        const editorOrigin = publication.editorPublication && (independent || publication.managedOrigin);
+        const sameOrigin = independent || editorOrigin;
+        const imageSha256 = editorOrigin && !active
             ? versionedMedia.exec(path)?.[1] : undefined;
         const context = {publication: {storageId, options, imageSha256,
-            kind: imageSha256 ? 'independent-image' as const : independent && kind === 'page' ? 'independent-page' as const : kind}};
+            kind: imageSha256 ? 'independent-image' as const : sameOrigin && kind === 'page' ? 'independent-page' as const : kind}};
         const dataPath = storageId + path + (directory ? '/' : '');
         if (req.stream.method === 'HEAD') {
             return await app.ms.content.getContentHead(req, res, dataPath, context);
