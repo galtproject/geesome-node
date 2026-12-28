@@ -27,3 +27,14 @@ are outside this patch. Keep examples synthetic and consuming applications anony
 7. Review final diff and tests, provide cache recovery and rollback instructions.
    Purge affected HTML only after deployment. A new URL query or explicit browser
    reload can recover fresh immutable entries. Check legacy links after rollout.
+
+## Review decisions
+
+Resolve the exact publication root and generator-owned route in SSG, including
+directory and explicit index reads. Check ordinary group pagination and posts as
+well as the gallery root. Verify MIME and keep unrecognized nested documents
+strict. Never infer ownership from a child CID, editable site options or an
+unverified type. Check updateStaticSiteInfo and replacement paths before relying
+on any field. Preserve existing composed-site boundaries. Reuse the read context
+and limit any overlap lookup to candidate documents. Test policy and indexing
+changes with stale validators, revoked revisions and unchanged media query counts.
