@@ -469,7 +469,8 @@ export async function getModule(app: IGeesomeApp, models) {
             if (path === '/feed' || path.startsWith('/feed/')) {
                 return await this.isComposedDirectoryPath(storageId, path) ? path + '/' : undefined;
             }
-            if (!isPagePath(path)) {
+            // Generated root files cannot contain a directory index. Keep dotted page slugs valid.
+            if (path === '/robots.txt' || path === '/sitemap.xml' || path === '/favicon.ico' || !isPagePath(path)) {
                 return;
             }
             const site = await this.getStaticSiteByStorageId(storageId);
