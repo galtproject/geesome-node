@@ -60,7 +60,7 @@ for (const name of ['getContentHead','getFileStreamForApiRequest']) {
         const fixture = /^\/_sites\/isolated\.test\/(missing-kind|unknown-kind|wrong-type)\/$/.exec(req.route)?.[1];
         if (!process.env.SITES_EXPORT && fixture) {
             if (fixture !== 'missing-kind') {
-                res.setHeader('X-Geesome-Site-Kind', fixture === 'wrong-type' ? 'page' : 'unknown');
+                res.setHeader('X-Geesome-Site-Kind', fixture === 'wrong-type' ? 'independent-page' : 'unknown');
             }
             res.writeHead(200, {
                 'Content-Type': fixture === 'wrong-type' ? 'text/plain' : 'text/html',
