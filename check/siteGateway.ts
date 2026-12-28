@@ -1,10 +1,11 @@
 import {writeFileSync} from 'node:fs';
-import {Sequelize} from 'sequelize';
+import {Sequelize, DataTypes} from 'sequelize';
 import {callHook, callHookCheckAllowed} from '../app/runtime/hooks.js';
 import api from '../app/modules/api/index.js';
 import content from '../app/modules/content/index.js';
 import storage from '../app/modules/storage/ipfs-http-client.js';
 import {getModule} from '../app/modules/staticSiteGenerator/index.js';
+import contents from '../app/modules/database/models/content.js';
 import groups from '../app/modules/group/models/group.js';
 import sites from '../app/modules/staticSiteGenerator/models.js';
 import accounts from '../app/modules/accountStorage/models.js';
@@ -14,8 +15,8 @@ const [one, two, ready] = process.argv.slice(2);
 const db = new Sequelize('postgres', 'postgres', 'disposable', {
     host:'127.0.0.1', port:Number(process.env.DATABASE_PORT), dialect:'postgres', logging:false
 });
-const User = await db.define('user', {}).sync();
-const Content = await db.define('content', {}).sync();
+const User = await db.define('user', {avatarImageId:DataTypes.INTEGER}).sync();
+const Content = await contents(db, {User});
 const Group = await groups(db, {User, Content});
 const models = await sites(db);
 const {Account} = await accounts(db);
@@ -60,7 +61,7 @@ for (const name of ['getContentHead','getFileStreamForApiRequest']) {
         const fixture = /^\/_sites\/isolated\.test\/(missing-kind|unknown-kind|wrong-type)\/$/.exec(req.route)?.[1];
         if (!process.env.SITES_EXPORT && fixture) {
             if (fixture !== 'missing-kind') {
-                res.setHeader('X-Geesome-Site-Kind', fixture === 'wrong-type' ? 'page' : 'unknown');
+                res.setHeader('X-Geesome-Site-Kind', fixture === 'wrong-type' ? 'independent-page' : 'unknown');
             }
             res.writeHead(200, {
                 'Content-Type': fixture === 'wrong-type' ? 'text/plain' : 'text/html',

@@ -52,6 +52,17 @@ done
 for file in robots.txt sitemap.xml favicon.ico media/1.png style.css site.woff2 site.ttf feed/style.css; do
     echo "$file" > "$directory/tree/one/$file"
 done
+image=$(node --input-type=module - "$directory/tree/one/media" <<'JS'
+import sharp from 'sharp';
+import {createHash} from 'node:crypto';
+import {writeFileSync} from 'node:fs';
+const bytes = await sharp({create:{width:8,height:8,channels:3,background:'blue'}}).png().toBuffer();
+const hash = createHash('sha256').update(bytes).digest('hex');
+writeFileSync(process.argv[2] + '/1.' + hash + '.png', bytes);
+console.log(hash);
+JS
+)
+media="/media/1.$image.png"
 cp -R "$directory/tree/one" "$directory/tree/changed"
 echo changed > "$directory/tree/changed/index.html"
 mv "$directory/tree/changed/Tag" "$directory/tree/changed/New"
@@ -110,6 +121,25 @@ if [[ -n ${SITES_EXPORT:-} ]]; then
     read -r || true
     exit 0
 fi
+# Fresh sync and bind, then upgrade the same populated table from its previous schema.
+node --import tsx --input-type=module <<'JS'
+import assert from 'node:assert/strict';
+import {Sequelize} from 'sequelize';
+import config from './app/modules/database/config.ts';
+import migration from './app/modules/staticSiteGenerator/migrations/20261228000000-independent-origin.cjs';
+import ownerMigration from './app/modules/staticSiteGenerator/migrations/20261228010000-owner-site.cjs';
+const db = new Sequelize(config);
+const schema = db.getQueryInterface();
+const defaults = async () => assert.deepEqual((await db.query('SELECT "independentOrigin", "approvedOwnerCid" FROM "siteDomains"'))[0],
+    [{independentOrigin:false,approvedOwnerCid:null}, {independentOrigin:false,approvedOwnerCid:null}]);
+await defaults();
+await ownerMigration.down(schema);
+await migration.down(schema);
+await migration.up(schema);
+await ownerMigration.up(schema);
+await defaults();
+await db.close();
+JS
 for invalid in '*.test' 'a..test' 'x:80' 'x;return.test' 'isolated.test' 'third.test'; do
     if operator bind "$invalid" 2 >"$directory/out" 2>&1; then
         exit 1
@@ -155,6 +185,96 @@ request 304 / -H "$condition"
 if header Content-Security-Policy; then
     exit 1
 fi
+reject_operator() {
+    if operator "$@" >"$directory/out" 2>&1; then
+        echo "Unexpected success: $*" >&2
+        exit 1
+    fi
+}
+reject_operator enable-origin isolated.test 2
+reject_operator enable-origin unknown.test 1
+reject_operator enable-origin isolated.test
+request 200 /feed/
+feedTag=$(header 'ETag:')
+request 200 /style.css
+assetTag=$(header 'ETag:')
+for mode in enable-origin disable-origin; do
+    operator "$mode" isolated.test 1
+    reject_operator disable-origin isolated.test 2
+    request 200 "$media" -H 'X-Geesome-Site-Kind: independent-image'
+    header 'Cache-Control: private, no-cache'
+    sql -c 'UPDATE "staticSiteEditorDrafts" SET "directoryContentId" = 9 WHERE "staticSiteId" = 1'
+    for method in --get --head; do
+        request 200 "$media" "$method"
+        if [[ $mode == enable-origin ]]; then
+            header 'Cache-Control: private, max-age=3600'
+            header "Content-Digest: sha-256=:$(node -e 'console.log(Buffer.from(process.argv[1],"hex").toString("base64"))' "$image"):"
+        else
+            header 'Cache-Control: private, no-cache'
+        fi
+    done
+    request 304 "$media" -H "If-None-Match: $(header 'ETag:' | cut -d' ' -f2)"
+    if [[ $mode == enable-origin ]]; then
+        header 'Cache-Control: private, max-age=3600'
+    else
+        header 'Cache-Control: private, no-cache'
+    fi
+    request 206 "$media" -H 'Range: bytes=0-1'
+    header 'Cache-Control: private, no-cache'
+    if header "Content-Digest:"; then
+        exit 1
+    fi
+    request 404 "/media/2.$image.png"
+    header 'Cache-Control: private, no-cache'
+    request 200 "/media/1.png?v=$image"
+    header 'Cache-Control: private, no-cache'
+    sql -c 'UPDATE "staticSiteEditorDrafts" SET "directoryContentId" = 10 WHERE "staticSiteId" = 1'
+    for method in --get --head; do
+        request 200 / "$method" -H "$condition"
+        if [[ $method == --get ]]; then
+            next=$(header 'ETag:' | cut -d' ' -f2)
+            test "$condition" != "If-None-Match: $next"
+            grep -qx one "$directory/body"
+        else
+            header "ETag: $next"
+        fi
+        header "script-src 'sha256-$hash'"
+        header 'Cache-Control: private, no-cache'
+        if [[ $mode == enable-origin ]]; then
+            header allow-same-origin
+        else
+            test "$next" = "$etag"
+            if header allow-same-origin; then
+                exit 1
+            fi
+        fi
+        curl --noproxy '*' -fsS "$method" -D "$directory/headers" -o /dev/null "http://127.0.0.1:$PORT/_sites/isolated.test/"
+        header 'Content-Security-Policy: sandbox allow-scripts allow-downloads allow-popups allow-popups-to-escape-sandbox'
+        if header allow-same-origin; then
+            exit 1
+        fi
+        request 304 / "$method" -H "If-None-Match: $next"
+        header "ETag: $next"
+        if header Content-Security-Policy; then
+            exit 1
+        fi
+    done
+    condition="If-None-Match: $next"
+    request 200 /feed/ -H 'X-Geesome-Site-Kind: independent-page'
+    header "$feedTag"
+    header "script-src 'none'"
+    request 304 /feed/ -H "If-None-Match: ${feedTag#* }"
+    if header Content-Security-Policy; then
+        exit 1
+    fi
+    request 200 /style.css
+    header "$assetTag"
+    domain=second.test request 200 / -H 'X-Geesome-Site-Kind: independent-page'
+    header "sandbox allow-scripts allow-popups"
+    request 206 / -H 'Range: bytes=1-2'
+    header "sandbox; default-src 'none'"
+done
+operator enable-origin isolated.test 1
 request 206 / -H 'Range: bytes=1-2'
 header "sandbox; default-src 'none'"
 grep -qx ne "$directory/body"
@@ -192,7 +312,7 @@ for uri in /robots.txt /sitemap.xml /favicon.ico /media/1.png /style.css /feed/s
     request 200 "$uri"
 done
 for uri in /missing-kind/ /wrong-type/ /unknown-kind/; do
-    request 200 "$uri" -H 'X-Geesome-Site-Kind: page'
+    request 200 "$uri" -H 'X-Geesome-Site-Kind: independent-page'
     header "sandbox; default-src 'none'"
 done
 request 404 /unexpected-redirect/
@@ -220,9 +340,120 @@ for uri in /api/ /ipfs/ /v1/ /routes.json /%2e%2e/ /a%2fb; do
     test "$(curl --noproxy '*' -s -o /dev/null -w '%{http_code}' --path-as-is \
         "http://127.0.0.1:$PORT/_sites/isolated.test$uri")" = 404
 done
+# Reproduce the immutable directory + generated feed layout.
+owner="$directory/tree/owner"
+mkdir -p "$owner/assets" "$owner/about"
+echo '<link rel="stylesheet" href="/assets/site.css"><script defer src="/assets/app.js"></script><p>Owner</p>' > "$owner/index.html"
+echo 'document.title = "custom"' > "$owner/assets/app.js"
+echo 'p { color: red }' > "$owner/assets/site.css"
+echo '<p>About</p>' > "$owner/about/index.html"
+publish_owner() {
+    sql -v source="$(publish owner)" <<'SQL'
+INSERT INTO contents (id,"userId","mimeType","storageId","createdAt","updatedAt")
+VALUES (9,1,'directory',:'source',now(),now()) ON CONFLICT (id) DO UPDATE SET "storageId"=EXCLUDED."storageId";
+SQL
+    cp -R "$directory/tree/one/feed" "$owner/feed"
+    custom=$(publish owner)
+    rm -rf "$owner/feed"
+    republish "$custom"
+}
+ln -s index.html "$owner/link.js"
+publish_owner
+reject_operator approve-owner isolated.test 1 "$custom"
+rm "$owner/link.js"
+echo private > "$owner/routes.json"
+publish_owner
+reject_operator approve-owner isolated.test 1 "$custom"
+rm "$owner/routes.json"
+publish_owner
+sql -c 'UPDATE contents SET "userId"=2 WHERE id=9'
+reject_operator approve-owner isolated.test 1 "$custom"
+sql -c 'UPDATE contents SET "userId"=1 WHERE id=9'
+reject_operator approve-owner isolated.test 1 "$one"
+reject_operator approve-owner isolated.test 2 "$custom"
+reject_operator approve-owner second.test 2 "$two"
+request 404 /assets/app.js -H 'X-Geesome-Site-Kind: owner-page'
+request 200 /
+header "script-src 'sha256-$hash'"
+prior=$(header 'ETag:' | cut -d' ' -f2)
+for action in approve-owner withdraw-owner; do
+    if [[ $action == approve-owner ]]; then
+        operator "$action" isolated.test 1 "$custom"
+        request 308 /about
+        request 200 /about/
+        header "Content-Security-Policy: worker-src 'none'; frame-ancestors 'none'"
+        request 200 /assets/app.js
+        header 'Content-Type: text/javascript'
+        header 'Cache-Control: private, no-store'
+        cmp "$directory/body" "$owner/assets/app.js"
+        request 200 /assets/site.css -I
+        header 'Content-Type: text/css'
+        request 206 / -H 'Range: bytes=0-5'
+        header "sandbox; default-src 'none'"
+        request 200 /feed/post/7/ -H 'X-Geesome-Site-Kind: owner-page'
+        header "script-src 'none'"
+        request 404 /assets/%2e%2e/index.html
+        curl --noproxy '*' -fsS -D "$directory/headers" -o /dev/null "http://127.0.0.1:$PORT/_sites/isolated.test/"
+        header 'Content-Security-Policy: sandbox allow-scripts'
+        curl --noproxy '*' -fsS -D "$directory/headers" -o /dev/null "http://127.0.0.1:$PORT/ipfs/$custom/"
+        header 'Content-Security-Policy: sandbox allow-scripts'
+    else
+        operator "$action" isolated.test 1
+        request 404 /assets/app.js
+        request 404 /assets/site.css
+    fi
+    for method in --get --head; do
+        request 200 / "$method" -H "If-None-Match: $prior"
+        header 'Content-Type: text/html'
+        if [[ $action == approve-owner ]]; then
+            header "Content-Security-Policy: worker-src 'none'; frame-ancestors 'none'"
+        else
+            header "script-src 'sha256-$hash'"
+        fi
+        next=$(header 'ETag:' | cut -d' ' -f2)
+        test "$next" != "$prior"
+        request 304 / "$method" -H "If-None-Match: $next"
+        if header Content-Security-Policy; then
+            exit 1
+        fi
+    done
+    prior=$next
+done
+if [[ -n ${SITES_BROWSER:-} ]]; then
+    node --input-type=module - "${endpoint##*:}" "$custom" <<'JS'
+import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import {chromium} from 'playwright';
+const [port, cid] = process.argv.slice(2);
+const browser = await chromium.launch({channel:process.env.SITES_BROWSER,
+    args:['--no-proxy-server', '--host-resolver-rules=MAP isolated.test 127.0.0.1']});
+try {
+    const page = await browser.newPage();
+    await page.goto('http://isolated.test:' + port + '/');
+    assert.equal(await page.title(), '');
+    for (const active of [true, false]) {
+        const command = active ? 'approve-owner' : 'withdraw-owner';
+        execFileSync(process.execPath, ['--import','tsx','bash/sites.ts',command,'isolated.test','1',...(active ? [cid] : [])]);
+        await page.reload();
+        assert.equal(await page.title(), active ? 'custom' : '');
+        assert.equal(await page.locator('p').evaluate(p => getComputedStyle(p).color), active ? 'rgb(255, 0, 0)' : 'rgb(0, 0, 0)');
+    }
+    console.log('Warm owner browser checks passed');
+} finally {
+    await browser.close();
+}
+JS
+fi
+operator approve-owner isolated.test 1 "$custom"
+operator disable-origin isolated.test 1
+reject_operator approve-owner isolated.test 1 "$custom"
+operator enable-origin isolated.test 1
+request 404 /assets/app.js
+operator approve-owner isolated.test 1 "$custom"
 republish "$(publish changed)"
 request 200 / -H "$condition"
 grep -qx changed "$directory/body"
+header "script-src 'sha256-$hash'"
 request 404 "$aliasPath"
 request 308 "/New/$name"
 sql -c 'UPDATE groups SET "isPublic"=false WHERE id=11'
@@ -230,6 +461,8 @@ request 421 / -H 'If-None-Match: *'
 request 421 "/New/$name"
 sql -c 'UPDATE groups SET "isPublic"=true, "creatorId"=2 WHERE id=11; UPDATE accounts SET "userId"=2 WHERE "groupId"=11'
 request 421 / -I -H 'If-None-Match: *'
+reject_operator enable-origin isolated.test 1
+operator disable-origin isolated.test 1
 sql -c 'UPDATE groups SET "creatorId"=1 WHERE id=11; UPDATE accounts SET "userId"=1 WHERE "groupId"=11; UPDATE "staticSites" SET "userId"=2 WHERE id=1'
 request 421 /
 sql -c 'UPDATE "staticSites" SET "userId"=1 WHERE id=1; UPDATE "staticIdBindings" SET "isActive"=false'
@@ -242,14 +475,20 @@ UPDATE accounts SET "staticId"='rotated' WHERE "groupId"=11;
 UPDATE "staticIdBindings" SET "staticId"='rotated' WHERE "staticId"='k51fixture1';
 SQL
 request 421 /
+reject_operator enable-origin isolated.test 1
 operator revoke isolated.test
 operator bind isolated.test 1
 request 200 /
+operator enable-origin isolated.test 1
+request 200 /
+header allow-same-origin
+independent=$(header 'ETag:' | cut -d' ' -f2)
 operator revoke isolated.test
 request 421 / -H 'If-None-Match: *'
 domain=second.test request 200 /
 operator bind isolated.test 1
-request 200 /
+request 200 / -H "If-None-Match: $independent"
+header 'sandbox allow-scripts allow-popups'
 compose stop -t 1 ipfs
 request 503 / -H 'If-None-Match: *'
 sql -c 'ALTER TABLE "siteDomains" RENAME TO unavailable'

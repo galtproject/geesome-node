@@ -1,5 +1,5 @@
 import type {pageAssets} from './editorAssets.js';
-import {editorPreviews} from './editorPreviews.js';
+import {editorPreviews, mediaSuffix} from './editorPreviews.js';
 import {directoryPages} from './editorRoutes.js';
 import {mkdir, mkdtemp, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -32,7 +32,7 @@ function checkComposition(site, draft) {
 }
 
 // Read one bounded original at a time. Never use a supplied filename or trust MIME alone.
-async function copyImage(storage, image, path: string, previews?: ReturnType<typeof editorPreviews>,
+async function copyImage(storage, image, directory: string, versioned: boolean, previews?: ReturnType<typeof editorPreviews>,
     addAsset?: ReturnType<typeof pageAssets>['add']) {
     const bytes = await readEditorFile(storage, image.storageId, Number(image.size));
     const metadata = await sharp(bytes).metadata().catch(() => null);
@@ -40,9 +40,11 @@ async function copyImage(storage, image, path: string, previews?: ReturnType<typ
     if (!metadata || metadata.format !== expected || !metadata.width || !metadata.height) {
         problem('site_editor_image_unavailable', 400);
     }
-    await writeFile(path, bytes);
+    const suffix = mediaSuffix(bytes, formats.get(image.mimeType), versioned);
+    await writeFile(join(directory, 'media', image.id + '.' + suffix), bytes);
     addAsset?.(image.id, bytes, metadata);
     await previews?.add(image.id, bytes, metadata);
+    return suffix;
 }
 
 export class SiteEditor {
@@ -144,16 +146,16 @@ export class SiteEditor {
         const images = await this.images(userId, document, true);
         const directory = await mkdtemp(join(tmpdir(), 'geesome-editor-'));
         try {
-            const extensions = {};
-            const previews = theme?.previews ? editorPreviews(document, directory) : undefined;
+            const suffixes = {};
+            const versioned = !!theme?.routes;
+            const previews = theme?.previews ? editorPreviews(document, directory, versioned) : undefined;
             if (images.length) {
                 await mkdir(join(directory, 'media'));
             }
             for (const image of images) {
-                extensions[image.id] = formats.get(image.mimeType);
-                await copyImage(this.app.ms.storage, image, join(directory, 'media', image.id + '.' + extensions[image.id]), previews, theme?.shells.assets?.add);
+                suffixes[image.id] = await copyImage(this.app.ms.storage, image, directory, versioned, previews, theme?.shells.assets?.add);
             }
-            const flat = renderEditorPages(document, site.title || site.name, extensions, theme?.shells, previews?.files);
+            const flat = renderEditorPages(document, site.title || site.name, suffixes, theme?.shells, previews?.files);
             const files = theme?.routes ? directoryPages(flat, theme.routes) : flat;
             if (theme) {
                 for (const [name, bytes] of theme.files) await writeFile(join(directory, name), bytes);

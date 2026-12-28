@@ -108,7 +108,7 @@ export function editorImageIds(doc: EditorDocument, includedOnly: boolean): numb
 	return uniq(ids);
 }
 
-export function renderEditorPages(doc: EditorDocument, title: string, extensions: Record<number, string>, shells?: PageShells, previews?: EditorPreviews): Record<string, string> {
+export function renderEditorPages(doc: EditorDocument, title: string, suffixes: Record<number, string>, shells?: PageShells, previews?: EditorPreviews): Record<string, string> {
 	const {pages, sections} = validateEditorDocument(doc);
 	if (Boolean(doc.theme) !== Boolean(shells) || (shells && !validString(title, 500))) throw new Error('site_editor_theme_invalid');
 	const visible = pages.filter(page => page.include);
@@ -121,11 +121,11 @@ export function renderEditorPages(doc: EditorDocument, title: string, extensions
 <body>${homePage ? '' : menu}<main><h1 dir="auto">${escape(heading)}</h1>${body}</main></body></html>`;
 
 	function media(contentId: number) {
-		const ext = extensions[contentId];
-		if (!['jpg', 'jpeg', 'png', 'gif', 'webp', 'avif'].includes(ext)) {
+		const suffix = suffixes[contentId];
+		if (typeof suffix !== 'string' || !/^(?:[a-f0-9]{64}\.)?(?:jpe?g|png|gif|webp|avif)$/.test(suffix)) {
 			throw new Error('invalid_editor_image_extension');
 		}
-		return `media/${contentId}.${ext}`;
+		return `media/${contentId}.${suffix}`;
 	}
 
 	function image(id: number, alt: string, edge: number, first?: Raster) {

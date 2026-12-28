@@ -1,4 +1,4 @@
-import {QueryTypes, type Sequelize} from 'sequelize';
+import {QueryTypes, type Sequelize, type Transaction} from 'sequelize';
 import type {IStaticSiteOptions} from './interface.js';
 import ipfsHelper from 'geesome-libs/src/ipfsHelper.js';
 
@@ -9,19 +9,22 @@ export function validDomain(domain: string) {
 
 type Publication = {
     staticSiteId: number, staticId: string, userId: number, groupId: number, creatorId: number,
-    storageId: string, options: string
+    storageId: string, options: string, independentOrigin: boolean, editorDirectoryId: number | null, approvedOwnerCid: string | null
 };
 
 // Enrollment and reads use the same eligibility predicate. Never resolve a
 // mutable key again after selecting the current publication.
-export async function publishedSite(db: Sequelize, lookup: {domain: string} | {staticSiteId: number}) {
+export async function publishedSite(db: Sequelize, lookup: {domain: string} | {staticSiteId: number}, transaction?: Transaction) {
     const approved = 'domain' in lookup;
     const identity = approved ? `JOIN "siteDomains" d ON d."staticSiteId" = s.id AND d."staticId" = s."staticId"
             AND d."userId" = s."userId" AND d."groupId" = g.id AND d."creatorId" = g."creatorId"
         WHERE d.domain = $domain` : 'WHERE s.id = $staticSiteId';
     const rows = await db.query<Publication>(`
         SELECT s.id AS "staticSiteId", s."staticId", s."storageId", s."userId", s.options,
-               g.id AS "groupId", g."creatorId"
+               g.id AS "groupId", g."creatorId", ${approved ? 'd."independentOrigin"' : 'false'} AS "independentOrigin",
+               ${approved ? 'd."approvedOwnerCid"' : 'NULL'} AS "approvedOwnerCid",
+               (SELECT e."directoryContentId" FROM "staticSiteEditorDrafts" e
+                WHERE e."staticSiteId" = s.id AND e."userId" = s."userId") AS "editorDirectoryId"
         FROM "staticSites" s
         JOIN "staticIdBindings" b ON b."staticId" = s."staticId" AND b."dynamicId" = s."storageId" AND b."isActive"
         JOIN accounts a ON a."staticId" = s."staticId" AND NOT a."isRemote"
@@ -29,7 +32,8 @@ export async function publishedSite(db: Sequelize, lookup: {domain: string} | {s
         ${identity}
           AND s."entityType" = 'group' AND s."userId" > 0 AND g."creatorId" > 0
           AND g."isPublic" AND g."isRemote" IS NOT TRUE AND NOT g."isDeleted" AND g."isEncrypted" IS NOT TRUE
-    `, {bind: lookup, type: QueryTypes.SELECT});
+        ${transaction && approved ? 'FOR UPDATE' : ''}
+    `, {bind: lookup, transaction, type: QueryTypes.SELECT});
     const site = rows[0];
     if (rows.length !== 1 || !/^[a-zA-Z0-9]+$/.test(site.staticId) || !site.storageId) {
         return;
