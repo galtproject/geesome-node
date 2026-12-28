@@ -61,8 +61,8 @@ describe("content headers", function () {
 		});
 
 		async function request(method: string, condition: string, options = {}) {
-			const {allowed, exists, managed, cid, path, range} = {
-				allowed: true, exists: true, managed: true, cid: true, path: 'root/style.css', range: '', ...options
+			const {allowed, exists, managed, cid, path, range, owner} = {
+				allowed: true, exists: true, managed: true, cid: true, owner: null, path: 'root/style.css', range: '', ...options
 			};
 			const stream = new PassThrough();
 			const headers = {};
@@ -74,7 +74,7 @@ describe("content headers", function () {
 				callHook: async () => managed ? [policy] : [],
 				ms: {
 					api: {...getApiStub(), setStorageHeaders: res => res.setHeader('Cache-Control', 'public, max-age=3600')},
-					database: {getSharedStorageMetadataByStorageId: async () => null},
+					database: {getSharedStorageMetadataByStorageId: async id => id === fileId ? owner : null},
 					storage: {
 						getFileStat: async () => {
 							assert.ok(allowed);
@@ -108,6 +108,23 @@ describe("content headers", function () {
 		}
 
 		for (const method of ['GET', 'HEAD']) {
+			it(method + ' keeps the preview owner and MIME on 304 and sends the digest only on 200', async () => {
+				const owner = {storageId: 'owner', mimeType: 'image/jpeg', sha256: 'ab'.repeat(32), mediumPreviewStorageId: fileId};
+				const opts = {owner, path: 'root/media/1.webp'};
+				const fresh = await request(method, '', opts);
+				assert.equal(fresh.status, 200);
+				assert.equal(fresh.headers['content-digest'], 'sha-256=:' + Buffer.alloc(32, 0xab).toString('base64') + ':');
+				const cached = await request(method, fresh.headers['etag'], opts);
+				assert.equal(cached.status, 304);
+				assert.equal(cached.headers['content-digest'], undefined);
+				assert.ok(!cached.opened);
+				for (const {headers} of [fresh, cached]) {
+					assert.equal(headers['x-geesome-storage-id'], owner.storageId);
+					assert.equal(headers['etag'], '"' + fileId + '"');
+					assert.equal(headers['content-type'], owner.mimeType);
+				}
+			});
+
 			it(method + ' uses file validators and preserves policy without streaming a 304', async () => {
 				const tag = `"${fileId}"`;
 				const fresh = await request(method, '"root"');

@@ -1,0 +1,52 @@
+import type {IGeesomeApp} from '../../interface.js';
+import {managedRoute} from './editorRoutes.js';
+import {publishedSite, validDomain} from './domains.js';
+
+// Anonymous public read only. The literal path selects a registry entry. No
+// credentials, proxy headers, DNS lookups, IPNS resolution or query parameters.
+export async function serveDomain(app: IGeesomeApp, req, res) {
+    const fail = status => {
+        res.writeHead(status, {'Cache-Control': 'no-store'});
+        res.stream.end();
+    };
+    try {
+        const match = /^\/_sites\/([a-z0-9.-]+)(\/[^?]*)$/.exec(req.route);
+        if (!match || !validDomain(match[1])) {
+            return fail(421);
+        }
+        const raw = match[2];
+        const route = managedRoute(raw);
+        if (!route) {
+            return fail(404);
+        }
+        if (!app.ms.staticSiteGenerator?.hasDirectoryIndex) {
+            return fail(503);
+        }
+        const publication = await publishedSite(app.ms.database.sequelize, {domain: match[1]});
+        if (!publication) {
+            return fail(421);
+        }
+        const {storageId, options} = publication;
+        const {kind, path} = route;
+        const directory = kind === 'page' || kind === 'feed';
+        if (directory && !raw.endsWith('/')) {
+            if (!await app.ms.staticSiteGenerator.hasDirectoryIndex(storageId, path)) {
+                return fail(404);
+            }
+            // Only nginx knows the original query and constructs Location.
+            res.writeHead(418, {'Cache-Control': 'no-store', 'X-Geesome-Site-Kind': 'directory'});
+            return res.stream.end();
+        }
+        const context = {publication: {storageId, options, kind}};
+        const dataPath = storageId + path + (directory ? '/' : '');
+        if (req.stream.method === 'HEAD') {
+            return await app.ms.content.getContentHead(req, res, dataPath, context);
+        }
+        return await app.ms.content.getFileStreamForApiRequest(req, res, dataPath, context);
+    } catch (error) {
+        if (res.stream.headersSent) {
+            return res.stream.destroy();
+        }
+        return fail(/no link named|no such file|file not found/i.test(error.message) ? 404 : 503);
+    }
+}

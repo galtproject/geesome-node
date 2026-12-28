@@ -1,3 +1,4 @@
+import type {StorageReadContext} from '../../interface.js';
 import {IContent, IListParams} from "../database/interface.js";
 import {IContentListResponse} from "../../interface.js";
 
@@ -38,9 +39,9 @@ export default interface IGeesomeContentModule {
 
 	createContentByRemoteStorageId(userId, manifestStorageId, options?: { groupId?, userApiKeyId? }): Promise<IContent>;
 
-	getFileStreamForApiRequest(req, res, dataPath);
+	getFileStreamForApiRequest(req, res, dataPath, context?: StorageReadContext);
 
-	getContentHead(req, res, hash);
+	getContentHead(req, res, hash, context?: StorageReadContext);
 }
 
 export interface IContentTombstonePurgeCandidate {

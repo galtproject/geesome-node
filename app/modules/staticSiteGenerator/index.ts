@@ -1,4 +1,4 @@
-import {isPagePath} from './editorRoutes.js';
+import {feedDirectoryRoot, isPagePath} from './editorRoutes.js';
 import fs from 'fs';
 import {randomUUID} from 'node:crypto';
 import {Op} from 'sequelize';
@@ -16,7 +16,7 @@ import _ from 'lodash';
 import debug from 'debug';
 import pIteration from 'p-iteration';
 import commonHelper from "geesome-libs/src/common.js";
-import IGeesomeStaticSiteGeneratorModule, {IStaticSite, IStaticSiteRenderArgs} from "./interface.js";
+import IGeesomeStaticSiteGeneratorModule, {IStaticSite, IStaticSiteOptions, IStaticSiteRenderArgs} from "./interface.js";
 import {ContentMimeType, CorePermissionName, IContentData, IContentDataProjectionOptions, IListParams, IListParamsOptions} from "../database/interface.js";
 import {IGeesomeApp, type StorageReadContext} from "../../interface.js";
 import helpers from '../../helpers.js';
@@ -157,10 +157,6 @@ function parseStoredStaticSiteOptions(staticSite) {
     } catch (e) {
         return {};
     }
-}
-
-function isStaticSiteSearchIndexingAllowed(staticSite) {
-    return parseStoredStaticSiteOptions(staticSite).allowSearchIndexing === true;
 }
 
 function getStaticSiteRobotsHeaders(options) {
@@ -407,9 +403,13 @@ export async function getModule(app: IGeesomeApp, models) {
         }
 
         async isStorageIdAllowed(storageId: string, context?: StorageReadContext): Promise<boolean> {
-            const site = await this.getStaticSiteByStorageId(storageId);
+            const site = context?.publication ?? await this.getStaticSiteByStorageId(storageId);
+            if (context?.publication && context.publication.storageId !== storageId) {
+                return false;
+            }
             if (context && site) {
-                context.siteHeaders = {storageId, headers: this.siteHeaders(site)};
+                const options = context.publication?.options ?? parseStoredStaticSiteOptions(site);
+                context.siteHeaders = {storageId, headers: this.siteHeaders(options)};
             }
             return !!site;
         }
@@ -439,18 +439,16 @@ export async function getModule(app: IGeesomeApp, models) {
             if (context?.siteHeaders?.storageId === storageId) {
                 return context.siteHeaders.headers;
             }
-            return this.siteHeaders(await this.getStaticSiteByStorageId(storageId));
+            const site = await this.getStaticSiteByStorageId(storageId);
+            return site ? this.siteHeaders(parseStoredStaticSiteOptions(site)) : {};
         }
 
-        private siteHeaders(staticSite: IStaticSite): Record<string, string> {
-            if (!staticSite) {
-                return {};
-            }
+        private siteHeaders(options: Partial<IStaticSiteOptions>): Record<string, string> {
             const headers: Record<string, string> = {};
-            if (!isStaticSiteSearchIndexingAllowed(staticSite)) {
+            if (options.allowSearchIndexing !== true) {
                 headers['X-Robots-Tag'] = staticSiteNoIndexHeaderValue;
             }
-            if (parseStoredStaticSiteOptions(staticSite).composition) {
+            if (options.composition) {
                 headers['cache-control'] = 'no-cache';
                 headers['Content-Security-Policy'] = 'sandbox allow-scripts allow-downloads allow-popups allow-popups-to-escape-sandbox';
             }
@@ -482,19 +480,21 @@ export async function getModule(app: IGeesomeApp, models) {
         }
 
         async isComposedDirectoryPath(storageId: string, path: string) {
-            const match = /^\/([a-z0-9-]+)(?:\/(?:[1-9][0-9]*|post\/[1-9][0-9]*))?$/.exec(path);
-            if (!match) {
+            const root = feedDirectoryRoot(path);
+            if (!root) {
                 return false;
             }
-            const site = await this.getStaticSiteByStorageId(storageId);
-            if (parseStoredStaticSiteOptions(site).composition?.feedPath !== match[1]) {
+            const feedPath = parseStoredStaticSiteOptions(await this.getStaticSiteByStorageId(storageId)).composition?.feedPath;
+            if (feedPath !== root) {
                 return false;
             }
             return this.hasDirectoryIndex(storageId, path);
         }
 
-        private hasDirectoryIndex(storageId: string, path: string) {
-            return app.ms.storage.getFileStat(`${storageId}${path}/index.html`).then(Boolean).catch(error => {
+        hasDirectoryIndex(storageId: string, path: string) {
+            // A missing alias is normal. The default storage retry timer can
+            // launch another rejected stat after the first rejection was handled.
+            return app.ms.storage.getFileStat(`${storageId}${path}/index.html`, {attempts: 0, attemptTimeout: 0}).then(Boolean).catch(error => {
                 if (/not found|not exist|no link named|no such file/i.test(error.message)) {
                     return false;
                 }

@@ -204,18 +204,24 @@ function getModule(app: IGeesomeApp) {
 		return error;
 	}
 
-	async function authorizedStorageHeaders(storageId) {
+	async function authorizedStorageHeaders(storageId, context: StorageReadContext = {}) {
 		const done = startGatewayTimer('access');
-		const context: StorageReadContext = {};
 		try {
-			if (!isPublishedAppStorageId(storageId)
+			if ((context.publication || !isPublishedAppStorageId(storageId))
 				&& !await app.callHookCheckAllowed('content', 'isStorageIdAllowed', [storageId, context])) {
+				return null;
+			}
+			if (context.publication && context.siteHeaders?.storageId !== storageId) {
 				return null;
 			}
 			if (!storageId || typeof app.callHook !== 'function') {
 				return {};
 			}
-			return mergeStorageResponseHeaders(await app.callHook('content', 'getStorageResponseHeaders', [storageId, context]));
+			const headers = mergeStorageResponseHeaders(await app.callHook('content', 'getStorageResponseHeaders', [storageId, context]));
+			if (context.publication) {
+				headers['X-Geesome-Site-Kind'] = context.publication.kind;
+			}
+			return headers;
 		} finally {
 			done();
 		}
@@ -232,7 +238,7 @@ function getModule(app: IGeesomeApp) {
 			}
 			Object.keys(responseHeaders).forEach((name) => {
 				const value = responseHeaders[name];
-				if (isUndefined(value) || value === null) {
+				if (name.toLowerCase() === 'x-geesome-site-kind' || isUndefined(value) || value === null) {
 					return;
 				}
 				headers[name] = value;
@@ -1410,14 +1416,14 @@ function getModule(app: IGeesomeApp) {
 			return dataPath;
 		}
 
-		async getFileStreamForApiRequest(req, res, dataPath) {
+		async getFileStreamForApiRequest(req, res, dataPath, context?: StorageReadContext) {
 			app.ms.api.setStorageHeaders(res);
 
-			dataPath = await this.getDataPath(dataPath, req, res);
+			dataPath = context?.publication ? dataPath : await this.getDataPath(dataPath, req, res);
 			if (dataPath === null) return;
 			let range = req.headers['range'];
-			const {storageId, content} = await this.getSharedStorageMetadataForPath(dataPath);
-			const storageResponseHeaders = content ? {} : await authorizedStorageHeaders(storageId);
+			const {storageId, content} = await this.getSharedStorageMetadataForPath(dataPath, context);
+			const storageResponseHeaders = content ? {} : await authorizedStorageHeaders(storageId, context);
 			if (!storageResponseHeaders) {
 				res.setHeader('Cache-Control', 'no-store');
 				return sendApiProblem(res, new ApiProblemError(423, 'content_locked', 'Content locked', 'The supplied storage ID is not publicly readable.'), req.requestId);
@@ -1507,12 +1513,12 @@ function getModule(app: IGeesomeApp) {
 			});
 		}
 
-		async getContentHead(req, res, hash) {
+		async getContentHead(req, res, hash, context?: StorageReadContext) {
 			app.ms.api.setDefaultHeaders(res);
-			let dataPath = await this.getDataPath(hash, req, res);
+			let dataPath = context?.publication ? hash : await this.getDataPath(hash, req, res);
 			if (dataPath === null) return;
-			const {storageId, content} = await this.getSharedStorageMetadataForPath(dataPath);
-			const storageResponseHeaders = content ? {} : await authorizedStorageHeaders(storageId);
+			const {storageId, content} = await this.getSharedStorageMetadataForPath(dataPath, context);
+			const storageResponseHeaders = content ? {} : await authorizedStorageHeaders(storageId, context);
 			if (!storageResponseHeaders) {
 				res.writeHead(423, {'Cache-Control': 'no-store', 'Cross-Origin-Resource-Policy': 'cross-origin'});
 				return res.stream.end();
@@ -1593,7 +1599,16 @@ function getModule(app: IGeesomeApp) {
 			}
 		}
 
-		async getSharedStorageMetadataForPath(dataPath) {
+		async getSharedStorageMetadataForPath(dataPath, context?: StorageReadContext) {
+			// A published directory must go through its own access and header hooks
+			// even when another content record happens to share its CID.
+			if (context?.publication) {
+				const storageId = context.publication.storageId;
+				if (!dataPath.startsWith(storageId + '/')) {
+					throw Error('site_publication_mismatch');
+				}
+				return {storageId, content: null};
+			}
 			const done = startGatewayTimer('metadata');
 			let storageId = dataPath;
 			let content = await app.ms.database.getSharedStorageMetadataByStorageId(storageId, {includePreviews: true});

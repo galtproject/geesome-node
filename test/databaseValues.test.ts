@@ -179,6 +179,39 @@ describe("databaseValues", function () {
 		);
 	});
 
+	it("prefers exact registry matches, then preview owners, then active legacy content", async () => {
+		const {StorageObject, Content} = database.models;
+		const sha256 = 'ab'.repeat(32);
+		await StorageObject.create({storageId: 'owner', mimeType: 'image/jpeg', sha256,
+			largePreviewStorageId: 'exact', mediumPreviewStorageId: 'only-preview', smallPreviewStorageId: 'preview', previewMimeType: 'image/webp'});
+		await StorageObject.create({storageId: 'second', mediumPreviewStorageId: 'preview'});
+		await StorageObject.create({storageId: 'exact', mimeType: 'image/png'});
+		await Content.create({storageId: 'preview'});
+		await Content.create({storageId: 'removed', smallPreviewStorageId: 'legacy', isDeleted: true});
+		await Content.create({storageId: 'first', largePreviewStorageId: 'legacy'});
+		await Content.create({storageId: 'legacy'});
+
+		const owners = {owner: 'owner', exact: 'exact', preview: 'owner', legacy: 'first', removed: null, missing: null};
+		for (const [id, owner] of Object.entries(owners)) {
+			let queries = 0;
+			database.sequelize.addHook('beforeQuery', 'publicationCount', () => { queries++; });
+			try {
+				const file = await database.getSharedStorageMetadataByStorageId(id, {includePreviews: true});
+				assert.strictEqual(queries, ['legacy', 'removed', 'missing'].includes(id) ? 2 : 1);
+				assert.strictEqual(file?.storageId ?? null, owner, id);
+				if (owner === 'owner') {
+					assert.strictEqual(file.toJSON().sha256, sha256);
+					assert.strictEqual(file.mimeType, 'image/jpeg');
+					assert.strictEqual(file.previewMimeType, 'image/webp');
+				}
+			} finally {
+				database.sequelize.removeHook('beforeQuery', 'publicationCount');
+			}
+		}
+		assert.strictEqual((await database.getSharedStorageMetadataByStorageId('legacy')).storageId, 'legacy');
+		assert.strictEqual(await database.getSharedStorageMetadataByStorageId('only-preview'), null);
+	});
+
 	it("should keep ownerless storage-object identity outside user content rows", async () => {
 		const storageId = 'ownerless-federated-storage-object';
 		const identityUpdatedAt = new Date('2026-06-23T10:00:00.000Z');
