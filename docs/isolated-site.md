@@ -12,19 +12,19 @@ Use only a fixed operator-approved IPNS key for an editor export with directory 
 
 ## Optional migration profile
 
-For one reviewed export, generate a **replacement** for the example before setup step 1. Keep both inputs and the generated include in a private directory outside the checkout and web root. The command writes to stdout only. It never installs or reloads nginx.
+For one reviewed export, generate a **replacement** for the example before setup step 1. Keep the input and the generated include in a private directory outside the checkout and web root. The command writes to stdout only. It never installs or reloads nginx.
 
 ```sh
 umask 077
-node bash/isolated-site.mjs "$private/theme/routes.json" "$private/media.json" > "$private/candidate.conf"
+node bash/isolated-site.mjs "$private/theme/routes.json" > "$private/candidate.conf"
 ```
 
 Use a fresh candidate filename. Only after a successful exit, substitute the two placeholders as in setup, review the diff, test on the dedicated instance and run `nginx -t`. Never overwrite a running include with redirected stdout. Enable only by explicitly installing that reviewed candidate in place of the example. Roll back by restoring the previous tested include and revalidating before reload.
 
 * Supply a routes object with a root key and up to 1024 keys total. Only keys are used. Non-root paths omit the trailing slash and must fit the example's directory grammar. File paths and reserved namespaces are excluded.
-* Supply up to 4096 image pairs, for example `[["/images//A B.JPG","/media/12.jpeg"],["/images/social.jpg","/seo-1.jpg"],["/img/logo.svg","/logo.png"]]`. Use `[]` for none. Each file is limited to 4 MiB. Paths are root-relative ASCII up to 512 characters, without queries or fragments. Use literal spaces and parentheses or %20, %28 and %29. Image paths begin with /images/, /images// or /img/ and end in a supported image extension. Destinations must be existing managed media images, numbered SEO JPGs or flat lowercase PNGs. Verify destination availability separately. Conflicting destinations fail generation.
-* Matching is case-sensitive on the raw request path. Only listed GET and HEAD paths redirect with 308 after host checks. Directory redirects append a slash without changing escaping. Image redirects use fixed local destinations. Both retain nonempty query strings in Location. The proxy still drops queries. The map is public routing information and remains active after revocation. Access to the destination always depends on the gateway.
-* The generated profile also proxies /robots.txt, /sitemap.xml and /favicon.ico as restricted resources. Flat /seo-1.jpg and similar files already match the example's image rule. Review discovery files and indexing headers independently before installation. Regenerate and retest after changing routes or media.
+* The old second argument `media.json` is rejected. Historical /img/ and /images/ addresses have no redirects. Normal /media/ requests still go to the gateway.
+* The JSON file is limited to 4 MiB. Paths are root-relative ASCII up to 512 characters, without queries or fragments. Use literal spaces and parentheses or %20, %28 and %29. Matching is case-sensitive on the raw request path. Only listed GET and HEAD paths redirect with 308 after host checks. Directory redirects append a slash without changing escaping and retain nonempty query strings in Location. The proxy drops queries. The map is public routing information and can remain active after revocation. Access to the destination always depends on the gateway.
+* The generated profile also proxies /robots.txt, /sitemap.xml and /favicon.ico as restricted resources. Flat /seo-1.jpg and similar files already match the example's image rule. Review discovery files and indexing headers independently before installation. Regenerate and retest after changing routes.
 
 ## Scope and rollback
 
@@ -36,32 +36,46 @@ A marked document 304 with HTML or absent Content-Type omits the replacement CSP
 
 ## Disposable local verification
 
-Run `bash bash/test-isolated-site.sh` with Docker and Node. The script runs nginx and a synthetic gateway in a shared network namespace with only a random loopback port exposed. It checks the fixed path, wrong hosts, credentials, methods, 304 with and without MIME, changed policies, access denial, ranges, HEAD, viewer hash, feed and traversal. It tests both the default and generated profiles. Set SITE_ROUTES to a local routes.json file and optionally SITE_MEDIA to the private image pairs file for an additional generated profile run. Set SITE_CHROME=1 with Playwright and Google Chrome installed for repeat navigation, script blocking and feed stylesheet checks at 390 and 1280 pixels. These fixtures complement independent checks against a real publication.
+Run `bash bash/test-isolated-site.sh` with Docker and Node. The script runs nginx and a synthetic gateway in a shared network namespace with only a random loopback port exposed. It checks the fixed path, wrong hosts, credentials, methods, 304 with and without MIME, changed policies, access denial, ranges, HEAD, viewer hash, feed and traversal. It tests both the default and generated profiles. Set SITE_ROUTES to a local routes.json file for an additional generated profile run. Set SITE_CHROME=1 with Playwright and Google Chrome installed for repeat navigation, script blocking and feed stylesheet checks at 390 and 1280 pixels. These fixtures complement independent checks against a real publication.
 
-## Local multi-host prototype
+Run `bash bash/test-sites.sh` with installed dependencies and Docker Compose supporting `!override`. A unique disposable project uses PostgreSQL with the repository models, offline Kubo, a synthetic web gateway and the optional sites listener on a random loopback port. It exercises publication changes, aliases, host isolation, gateway replacement, failures and deactivation. A brief 502 during gateway replacement is expected. Both scripts remove their containers on exit.
 
-Run `bash bash/test-sites.sh` from the repository root with Node and Docker Compose. It creates a unique disposable project, binds a random loopback port and starts only the optional `sites` profile's nginx and a synthetic gateway aliased as `web`. It checks the default service list, missing and empty config, two hosts, conflicting redirects, opaque policy, font CORS, viewer hash, access and revalidation, gateway recreation and nginx reload. A transient 502 is possible during startup or replacement. The test retries and removes its containers and network on exit.
+## Optional shared listener for published sites
 
-For a separate local experiment, keep a private operator-owned manifest outside the checkout. Paths are relative to the manifest. Use the migration input formats above. Omit `media` for no image redirects. Hosts must be unique lowercase ASCII DNS names without ports. Keys must be distinct literal alphanumeric strings up to 128 characters. Validation checks syntax only. Verify ownership and publication separately.
+Use a private operator-owned approvals file outside the checkout, web root and nginx mount. Review ownership of every domain, site, group and managed key against the intended database before enrollment. Up to 256 unique lowercase ASCII DNS names and distinct positive integer site IDs are allowed. The old host/key/routes/media manifest is rejected. Example `approvals.json`:
 
 ```json
 [
-  {"host":"one.test","key":"k51fixture","routes":"one/routes.json","media":"one/media.json"},
-  {"host":"two.test","key":"k51second","routes":"two/routes.json"}
+  {"domain":"one.test","staticSiteId":1},
+  {"domain":"two.test","staticSiteId":2}
 ]
 ```
 
-With a disposable gateway already named `web` on the same local Compose project's default network, set `COMPOSE_PROJECT_NAME` to that project's unique name. Use an empty, dedicated config directory. Only the generated include belongs there. The read-only mount replaces the image's entire conf.d directory. A missing directory prevents startup and an empty one has no listener.
+Use the same Compose project and environment as the trusted running web, PostgreSQL and Kubo services. The web image must contain these scripts. Choose an empty dedicated directory with an absolute path, writable only by the operator. Persist this path and the project name for subsequent commands. The read-only mount replaces nginx's entire conf.d directory. A missing directory prevents startup and an empty one has no listener. Start only the optional listener:
 
 ```sh
-export SITES_CONFIG_DIR="$(mktemp -d /tmp/sites-conf.XXXXXX)" SITES_PORT=0
-node bash/sites.mjs /private/path/sites.json > "$SITES_CONFIG_DIR/candidate" &&
-  mv "$SITES_CONFIG_DIR/candidate" "$SITES_CONFIG_DIR/sites.conf" &&
-  docker compose --profile sites up -d --no-deps sites
-docker compose --profile sites exec -T sites nginx -t
-curl -i -H 'Host: one.test' "http://$(docker compose --profile sites port sites 8080)/"
+export COMPOSE_PROJECT_NAME=myproject SITES_CONFIG_DIR=/private/path/sites-conf SITES_PORT=0
+mkdir -m 700 "$SITES_CONFIG_DIR"
+bash bash/docker-compose.sh --profile sites up -d --no-deps sites
+bash bash/refresh-sites.sh /private/path/approvals.json --enroll
+curl -i -H 'Host: one.test' "http://$(bash bash/docker-compose.sh --profile sites port sites 8080)/"
 ```
 
-For changes, save the previous include outside the mount. Generate to a fresh filename without a .conf suffix, review and atomically rename it as above. Run `docker compose --profile sites exec -T sites nginx -t && docker compose --profile sites exec -T sites nginx -s reload` and probe both hosts. On failure restore the previous file and repeat validation and reload. To disable, run `docker compose --profile sites rm -sf sites`. Keep the profile disabled for ordinary startup.
+The wrapper runs `node bash/sites.mjs -` inside web with approvals on stdin. For a preview only, use `bash bash/docker-compose.sh exec -T web node bash/sites.mjs - < /private/path/approvals.json` or `node bash/sites.mjs approvals.json` inside that trusted environment. Never redirect stdout to the live include. The generator uses web's DATABASE_* settings and STORAGE_URL (default http://ipfs:5001). No DB or Kubo credentials enter nginx.
+
+A single SQL read checks the local public unencrypted group, local group account owned by its creator, active static ID binding matching the published CID and stored composition with a directory content ID and feedPath=feed. Neither draft data nor SEO grants hosting. Kubo lists the immutable publication, including every directory with index.html and each alias, skipping the root feed and media trees. The same directory grammar and limits apply. Duplicate keys fail generation. Only fixed IPNS keys reach the gateway, which still enforces anonymous access on each request.
+
+### Refresh and withdrawal
+
+After checking all hosts, schedule the following from the same trusted environment, for example in the operator's crontab with Docker on PATH. Never schedule `--enroll`. That flag approves **all** current eligible identities, including any changed owners or keys.
+
+```cron
+*/5 * * * * cd /path/to/geesome-node && COMPOSE_PROJECT_NAME=myproject SITES_CONFIG_DIR=/private/path/sites-conf bash bash/refresh-sites.sh /private/path/approvals.json
+```
+
+* The first line of sites.conf stores fingerprints of the approved domain, site ID, key, site user, group and creator. A scheduled run can only retain those identities. A reused ID with a different key or owner cannot take over a domain. A new or previously removed identity requires a fresh review and enrollment. Keep the file intact. Stop the listener before switching databases or transferring ownership.
+* Remove an entry and run refresh immediately to withdraw a domain. Missing sites, inactive or mismatched bindings and ineligible groups are skipped with a warning and withdrawn on successful refresh. An empty array withdraws all hosts without querying PostgreSQL or Kubo and leaves a 421 listener. IPNS content can change before redirects refresh. Probe after each change.
+* Unchanged publication fingerprints and generator files skip Kubo and reload. A change rechecks all eligible trees. If the nginx body is unchanged only the fingerprint line changes. Otherwise the command tests the mounted candidate, replaces sites.conf atomically, tests the full config and signals reload. A failed full test or signal restores the previous file. A pending .reload forces a retry. Reload is asynchronous, so monitor nginx logs and check the served hosts.
+* Invalid input, database errors or a failed directory walk can block the whole update, including other withdrawals. The previous config can remain active. Monitor stderr and exit status. For urgent revocation block the domain at the edge or stop the whole listener with `bash bash/docker-compose.sh --profile sites stop sites`. Resolve failures before restarting. Concurrent refreshes are excluded by the .refresh directory. After an interrupted run inspect the live file and clear a stale lock only after confirming the job has exited.
 
 This HTTP listener is for loopback only. The edge must terminate TLS, validate the requested hostname against the TLS name and pass the original Host unchanged. nginx checks both authorities, selects a fixed key and uses Docker DNS to refresh web:2052 every five seconds. Gateway requests retain the standalone header filtering and fixed upstream Host. All sites use opaque sandboxing. Managed TTF and WOFF2 responses with matching font MIME types allow anonymous cross-origin reads so sandboxed pages can load fonts. There is no per-host trust setting. Stable origin requires the separate reviewed single-owner deployment above.
