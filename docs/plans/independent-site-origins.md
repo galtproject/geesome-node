@@ -17,7 +17,7 @@ origin may improve reuse. Measure it separately from cache lifetime and freedom 
 speed guarantee.
 
 **First release proposal.** Complete A and B as inventory, implement C for managed pages only and run the
-measurement part of E. F removes confirmed dead code only. Stop there for review. D, TTL changes, PWA,
+measurement part of E. F removes confirmed dead code only. Stop there for review. D, TTL changes,
 automated domain verification and UI changes are separate decisions. The following policies are
 proposals, not existing configuration.
 
@@ -32,7 +32,7 @@ proposals, not existing configuration.
 
 Use the same services, published CID and registry. Start with operator-reviewed exact hosts. Verify
 current control, TLS and Host agreement, exclusive ownership of the site and registrable domain, absence
-of prior workers or sensitive apps, and no overlap with node, admin, login or other tenants. Check
+of persistent browser state or sensitive apps, and no overlap with node, admin, login or other tenants. Check
 aliases and redirects too. Do not infer independence from DNS pointing at the server, a different
 hostname, a user field or SEO. Do not implement registrable-domain matching by splitting strings. No
 automated DNS, suffix database, new trust service or UI required for this first operator flow.
@@ -119,12 +119,9 @@ CSP](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content
 apply. Loosening nginx alone cannot override the meta policy. Avoid per-request HTML rewriting or blanket
 removal of sanitizers. Serve authorized files inside the selected tree with correct MIME. Never expose
 drafts, manifests containing private data, arbitrary CIDs or reserved infrastructure paths. Keep owner
-policy separate from transport headers. Decide separately whether to support configurable HTTP CSP,
-workers and PWA. Defer service workers until persistent origin ownership and retirement are enforceable.
-Keep a minimum [HTTP worker
-policy](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/worker-src)
-of `worker-src 'none'` on every active document on this origin, including navigable uploads. Hiding
-Service-Worker-Allowed alone is insufficient. Verify blocked registration in a real browser.
+policy separate from transport headers. Site owners manage their own browser features within the
+applicable isolation policy. No platform-specific tooling or lifecycle management is planned.
+The first release preserves all existing script and worker restrictions.
 
 ### E. Cache behavior and metadata
 
@@ -177,7 +174,17 @@ On any policy change force a fresh document response with policy-specific valida
 with an already warmed browser and purge applicable intermediary caches. Do not start a long cache
 lifetime on resources that need immediate revocation. Never rely on a 304 to replace an older policy.
 
-Stop serving and revoke on ownership loss. Browser storage and [service
-workers](https://developer.mozilla.org/en-US/docs/Web/API/ServiceWorkerRegistration/unregister) can
-persist beyond a server rollback. Reserve previous origins and do not assign them to another tenant.
+Stop serving and revoke on ownership loss. Browser state may outlive a rollback.
+Reserve previous origins and do not assign them to another tenant.
 Record restoration of the previous edge, publication and binding before retiring the fallback.
+
+## First iteration handoff
+
+Track [#1796](https://github.com/galtproject/geesome-node/issues/1796) against dev 624335f4.
+One implementation session owns C, regression tests and operator instructions. The coordinator owns
+inventory A/B, local HTTPS comparison E, integration and reporting. No changes to live deployments.
+Use a default-false binding column and existing schema upgrade mechanism. Plain model sync will not
+upgrade an existing table. Check the expected site identity when enabling. Only managed page responses
+need a distinct kind and policy-specific validator. Keep feed and asset validators unchanged. Verify
+200 → 304 → mode switch → 200 → 304 with GET and HEAD in both directions. No extra service, policy
+registry, new editor flow or platform feature for managing browser applications.
