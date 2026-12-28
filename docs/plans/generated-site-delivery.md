@@ -38,3 +38,38 @@ unverified type. Check updateStaticSiteInfo and replacement paths before relying
 on any field. Preserve existing composed-site boundaries. Reuse the read context
 and limit any overlap lookup to candidate documents. Test policy and indexing
 changes with stale validators, revoked revisions and unchanged media query counts.
+
+## Integration record
+
+- Session 01a2bed5-a53b-7640-8f3d-979fedc31887 in /private/tmp/gsdelivery5PtF/node
+  implemented the reviewed contract. The generator owns the route decisions. Adding
+  a renderer with new output paths requires a provenance check and a regression
+  case in SSG, with no change to proxy or gateway routing.
+- The initial browser run reproduced strict sandbox. With the new headers, Chrome
+  decoded previews, opened an original, resolved the public archive and downloaded
+  identical bytes on the local gateway. Coordinator repeated the policy check with
+  three historical exports in Chrome using fixture publication metadata, sampled
+  images and archive metadata. No historical archive was downloaded.
+- Independent Docker Compose checks passed for dynamic sites and warm owner
+  browsing. Review requested no-store on temporary group attestation failure.
+
+## Operator checklist after merge
+
+1. Deploy the verified build and compare GET, HEAD and range on a current and retained
+   publication before clearing edge HTML entries. Confirm direct uploads stay isolated
+   and that the archive endpoint accepts credential-free public reads.
+2. Purge only affected document URL variants. Reopen an existing link and a cache-busted
+   link (query before fragment). Check previews, original, download and repeat navigation.
+   A CDN purge cannot clear a browser's fresh immutable response. Leave media alone.
+3. For rollback restore the prior build, purge those documents again and confirm strict
+   sandbox. Expect the prior interactive gallery regression with that build. Do not
+   rewrite public CIDs or disable sandbox at the proxy.
+
+## Final checks
+
+Implementation 527b32f8 passed 61 focused cases, two gateway cases including
+Chrome, and four editor, composition and indexing cases. A temporary group
+directory failure now returns strict sandbox and no-store without a successful
+validator, including 206. Restoring the same root restores interactivity.
+Type checking reported the same 415 diagnostics as the base. The full Docker
+suite was not run. Live rollout is pending.
