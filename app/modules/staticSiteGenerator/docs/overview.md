@@ -178,6 +178,40 @@ and stay within 128 MiB total. Original ownership, size, read and format
 checks still apply. Compare publication time, peak RSS and directory bytes
 on the same draft before enabling this on a large collection.
 
+### Optional article details and links
+
+Place `<geesome-slot name="article"></geesome-slot>` in `page.html`, for
+example after the heading. Only pages with article data render
+`.article-meta` with the date in `small`, labels in `.tags` and an optional
+`a.article-cover` opening the original in the standard viewer. It uses
+the existing 400px preview when available. Blocks and galleries retain
+every image even when a cover appears there too.
+
+Optional `links.json` (64 KiB, omitted from output) can link article tags
+on cards and detail pages, add fragment aliases and override image links.
+
+```json
+{
+  "tags": {"#Ink": "ink.html"},
+  "pages": {
+    "bio.html": {
+      "anchors": {"work": "block-2"},
+      "images": {"block-3": "ink.html", "block-5": 123}
+    }
+  }
+}
+```
+
+Use a visible editor filename for tag destinations. An image block can
+also link to a numeric original ID already included in the publication
+or an exact HTTPS destination already linked in Markdown on that page.
+These overrides use ordinary navigation. They never add media to the
+publication. An alias starts with a lowercase letter, uses lowercase
+letters, digits and hyphens, and cannot start with `block-`. Use one per
+block. The existing numbered anchor remains available. Missing targets
+or changed block types fall back to the usual rendering. Check positional
+rules when reordering blocks.
+
 ### Directory URLs for a managed theme
 
 Add an optional `routes.json` to the theme directory. A missing file keeps

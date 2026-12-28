@@ -1,3 +1,4 @@
+import {editorLinks} from './editorLinks.js';
 import {editorSeo, checkIcon, maxSeoPages} from './editorSeo.js';
 import {pageAssets} from './editorAssets.js';
 import {localUrl, readRoutes} from './editorRoutes.js';
@@ -92,9 +93,14 @@ export async function loadEditorTheme(app: IGeesomeApp, userId: number, doc: Edi
         const entries = await storage.nodeLs(root);
         const seo = entries.some(entry => entry.name === 'seo.json');
         check(entries.length <= 48 + (seo ? maxSeoPages : 0));
+        const allowed = new Set([...required, 'performance.json', 'routes.json', 'links.json']);
+        if (seo) {
+            allowed.add('seo.json');
+            allowed.add('favicon.ico');
+        }
         let budget = 8 * 1024 * 1024;
         for (const {name} of entries) {
-            check(typeof name === 'string' && !files.has(name) && (required.includes(name) || name === 'performance.json' || name === 'routes.json' || (seo && ['seo.json','favicon.ico'].includes(name)) || assetPattern.test(name)));
+            check(typeof name === 'string' && !files.has(name) && (allowed.has(name) || assetPattern.test(name)));
             const path = root + '/' + name;
             const stat = await storage.getFileStat(path, {attempts: 0});
             const size = Number(stat.size);
@@ -102,7 +108,7 @@ export async function loadEditorTheme(app: IGeesomeApp, userId: number, doc: Edi
             check(['file','raw'].includes(stat.type) && Number.isSafeInteger(size) && size > 0 && budget >= 0);
             check(name !== 'performance.json' || size <= 1024);
             check(name !== 'seo.json' || size <= 256 * 1024);
-            check(name !== 'routes.json' || size <= 65536);
+            check(!['routes.json','links.json'].includes(name) || size <= 65536);
             check(!required.includes(name) || size <= (name === 'style.css' ? 131072 : 32768));
             const bytes = await readEditorFile(storage, path, size);
             if (name === 'favicon.ico') checkIcon(bytes);
@@ -115,6 +121,8 @@ export async function loadEditorTheme(app: IGeesomeApp, userId: number, doc: Edi
         const shells = parsePageShells(doc, files, draft);
         const routes = files.has('routes.json') ? readRoutes(files.get('routes.json')) : undefined;
         if (seo) shells.seo = editorSeo(doc, files, routes);
+        if (files.has('links.json')) shells.links = editorLinks(files.get('links.json'), doc);
+        files.delete('links.json');
         files.delete('seo.json');
         for (const name of required) if (name.endsWith('.html')) files.delete(name);
         files.delete('routes.json');
