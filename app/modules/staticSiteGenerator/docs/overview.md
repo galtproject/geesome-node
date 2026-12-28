@@ -145,6 +145,39 @@ Only pages with embedded fonts allow `data:` in `font-src`. Theme authors
 must still use local file names. External URLs and supplied data URLs are
 rejected. The original font files remain available in the published tree.
 
+### Faster managed pages
+
+Add an optional `performance.json` (up to 1 KiB) to the theme root and
+republish. Both keys are optional booleans and default to false. Unknown
+keys are rejected. The file stays in the theme input.
+
+```json
+{"inlineCss": true, "previews": true}
+```
+
+With `inlineCss`, each page embeds the validated stylesheet including
+eligible menu fonts. Each directory alias resolves local URLs at its own
+depth and authorizes the resulting LF-normalized style by SHA-256. The
+external stylesheet stays in the tree. Repeated CSS counts toward both
+32 MiB HTML limits (flat pages and expanded aliases). Disable this option
+for large themes if duplication costs more than a revalidated CSS request.
+
+With `previews`, cards and galleries use WebP previews up to 400 px on the
+long edge and image blocks up to 1024 px. The first generated content
+image in slot order has high priority. Others load lazily. Use
+`img { height: auto }` before more specific rules when setting responsive
+widths so intrinsic width and height attributes preserve proportions.
+Check custom selectors against `media/ID.400.webp` and `media/ID.1024.webp`.
+Viewer links still open the original files.
+
+Preview encoding runs before queue submission, one requested size per
+image and role size, sharing the bounded Sharp worker pool. Small images,
+GIFs, detected animation, inputs above 40 megapixels and failed encodes
+keep their original URLs. Previews must save bytes, fit 512 KiB each
+and stay within 128 MiB total. Original ownership, size, read and format
+checks still apply. Compare publication time, peak RSS and directory bytes
+on the same draft before enabling this on a large collection.
+
 ### Directory URLs for a managed theme
 
 Add an optional `routes.json` to the theme directory. A missing file keeps
@@ -330,3 +363,55 @@ and checks the same gallery over HTTP. Screenshots stay in the ignored output.
 - [Group module overview](../../group/docs/overview.md)
 - [Entity JSON Manifest module overview](../../entityJsonManifest/docs/overview.md)
 - [Storage Space module overview](../../storageSpace/docs/overview.md)
+
+### TLS delivery for existing installations
+
+The installer copies `bash/nginx.conf` or `bash/cf-nginx.conf` at setup.
+Updating the node leaves existing nginx configuration in place. Back up
+the active vhosts outside enabled directories, inspect `nginx -T`, and
+merge the TLS listen and compression changes from the matching template.
+Preserve domain names, certificates, custom locations and upstream ports.
+Check `nginx -V` for HTTP/2 support. Templates use `listen ... ssl http2`
+for older distribution packages. On nginx 1.25.1+ this emits a deprecation
+warning and can be replaced by `listen ... ssl` plus `http2 on;` per TLS
+server. Keep options consistent on shared sockets.
+
+Compression covers HTML (implicit) and CSS from 1024 bytes on gateway
+and storage routes, including requests with Via. Keep Vary and revalidation
+through any CDN. Do not cache revocable roots as immutable. Client HTTP/2
+can reuse a connection even when Node sends upstream `Connection: close`.
+An upstream keepalive pool alone cannot override that behavior.
+
+Run `bash check/managedSiteNginx.sh` with local nginx:1.27-alpine, Docker,
+OpenSSL and HTTP/2 curl to test both templates against a disposable upstream.
+After reviewing and validating the merged config with `sudo nginx -t`,
+reload nginx during the deployment window. For rollback restore the backup,
+test and reload. Verify a real CSS asset and HTML page both directly and
+through the public proxy using GET (replace URL and TAG).
+
+```sh
+curl --http2 --compressed -H 'Accept-Encoding: gzip' -sS -D - -o /dev/null "$URL"
+curl --http2 -H "If-None-Match: $TAG" -sS -D - -o /dev/null "$URL"
+curl --http2 -H 'Range: bytes=0-9' -sS -D - -o /dev/null "$URL"
+```
+
+Expect HTTP/2, gzip for eligible responses, Vary on Accept-Encoding,
+no-cache, the original sandbox and indexing policy, then 304 with the
+returned ETag (possibly weak) and 206 for the byte range.
+
+### Measuring gateway work
+
+For an isolated diagnostic run set `DEBUG=geesome:gateway:timing` on
+the node. Request the same file serially by CID and by IPNS, separating
+cold, warm and conditional requests. The namespace logs only phase names
+and milliseconds. `name` measures static ID resolution, `metadata` the
+path and root lookups, `access` the authorization and header hooks,
+`stat` the gateway file stat, `fileMetadata` a distinct file lookup and
+`firstByte` the interval from stream open request to first data. Missing
+phases are expected for HEAD, 304 and other short paths. These are server
+samples, excluding client network time. Disable the namespace after use.
+
+The access check passes site headers to the header hook for that request
+only. Subsequent requests recheck the current publication. Kubo files/stat
+supplies Hash and Size by default. Locality information is unnecessary for
+delivery. The static ID resolution strategy is unchanged.

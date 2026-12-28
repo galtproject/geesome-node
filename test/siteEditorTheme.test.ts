@@ -1,3 +1,10 @@
+import {mkdir, mkdtemp, rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import sharp from 'sharp';
+import {editorPreviews} from '../app/modules/staticSiteGenerator/editorPreviews.js';
+import {createHash} from 'node:crypto';
+import {directoryPages} from '../app/modules/staticSiteGenerator/editorRoutes.js';
 import assert from 'node:assert/strict';
 import {Readable} from 'node:stream';
 import {editorImageIds, renderEditorPages, validateEditorDocument, type EditorDocument} from '../app/modules/staticSiteGenerator/editorPages.js';
@@ -30,6 +37,84 @@ function setup() {
 }
 
 describe('managed page themes', () => {
+    it('hashes the final LF style per directory without rewriting CSS strings or viewer scripts', async () => {
+        const {doc, files, load} = setup();
+        files['performance.json'] = '{"inlineCss":true}';
+        files['critical-menu.woff2'] = 'wOF2menu';
+        files['body.woff2'] = 'wOF2body';
+        files['style.css'] = `@font-face{src:url(critical-menu.woff2),url("body.woff2")}\r\n.foo:after{content:' href="first.html" src="x.png" $$ $&'}\r`;
+        const theme = await load();
+        assert(!theme.files.has('performance.json'));
+        const flat = renderEditorPages(doc, 'Site', {2:'png',9:'jpeg'}, theme.shells);
+        const pages = directoryPages(flat, new Map([['first.html', ['a/', 'b/c/']]]));
+        for (const [path, html] of Object.entries({...flat, ...pages})) {
+            const css = html.match(/<style>([^<]+)<\/style>/)[1];
+            assert.equal(css, theme.files.get('style.css').toString().replace(/\r\n?/g, '\n')
+                .replace('body.woff2', '../'.repeat(path.split('/').length - 1) + 'body.woff2'));
+            assert(html.includes("style-src 'sha256-" + createHash('sha256').update(css).digest('base64') + "'"));
+            assert.doesNotMatch(html, /unsafe-inline|rel="stylesheet"/);
+            const js = html.match(/<script>([^]+)<\/script>/)?.[1];
+            if (js) {
+                assert(html.includes("script-src 'sha256-" + createHash('sha256').update(js).digest('base64') + "'"));
+            }
+        }
+    });
+
+    it('validates options, closing tags and alias expansion limits', async () => {
+        const {doc, files, load} = setup();
+        for (const input of ['null', '[]', '{', '{"inlineCss":1}', '{"previews":"false"}', '{"x":true}', '{}'.padEnd(1025)]) {
+            files['performance.json'] = input;
+            await assert.rejects(load(), {code:'site_editor_theme_invalid'});
+        }
+        files['performance.json'] = '{"inlineCss":true}';
+        files['style.css'] = 'body{content:"</StYle><img src=x>"}';
+        await assert.rejects(load(), {code:'site_editor_theme_invalid'});
+        files['style.css'] = 'body{}'.padEnd(131072);
+        const theme = await load();
+        const flat = renderEditorPages(doc, 'Site', {2:'png',9:'jpeg'}, theme.shells);
+        assert.throws(() => directoryPages(flat, new Map([['first.html', Array.from({length:256}, (_, i) => i + '/')]])),
+            /site_editor_too_large/);
+    });
+
+    it('encodes only needed roles once, rotates, preserves alpha and falls back without upscaling', async () => {
+        const {doc, files, load} = setup();
+        files['performance.json'] = '{"previews":true}';
+        const theme = await load();
+        assert(theme.previews);
+        const page = doc.pages[0];
+        page.blocks.push({type:'image', contentId:9, alt:'Sky'});
+        page.gallery.push({contentId:9, alt:'Sky'}, {contentId:3, alt:'Small'});
+        const directory = await mkdtemp(join(tmpdir(), 'editor-test-'));
+        try {
+            await mkdir(join(directory, 'media'));
+            const previews = editorPreviews(doc, directory);
+            const bytes = await sharp({create:{width:1600,height:800,channels:4,background:'#abcd'}})
+                .png().withMetadata({orientation:6}).toBuffer();
+            const meta = await sharp(bytes).metadata();
+            await previews.add(9, bytes, meta);
+            await previews.add(7, bytes, meta);
+            await previews.add(3, bytes, {...meta, width:320, height:160});
+            await previews.add(2, bytes, {...meta, pages:2});
+            await previews.add(2, bytes, {...meta, width:50000, height:50000});
+            await previews.add(2, Buffer.from('broken'), meta);
+            assert.deepEqual([...previews.files.keys()].sort(), ['9.1024','9.400']);
+            const preview = await sharp(join(directory, 'media/9.400.webp')).metadata();
+            assert.deepEqual([preview.width, preview.height, preview.hasAlpha], [200,400,true]);
+            const flat = renderEditorPages(doc, 'Site', {2:'gif',3:'png',9:'png'}, theme.shells, previews.files);
+            const pages = directoryPages(flat, new Map([['first.html',['x/y/']]]));
+            const html = pages['x/y/index.html'];
+            assert.match(pages['section-art/index.html'], /src="\.\.\/media\/9.400.webp"/);
+            assert.equal(html.split('fetchpriority="high"').length, 2);
+            assert(html.includes('href="../../media/9.png" aria-label="Sky"><img loading="eager" fetchpriority="high" src="../../media/9.1024.webp" width="512" height="1024"'));
+            assert(html.includes('loading="lazy" src="../../media/9.400.webp"'));
+            assert(html.includes('src="../../media/2.gif"'));
+            assert(html.includes('src="../../media/3.png"'));
+            assert(html.includes('image.src = link.href'));
+        } finally {
+            await rm(directory, {recursive:true, force:true});
+        }
+    });
+
     it('bundles only selected WOFF2 references and enables data only for fonts on each page', async () => {
         const {doc, files, load} = setup();
         files['critical-menu.woff2'] = 'wOF2menu';

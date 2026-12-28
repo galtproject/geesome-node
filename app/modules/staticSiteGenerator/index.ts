@@ -18,7 +18,7 @@ import pIteration from 'p-iteration';
 import commonHelper from "geesome-libs/src/common.js";
 import IGeesomeStaticSiteGeneratorModule, {IStaticSite, IStaticSiteRenderArgs} from "./interface.js";
 import {ContentMimeType, CorePermissionName, IContentData, IContentDataProjectionOptions, IListParams, IListParamsOptions} from "../database/interface.js";
-import {IGeesomeApp} from "../../interface.js";
+import {IGeesomeApp, type StorageReadContext} from "../../interface.js";
 import helpers from '../../helpers.js';
 import ssgHelpers from './helpers.js';
 import site from './site/index.js';
@@ -406,8 +406,12 @@ export async function getModule(app: IGeesomeApp, models) {
             return waitingQueue;
         }
 
-        async isStorageIdAllowed(storageId: string): Promise<boolean> {
-            return this.getStaticSiteByStorageId(storageId).then(site => !!site);
+        async isStorageIdAllowed(storageId: string, context?: StorageReadContext): Promise<boolean> {
+            const site = await this.getStaticSiteByStorageId(storageId);
+            if (context && site) {
+                context.siteHeaders = {storageId, headers: this.siteHeaders(site)};
+            }
+            return !!site;
         }
 
         async getStaticSiteByStorageId(storageId: string): Promise<IStaticSite> {
@@ -431,8 +435,14 @@ export async function getModule(app: IGeesomeApp, models) {
             return site ? {...site.toJSON(), storageId: revision.storageId} : null;
         }
 
-        async getStorageResponseHeaders(storageId: string): Promise<Record<string, string>> {
-            const staticSite = await this.getStaticSiteByStorageId(storageId);
+        async getStorageResponseHeaders(storageId: string, context?: StorageReadContext): Promise<Record<string, string>> {
+            if (context?.siteHeaders?.storageId === storageId) {
+                return context.siteHeaders.headers;
+            }
+            return this.siteHeaders(await this.getStaticSiteByStorageId(storageId));
+        }
+
+        private siteHeaders(staticSite: IStaticSite): Record<string, string> {
             if (!staticSite) {
                 return {};
             }

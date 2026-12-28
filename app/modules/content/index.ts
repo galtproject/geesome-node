@@ -1,3 +1,4 @@
+import {startGatewayTimer, gatewayTiming} from './gatewayTiming.js';
 import {createHash} from 'node:crypto';
 import {VideoWatermark} from './videoWatermark.js';
 import {DurableUploads} from './durableUploads.js';
@@ -18,7 +19,7 @@ import {Transform, Readable} from 'stream';
 import commonHelper from "geesome-libs/src/common.js";
 import ipfsHelper from "geesome-libs/src/ipfsHelper.js";
 import detecterHelper from "geesome-libs/src/detecter.js";
-import {IGeesomeApp} from "../../interface.js";
+import {IGeesomeApp, type StorageReadContext} from "../../interface.js";
 import {
 	ContentMimeType,
 	ContentStorageType,
@@ -203,21 +204,21 @@ function getModule(app: IGeesomeApp) {
 		return error;
 	}
 
-	async function isStorageIdAllowedForApi(storageId) {
-		if (isPublishedAppStorageId(storageId)) {
-			return true;
+	async function authorizedStorageHeaders(storageId) {
+		const done = startGatewayTimer('access');
+		const context: StorageReadContext = {};
+		try {
+			if (!isPublishedAppStorageId(storageId)
+				&& !await app.callHookCheckAllowed('content', 'isStorageIdAllowed', [storageId, context])) {
+				return null;
+			}
+			if (!storageId || typeof app.callHook !== 'function') {
+				return {};
+			}
+			return mergeStorageResponseHeaders(await app.callHook('content', 'getStorageResponseHeaders', [storageId, context]));
+		} finally {
+			done();
 		}
-		return app.callHookCheckAllowed('content', 'isStorageIdAllowed', [storageId]);
-	}
-
-	async function getStorageResponseHeadersForApi(storageId) {
-		if (!storageId) {
-			return {};
-		}
-		if (typeof app.callHook !== 'function') {
-			return {};
-		}
-		return mergeStorageResponseHeaders(await app.callHook('content', 'getStorageResponseHeaders', [storageId]));
 	}
 
 	function mergeStorageResponseHeaders(responseList = []) {
@@ -249,12 +250,9 @@ function getModule(app: IGeesomeApp) {
 	}
 
 	function getGatewayFileStat(dataPath) {
-		return app.ms.storage.getFileStat(dataPath, {
-			attempts: 0,
-			attemptTimeout: 0,
-			withLocal: true,
-			size: true
-		});
+		// Default Kubo files/stat includes CID and logical size. Locality is unused.
+		const done = startGatewayTimer('stat');
+		return app.ms.storage.getFileStat(dataPath, {attempts: 0, attemptTimeout: 0}).finally(done);
 	}
 
 	function pickPublicContentMetadata(content) {
@@ -1418,21 +1416,14 @@ function getModule(app: IGeesomeApp) {
 			dataPath = await this.getDataPath(dataPath, req, res);
 			if (dataPath === null) return;
 			let range = req.headers['range'];
-			if (!range) {
-				const storagePathMetadata = await this.getSharedStorageMetadataForPath(dataPath);
-				const {storageId} = storagePathMetadata;
-				let content = storagePathMetadata.content;
-				let storageResponseHeaders = {};
-				helpers.logDebug(log, () => ['content', helpers.toLogValue(content)]);
-				if (!content) {
-					const storageIdAllowed = await isStorageIdAllowedForApi(storageId);
-					if (!storageIdAllowed) {
-						res.setHeader('Cache-Control', 'no-store');
-						return sendApiProblem(res, new ApiProblemError(423, 'content_locked', 'Content locked', 'The supplied storage ID is not publicly readable.'), req.requestId);
-					}
-					storageResponseHeaders = await getStorageResponseHeadersForApi(storageId);
-				}
+			const {storageId, content} = await this.getSharedStorageMetadataForPath(dataPath);
+			const storageResponseHeaders = content ? {} : await authorizedStorageHeaders(storageId);
+			if (!storageResponseHeaders) {
+				res.setHeader('Cache-Control', 'no-store');
+				return sendApiProblem(res, new ApiProblemError(423, 'content_locked', 'Content locked', 'The supplied storage ID is not publicly readable.'), req.requestId);
+			}
 
+			if (!range) {
 				dataPath = this.prepareContentStoragePathResponse(res, dataPath, content);
 				const fileStat = await getGatewayFileStat(dataPath);
 				log('getFileStat', fileStat);
@@ -1444,22 +1435,13 @@ function getModule(app: IGeesomeApp) {
 				if (status === 304) {
 					return res.stream.end();
 				}
+				const firstByte = startGatewayTimer('firstByte');
 				return this.getFileStream(dataPath).then((stream) => {
+					if (gatewayTiming.enabled) {
+						stream.once('data', firstByte);
+					}
 					pipeStorageStream(stream, res);
 				});
-			}
-
-			const storagePathMetadata = await this.getSharedStorageMetadataForPath(dataPath);
-			const {storageId} = storagePathMetadata;
-			const content = storagePathMetadata.content;
-			let storageResponseHeaders = {};
-			if (!content) {
-				const storageIdAllowed = await isStorageIdAllowedForApi(storageId);
-				if (!storageIdAllowed) {
-					res.setHeader('Cache-Control', 'no-store');
-					return sendApiProblem(res, new ApiProblemError(423, 'content_locked', 'Content locked', 'The supplied storage ID is not publicly readable.'), req.requestId);
-				}
-				storageResponseHeaders = await getStorageResponseHeadersForApi(storageId);
 			}
 
 			const contentStoragePath = dataPath;
@@ -1493,7 +1475,11 @@ function getModule(app: IGeesomeApp) {
 				length: contentLength
 			};
 
+			const firstByte = startGatewayTimer('firstByte');
 			return this.getFileStream(dataPath, fileStreamOptions).then((stream) => {
+				if (gatewayTiming.enabled) {
+					stream.once('data', firstByte);
+				}
 				if (log.enabled) {
 					let resultLength = 0;
 					stream.on('data', (data) => {
@@ -1525,17 +1511,11 @@ function getModule(app: IGeesomeApp) {
 			app.ms.api.setDefaultHeaders(res);
 			let dataPath = await this.getDataPath(hash, req, res);
 			if (dataPath === null) return;
-			const storagePathMetadata = await this.getSharedStorageMetadataForPath(dataPath);
-			const {storageId} = storagePathMetadata;
-			let content = storagePathMetadata.content;
-			let storageResponseHeaders = {};
-			if (!content) {
-				const storageIdAllowed = await isStorageIdAllowedForApi(storageId);
-				if (!storageIdAllowed) {
-					res.writeHead(423, {'Cache-Control': 'no-store', 'Cross-Origin-Resource-Policy': 'cross-origin'});
-					return res.stream.end();
-				}
-				storageResponseHeaders = await getStorageResponseHeadersForApi(storageId);
+			const {storageId, content} = await this.getSharedStorageMetadataForPath(dataPath);
+			const storageResponseHeaders = content ? {} : await authorizedStorageHeaders(storageId);
+			if (!storageResponseHeaders) {
+				res.writeHead(423, {'Cache-Control': 'no-store', 'Cross-Origin-Resource-Policy': 'cross-origin'});
+				return res.stream.end();
 			}
 
 			dataPath = this.prepareContentStoragePathResponse(res, dataPath, content);
@@ -1550,8 +1530,10 @@ function getModule(app: IGeesomeApp) {
 
 		async writeGatewayFileHeaders(req, res, dataPath, content, fileStat, storageHeaders, head: boolean) {
 			const fileId = fileStat.cid && ipfsHelper.cidToIpfsHash(fileStat.cid);
-			if (fileId) {
+			if (fileId && (fileId !== dataPath || fileId !== content?.storageId)) {
+				const done = startGatewayTimer('fileMetadata');
 				content = await app.ms.database.getSharedStorageMetadataByStorageId(fileId, {includePreviews: true});
+				done();
 			}
 			const preview = head && this.isContentPreviewStoragePath(content, dataPath);
 			const headers = await this.getIpfsHashHeadersObj(content, dataPath, fileStat.size, preview, storageHeaders);
@@ -1612,12 +1594,14 @@ function getModule(app: IGeesomeApp) {
 		}
 
 		async getSharedStorageMetadataForPath(dataPath) {
+			const done = startGatewayTimer('metadata');
 			let storageId = dataPath;
 			let content = await app.ms.database.getSharedStorageMetadataByStorageId(storageId, {includePreviews: true});
 			if (!content && dataPath.split('/').length > 1) {
 				storageId = dataPath.split('/')[0];
 				content = await app.ms.database.getSharedStorageMetadataByStorageId(storageId, {includePreviews: true});
 			}
+			done();
 			return {storageId, content};
 		}
 

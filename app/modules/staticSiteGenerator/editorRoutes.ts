@@ -1,4 +1,11 @@
+import {createHash} from 'node:crypto';
 import {Buffer} from 'node:buffer';
+
+export const localUrl = /url\(\s*(['"]?)([a-z0-9.-]+)\1\s*\)/gi;
+
+export function styleSource(css: string) {
+    return "'sha256-" + createHash('sha256').update(css).digest('base64') + "'";
+}
 
 // Keys are decoded site paths, not filesystem paths or arbitrary URLs.
 export function isPagePath(path: string) {
@@ -43,7 +50,17 @@ export function directoryPages(files: Record<string,string>, routes: Map<string,
             const output = name + 'index.html';
             if (Object.hasOwn(result, output)) throw Error('duplicate_site_route');
             const root = '../'.repeat(name.split('/').length - 1);
-            const html = files[file].replace(/ (href|src)="((?:media\/)?[a-z0-9.-]+)"/g, (original, attr, url) => {
+            // Validated CSS cannot contain angle brackets. Keep the entire inline head
+            // outside attribute rewriting, even when a CSS string looks like a link.
+            const source = files[file];
+            const end = source.indexOf('</style>');
+            let head = '';
+            if (end >= 0) {
+                const start = source.indexOf('<style>') + '<style>'.length;
+                const css = source.slice(start, end).replace(localUrl, (_, quote, asset) => `url(${quote}${root}${asset}${quote})`);
+                head = source.slice(0, start).replace(/style-src 'sha256-[^']+'/, 'style-src ' + styleSource(css)) + css;
+            }
+            const html = head + source.slice(Math.max(0, end)).replace(/ (href|src)="((?:media\/)?[a-z0-9.-]+)"/g, (original, attr, url) => {
                 const target = paths.get(url)?.[0];
                 if (target !== undefined) return ' ' + attr + '="' + (root + encodeURI(target) || './') + '"';
                 if (!url.startsWith('media/') && !/\.(?:css|png|jpe?g|webp)$/.test(url)) return original;
