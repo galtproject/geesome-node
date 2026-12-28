@@ -303,9 +303,9 @@ privileged endpoints or prior untrusted owners. Do not infer independence from t
 
 1. **P1** Use one managed-publication check after publishedSite. Require matching positive published
    editor directory for this user and site, feed composition, no latestPosts and current binding.
-2. **P2** Separate managed delivery from explicit independent owner privileges. Consider a single
-   shared/managed/independent binding mode. No implicit owner approval, including on sibling hosts.
-3. **P3** Select managed by default at new operator binding of eligible hosts. Reuse existing nginx
+2. **P2** Separate managed delivery from explicit independent owner privileges. Add a default-false
+   managedOrigin capability to the binding. Keep independentOrigin as the explicit owner prerequisite. No implicit owner approval, including on sibling hosts.
+3. **P3** Select managed at bind time with an explicit dedicated-host opt-in. Existing bind calls stay shared. Reuse existing nginx
    markers, viewer hash, page ETags and versioned image TTL. No new request query, UI or service.
 4. **P4** Preserve existing shared and independent bindings and approvals. Provide explicit forced
    shared mode and rollback. Handle rebind and ownership changes without carrying over approval.
@@ -315,3 +315,9 @@ privileged endpoints or prior untrusted owners. Do not infer independence from t
    owner denial, feed, raw gateway, GET/HEAD, 304, range, rollback, migration and document parity.
 6. **P6** Rehearse switching an existing Zeligen binding locally. Provide an operator runbook for the
    actual switch after merge, deployment, hostname review and explicit go-ahead. No live changes here.
+
+Review decision. The old false value is also an explicit denial. A separate boolean avoids replacing
+a live column, rewriting approvals or maintaining another registry. Keep CLI modes exclusive. Both
+managed and disable transitions clear owner approval. Do not silently downgrade an independent host
+or reassign it to another publisher. A managed-only host must fall back to opaque delivery on any
+editor mismatch. Keep the existing independent contract. Test populated upgrades and downgrades.
