@@ -30,7 +30,7 @@ describe('managed site directory URLs', () => {
 
     it('rejects unsafe paths, reserved roots, conflicting outputs and invalid targets', () => {
         for (const path of ['/', '/..', '/../a', '/a/.', '/a//b', '/a/%2F', '/a\\b', '//a', '/app.js',
-            '/media/a','/style.css/x','/api/x','/feed','/feed/x','/tag/<a>', '/tag/q?', '/a/b/c/d/e']) {
+            '/media/a','/style.css/x','/api/x','/feed','/feed/x','/feed/2','/feed/post/42','/tag/<a>', '/tag/q?', '/a/b/c/d/e']) {
             assert.throws(()=>routes({[path]:'one.html'}),/invalid_site_route/,path);
         }
         for(const target of ['../foo.html', 'index.html', 1, 'script.js']) {
@@ -46,10 +46,13 @@ describe('managed directory delivery', () => {
     async function setup() {
         const site = {id: 5, options: JSON.stringify({composition: {feedPath:'feed',directoryContentId:7}})};
         const draft = {directoryContentId:7};
+        const directories = ['/tag/How to', '/about', '/feed', '/feed/2', '/feed/post/42', '/feed/0', '/feed/assets'];
         const app:any = {checkModules() {},ms: {
             api:new Proxy({}, {get:()=>()=>null}),
             storage:{getFileStat:async path=> {
-                if (path === cid + '/tag/How to/index.html' || path === cid + '/about/index.html') return {size:42};
+                if (directories.some(dir => path === cid + dir + '/index.html')) {
+                    return {size:42};
+                }
                 throw Error('not found');
             }}
         }};
@@ -71,18 +74,38 @@ describe('managed directory delivery', () => {
         site.options = JSON.stringify({composition:{feedPath:'blog',directoryContentId:7}});
         assert.equal(await ssg.managedDirectoryPath(cid,'/about'),undefined);
     });
-    it('redirects GET and HEAD within the current mount and preserves queries', async()=>{
+    it('only resolves existing feed directories for the configured composition', async () => {
+        const {ssg, site, content} = await setup();
+        assert.equal(await ssg.managedDirectoryPath(cid, '/feed'), '/feed/');
+        for (const path of ['/feed/', '/feed/3', '/feed/post/43', '/feed/0', '/feed/assets',
+            '/feed/index.html', '/feed%2F2', '/feed/post%2f42', '/feed/../about']) {
+            assert.equal(await content.getDataPath(cid + path, {route: '/ipfs/' + cid + path}), cid + path, path);
+        }
+        site.options = JSON.stringify({composition: {feedPath: 'blog', directoryContentId: 7}});
+        assert.equal(await ssg.managedDirectoryPath(cid, '/feed'), undefined);
+    });
+
+    it('redirects GET and HEAD within the current mount and preserves queries', async () => {
         const {content} = await setup();
-        for (const method of ['getFileStreamForApiRequest','getContentHead']) {
-            let ended=false;
-            await content[method]({route:'/ipns/example/tag/How%20to?ref=one',headers:{}},{
-                writeHead(status,headers) {
-                    assert.equal(status,308);
-                    assert.equal(headers.Location,'./How%20to/?ref=one');
-                },
-                stream:{end(){ended=true;}}
-            },cid+'/tag/How%20to');
-            assert(ended);
+        for (const method of ['getFileStreamForApiRequest', 'getContentHead']) {
+            for (const mount of ['/ipns/example', '/ipfs/' + cid, '/content-data/' + cid]) {
+                for (const [path, location, query = '?ref=one&next=a%2Fb'] of [
+                    ['/tag/How%20to', './How%20to/'], ['/feed', './feed/', ''], ['/feed', './feed/'],
+                    ['/feed/2', './2/'], ['/feed/post/42', './42/']
+                ]) {
+                    const route = mount + path + query;
+                    let redirect;
+                    let ended = false;
+                    await content[method]({route, headers: {}}, {
+                        writeHead(status, headers) {
+                            redirect = [status, headers.Location];
+                        },
+                        stream: {end() { ended = true; }}
+                    }, cid + path);
+                    assert.deepEqual(redirect, [308, location + query], route);
+                    assert(ended, route);
+                }
+            }
         }
     });
 });

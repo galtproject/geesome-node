@@ -453,7 +453,15 @@ export async function getModule(app: IGeesomeApp, models) {
             if (raw.endsWith('/') && !raw.includes('%')) return;
             let path: string;
             try { path = decodeURIComponent(raw.replace(/\/$/, '')); } catch { return; }
-            if (!isPagePath(path) || /%2f/i.test(raw)) return;
+            if (/%2f/i.test(raw)) {
+                return;
+            }
+            if (path === '/feed' || path.startsWith('/feed/')) {
+                return await this.isComposedDirectoryPath(storageId, path) ? path + '/' : undefined;
+            }
+            if (!isPagePath(path)) {
+                return;
+            }
             const site = await this.getStaticSiteByStorageId(storageId);
             const composition = parseStoredStaticSiteOptions(site).composition;
             if (composition?.feedPath !== 'feed') return;
