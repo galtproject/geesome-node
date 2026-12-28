@@ -13,3 +13,17 @@ Start at geesome-node dev 55e665c3 after #1784. Goal is to preserve the existing
 ## Review decisions
 
 A, B and C run independently. D prepares checks in parallel, then gates the integrated candidate. Only A performs the compatible revision update with a fresh backup, owner check, guarded revision and one publication. A leaves the old indexing flag and domain intact. B owns opt-in generator contracts for article markup and metadata, C owns all isolated host settings and explicit operator mappings. Coordinator prepares the private candidate theme and stitches the results. No external publication of new generator features before merge and upgrade. Retain the link to Vimeo. Do not introduce executable theme code or a new CMS schema to accommodate exceptional links.
+
+## Execution record
+
+Four sessions completed independent workstreams with the coordinator responsible for integration. Operator IDs, backups, audit snapshots, theme, redirect data and acceptance scripts stay outside the repository.
+
+- P1. The single publisher reconciled a fresh snapshot, verified two restored originals by SHA-256 and published revision 9 with the existing theme. The public IPNS binding served 102 matching HTML files, both restored originals and their two previews. The separate feed passed a response and binding check. The staging noindex policy remains in effect.
+- P2 and P3. Reused the article fields, image viewer, Markdown parser, directory routing and creator social headers. A real-data export using local storage and queue doubles produced 20 article covers, 97 distinct canonical URLs for 102 paths, 92 social images, favicon, robots and sitemap. Re-exporting the existing theme gave identical files. Theme data refers to block positions. Revalidate it after editing or reordering blocks.
+- P4. Tested the optional generated isolated-host profile locally against 101 slashless paths and 906 historical image addresses, including queries and alternate encodings. Checked page and resource bytes against the candidate. Keep the default profile on unrelated deployments.
+- P5. Restored image destinations in the candidate. The first CV fragment test exposed a grid layout shift. Nesting the alias within the original block fixed both viewports. Confirmed the historical target and the current in-page link. Keep Vimeo as a link and preserve the sandbox. Legacy gallery spacing, paragraph formatting and the CV presentation can differ.
+- P6. Independent local acceptance passed 204 browser loads at 390 and 1440 pixels, 14 flows, 795 original files, link and metadata checks. External URLs were compared offline. Targeted Node and importer tests passed, including retention against local PostgreSQL. Ran isolated nginx and Chrome checks. Existing project-wide type errors remain. Full application Docker integration was outside this run.
+
+## Deployment gate
+
+Merge and upgrade the node before applying the private theme. Back up the current document and binding again, reconcile any edits, preview and publish once with revision protection. If the request times out, reconcile the operation and binding first. Verify IPNS paths, feed and discovery files on the upgraded node. Rollback uses the saved document and theme as a new guarded revision. Keep production host changes, TLS, DNS and indexing as a separate P7 decision.
