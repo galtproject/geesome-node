@@ -110,6 +110,22 @@ if [[ -n ${SITES_EXPORT:-} ]]; then
     read -r || true
     exit 0
 fi
+# Fresh sync and bind, then upgrade the same populated table from its previous schema.
+node --import tsx --input-type=module <<'JS'
+import assert from 'node:assert/strict';
+import {Sequelize} from 'sequelize';
+import config from './app/modules/database/config.ts';
+import migration from './app/modules/staticSiteGenerator/migrations/20261228000000-independent-origin.cjs';
+const db = new Sequelize(config);
+const schema = db.getQueryInterface();
+const defaults = async () => assert.deepEqual((await db.query('SELECT "independentOrigin" FROM "siteDomains"'))[0],
+    [{independentOrigin:false}, {independentOrigin:false}]);
+await defaults();
+await migration.down(schema);
+await migration.up(schema);
+await defaults();
+await db.close();
+JS
 for invalid in '*.test' 'a..test' 'x:80' 'x;return.test' 'isolated.test' 'third.test'; do
     if operator bind "$invalid" 2 >"$directory/out" 2>&1; then
         exit 1
@@ -155,6 +171,68 @@ request 304 / -H "$condition"
 if header Content-Security-Policy; then
     exit 1
 fi
+reject_operator() {
+    if operator "$@" >"$directory/out" 2>&1; then
+        echo "Unexpected success: $*" >&2
+        exit 1
+    fi
+}
+reject_operator enable-origin isolated.test 2
+reject_operator enable-origin unknown.test 1
+reject_operator enable-origin isolated.test
+request 200 /feed/
+feedTag=$(header 'ETag:')
+request 200 /style.css
+assetTag=$(header 'ETag:')
+for mode in enable-origin disable-origin; do
+    operator "$mode" isolated.test 1
+    reject_operator disable-origin isolated.test 2
+    for method in --get --head; do
+        request 200 / "$method" -H "$condition"
+        if [[ $method == --get ]]; then
+            next=$(header 'ETag:' | cut -d' ' -f2)
+            test "$condition" != "If-None-Match: $next"
+            grep -qx one "$directory/body"
+        else
+            header "ETag: $next"
+        fi
+        header "script-src 'sha256-$hash'"
+        header 'Cache-Control: private, no-cache'
+        if [[ $mode == enable-origin ]]; then
+            header allow-same-origin
+        else
+            test "$next" = "$etag"
+            if header allow-same-origin; then
+                exit 1
+            fi
+        fi
+        curl --noproxy '*' -fsS "$method" -D "$directory/headers" -o /dev/null "http://127.0.0.1:$PORT/_sites/isolated.test/"
+        header 'Content-Security-Policy: sandbox allow-scripts allow-downloads allow-popups allow-popups-to-escape-sandbox'
+        if header allow-same-origin; then
+            exit 1
+        fi
+        request 304 / "$method" -H "If-None-Match: $next"
+        header "ETag: $next"
+        if header Content-Security-Policy; then
+            exit 1
+        fi
+    done
+    condition="If-None-Match: $next"
+    request 200 /feed/ -H 'X-Geesome-Site-Kind: independent-page'
+    header "$feedTag"
+    header "script-src 'none'"
+    request 304 /feed/ -H "If-None-Match: ${feedTag#* }"
+    if header Content-Security-Policy; then
+        exit 1
+    fi
+    request 200 /style.css
+    header "$assetTag"
+    domain=second.test request 200 / -H 'X-Geesome-Site-Kind: independent-page'
+    header "sandbox allow-scripts allow-popups"
+    request 206 / -H 'Range: bytes=1-2'
+    header "sandbox; default-src 'none'"
+done
+operator enable-origin isolated.test 1
 request 206 / -H 'Range: bytes=1-2'
 header "sandbox; default-src 'none'"
 grep -qx ne "$directory/body"
@@ -192,7 +270,7 @@ for uri in /robots.txt /sitemap.xml /favicon.ico /media/1.png /style.css /feed/s
     request 200 "$uri"
 done
 for uri in /missing-kind/ /wrong-type/ /unknown-kind/; do
-    request 200 "$uri" -H 'X-Geesome-Site-Kind: page'
+    request 200 "$uri" -H 'X-Geesome-Site-Kind: independent-page'
     header "sandbox; default-src 'none'"
 done
 request 404 /unexpected-redirect/
@@ -230,6 +308,8 @@ request 421 / -H 'If-None-Match: *'
 request 421 "/New/$name"
 sql -c 'UPDATE groups SET "isPublic"=true, "creatorId"=2 WHERE id=11; UPDATE accounts SET "userId"=2 WHERE "groupId"=11'
 request 421 / -I -H 'If-None-Match: *'
+reject_operator enable-origin isolated.test 1
+operator disable-origin isolated.test 1
 sql -c 'UPDATE groups SET "creatorId"=1 WHERE id=11; UPDATE accounts SET "userId"=1 WHERE "groupId"=11; UPDATE "staticSites" SET "userId"=2 WHERE id=1'
 request 421 /
 sql -c 'UPDATE "staticSites" SET "userId"=1 WHERE id=1; UPDATE "staticIdBindings" SET "isActive"=false'
@@ -242,14 +322,20 @@ UPDATE accounts SET "staticId"='rotated' WHERE "groupId"=11;
 UPDATE "staticIdBindings" SET "staticId"='rotated' WHERE "staticId"='k51fixture1';
 SQL
 request 421 /
+reject_operator enable-origin isolated.test 1
 operator revoke isolated.test
 operator bind isolated.test 1
 request 200 /
+operator enable-origin isolated.test 1
+request 200 /
+header allow-same-origin
+independent=$(header 'ETag:' | cut -d' ' -f2)
 operator revoke isolated.test
 request 421 / -H 'If-None-Match: *'
 domain=second.test request 200 /
 operator bind isolated.test 1
-request 200 /
+request 200 / -H "If-None-Match: $independent"
+header 'sandbox allow-scripts allow-popups'
 compose stop -t 1 ipfs
 request 503 / -H 'If-None-Match: *'
 sql -c 'ALTER TABLE "siteDomains" RENAME TO unavailable'

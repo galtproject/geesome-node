@@ -1547,7 +1547,9 @@ function getModule(app: IGeesomeApp) {
 			if (storageHeaders['cache-control'] === 'no-cache') {
 				// The resolved path includes the immutable root CID and distinguishes sibling files.
 				const validator = fileId || createHash('sha256').update(dataPath).digest('hex');
-				headers.ETag = `"${validator}"`;
+				// A 304 retains the cached CSP. Force a new document on either policy transition.
+				const suffix = storageHeaders['X-Geesome-Site-Kind'] === 'independent-page' ? '-independent' : '';
+				headers.ETag = `"${validator}${suffix}"`;
 				const condition = req.headers?.['if-none-match'];
 				if (!req.headers?.range && typeof condition === 'string' && (condition.trim() === '*'
 					|| condition.split(',').some(tag => tag.trim().replace(/^W\//, '') === headers.ETag))) {

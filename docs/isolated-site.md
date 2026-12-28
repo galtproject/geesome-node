@@ -42,7 +42,7 @@ Run `bash bash/test-sites.sh` with Node 22, installed dependencies and Docker De
 
 ## Optional shared listener for published sites
 
-Review domain control, site ID, site owner, group creator, managed key and the published directory before binding. Use a separate hostname for each reviewed publication. Keep the listener on loopback. The edge must validate TLS and the requested hostname together and pass Host unchanged. Reject untrusted authorities there. All shared pages use opaque sandboxing. The separate single-owner profile above remains the only stable-origin option.
+Review domain control, site ID, site owner, group creator, managed key and the published directory before binding. Use a separate hostname for each reviewed publication. Keep the listener on loopback. The edge must validate TLS and the requested hostname together and pass Host unchanged. Reject untrusted authorities there. All bindings start with opaque sandboxing, including new bindings after revocation.
 
 Use the same Compose project, image and environment as the intended web service. Start web with the static site generator enabled so normal model sync creates siteDomains. The local operator command uses web's DATABASE_* settings. It accepts a lowercase ASCII DNS hostname and a positive site ID. Each domain, site and key must be unique. Check the printed identity and revoke immediately on discrepancies. Listing returns pins, including entries that are currently ineligible.
 
@@ -64,7 +64,29 @@ The proxy sends the validated hostname and original escaped path to fixed upstre
 
 [editorRoutes.ts](../app/modules/staticSiteGenerator/editorRoutes.ts) classifies the path once. The same page rules apply to generated aliases and domain reads. Existing pages such as `/images/gallery`, `/v1/help` and `/img` can resolve inside the approved CID. These paths never dispatch to an API or another gateway. The roots `api`, `ipfs`, `ipns`, `feed` and `media` are reserved for page generation. Only supported feed and media paths, root assets and discovery files are exposed alongside pages. Old image URLs such as `/images/1.png` remain unavailable. Page escapes are limited to spaces and parentheses.
 
-Update web and sites together. The backend sets `X-Geesome-Site-Kind` on authorized reads. nginx hides it and upstream Location. Only a directory marker with status 418 triggers a local redirect. The shared listener checks kind, status and MIME before applying the viewer hash, script-free feed policy or anonymous font access. A validated document 304 retains the cached CSP. Missing or unknown markers and unexpected responses get the restrictive sandbox. The listener always keeps an opaque origin and private revalidation.
+Update web and sites together. The backend sets `X-Geesome-Site-Kind` on authorized reads. nginx hides it and upstream Location. Only a directory marker with status 418 triggers a local redirect. The shared listener checks kind, status and MIME before applying the viewer hash, script-free feed policy or anonymous font access. A validated document 304 retains the cached CSP. Missing or unknown markers and unexpected responses get the restrictive sandbox. All modes keep private revalidation.
+
+### Independent origin for managed pages
+
+Upgrade web and sites together with the edge closed. Normal startup runs model sync and `npm run migrate-all-database`. The static site generator migration adds `siteDomains.independentOrigin` with default false to existing tables. Model sync alone only handles fresh tables. Verify the pins and flag with `list` before opening traffic.
+
+Leave shared hosts and sibling subdomains of services in the default mode. Before enabling, verify current domain control, exclusive ownership of the entire registrable domain and site, and that no privileged app, shared cookie, previous browser storage or service worker can affect it. Check aliases and redirects. Require HTTPS with matching SNI and Host at the outer edge, no credentials or internal endpoints and no alternative upstream on that origin. Review the published editor files, meta CSP, viewer and publisher as for the standalone profile. DNS, SEO fields and a valid binding cannot establish independence.
+
+For an existing reviewed binding, compare the listed site ID, user, group, creator and key with the expected identity. Substitute the reviewed hostname and expected numeric site ID below. The operator performs the external checks. Enabling locks and rechecks the current eligible publication and pin in one transaction.
+
+```sh
+bash bash/docker-compose.sh exec -T web node --import tsx bash/sites.ts enable-origin one.test 1
+```
+
+Only an authorized managed page marked `independent-page` with 200 and HTML MIME at the sites listener gains `allow-same-origin`. The pinned viewer and all other sandbox restrictions remain. The feed, assets and direct backend keep their existing policies. Test GET and HEAD with the previous page ETag after each switch, even on an unchanged CID. Expect 200 with a new ETag and CSP, then 304 with the new validator. Check a warmed browser and purge intermediary caches. Feed and asset ETags stay unchanged.
+
+To return to shared mode, disable before downgrading either service. This works even if the publication is unavailable and requires the expected site ID.
+
+```sh
+bash bash/docker-compose.sh exec -T web node --import tsx bash/sites.ts disable-origin one.test 1
+```
+
+On loss of control, block traffic and revoke immediately. Browser state can survive withdrawal. Reserve the origin and never reassign it to another tenant.
 
 ### Migration and rollback
 

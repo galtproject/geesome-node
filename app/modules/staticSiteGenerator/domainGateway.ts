@@ -37,7 +37,8 @@ export async function serveDomain(app: IGeesomeApp, req, res) {
             res.writeHead(418, {'Cache-Control': 'no-store', 'X-Geesome-Site-Kind': 'directory'});
             return res.stream.end();
         }
-        const context = {publication: {storageId, options, kind}};
+        const context = {publication: {storageId, options,
+            kind: kind === 'page' && publication.independentOrigin === true ? 'independent-page' as const : kind}};
         const dataPath = storageId + path + (directory ? '/' : '');
         if (req.stream.method === 'HEAD') {
             return await app.ms.content.getContentHead(req, res, dataPath, context);

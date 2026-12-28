@@ -2,10 +2,12 @@ import {Sequelize, QueryTypes} from 'sequelize';
 import {publishedSite, validDomain} from '../app/modules/staticSiteGenerator/domains.js';
 
 const [command, domain, id, ...extra] = process.argv.slice(2);
-const bind = command === 'bind' && validDomain(domain) && /^[1-9]\d*$/.test(id) && Number(id) <= 2147483647;
+const validSite = validDomain(domain) && /^[1-9]\d*$/.test(id) && Number(id) <= 2147483647;
+const bind = validSite && command === 'bind';
+const origin = validSite && (command === 'enable-origin' || command === 'disable-origin');
 const revoke = command === 'revoke' && validDomain(domain) && id === undefined;
-if (extra.length || !(bind || revoke || (command === 'list' && domain === undefined))) {
-    throw Error('Usage: node --import tsx bash/sites.ts bind DOMAIN SITE_ID | revoke DOMAIN | list');
+if (extra.length || !(bind || origin || revoke || (command === 'list' && domain === undefined))) {
+    throw Error('Usage: node --import tsx bash/sites.ts bind DOMAIN SITE_ID | enable-origin DOMAIN SITE_ID | disable-origin DOMAIN SITE_ID | revoke DOMAIN | list');
 }
 const {DATABASE_HOST: host, DATABASE_PORT: port, DATABASE_USER: user,
     DATABASE_PASSWORD: password, DATABASE_NAME: database} = process.env;
@@ -25,6 +27,26 @@ try {
         await db.query(`INSERT INTO "siteDomains" (domain, "staticSiteId", "staticId", "userId", "groupId", "creatorId")
             VALUES ($domain, $staticSiteId, $staticId, $userId, $groupId, $creatorId)`, {bind: identity});
         console.log(identity);
+    } else if (origin) {
+        const enable = command === 'enable-origin';
+        const updated = await db.transaction(async transaction => {
+            // Lock the checked binding and publication until approval commits.
+            // Withdrawal remains possible even for an unavailable publication.
+            if (enable) {
+                const current = await publishedSite(db, {domain}, transaction);
+                if (current?.staticSiteId !== Number(id)) {
+                    throw Error('Unavailable publication or unexpected site ID');
+                }
+            }
+            const [rows] = await db.query(`UPDATE "siteDomains" SET "independentOrigin" = $enable
+                WHERE domain = $domain AND "staticSiteId" = $id RETURNING *`,
+                {bind: {domain, id: Number(id), enable}, transaction});
+            if (!rows.length) {
+                throw Error('Unknown domain or unexpected site ID');
+            }
+            return rows;
+        });
+        console.table(updated);
     } else if (revoke) {
         const [deleted] = await db.query('DELETE FROM "siteDomains" WHERE domain = $domain RETURNING domain', {bind: {domain}});
         if (!deleted.length) {
