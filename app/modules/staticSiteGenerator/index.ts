@@ -1,4 +1,4 @@
-import {isPagePath} from './editorRoutes.js';
+import {feedDirectoryRoot, isPagePath} from './editorRoutes.js';
 import fs from 'fs';
 import {randomUUID} from 'node:crypto';
 import {Op} from 'sequelize';
@@ -462,7 +462,7 @@ export async function getModule(app: IGeesomeApp, models) {
 
         // A domain may request /art without the slash. IPFS links include the slash
         // so relative assets also resolve below an arbitrary gateway prefix.
-        async managedDirectoryPath(storageId: string, raw: string, published = false) {
+        async managedDirectoryPath(storageId: string, raw: string) {
             if (raw.endsWith('/') && !raw.includes('%')) return;
             let path: string;
             try { path = decodeURIComponent(raw.replace(/\/$/, '')); } catch { return; }
@@ -470,15 +470,11 @@ export async function getModule(app: IGeesomeApp, models) {
                 return;
             }
             if (path === '/feed' || path.startsWith('/feed/')) {
-                return await this.isComposedDirectoryPath(storageId, path, published) ? path + '/' : undefined;
+                return await this.isComposedDirectoryPath(storageId, path) ? path + '/' : undefined;
             }
             // Generated root files cannot contain a directory index. Keep dotted page slugs valid.
             if (path === '/robots.txt' || path === '/sitemap.xml' || path === '/favicon.ico' || !isPagePath(path)) {
                 return;
-            }
-            // Domain resolution already checked the published composition, independent of draft edits.
-            if (published) {
-                return await this.hasDirectoryIndex(storageId, path) ? path + '/' : undefined;
             }
             const site = await this.getStaticSiteByStorageId(storageId);
             const composition = parseStoredStaticSiteOptions(site).composition;
@@ -488,20 +484,19 @@ export async function getModule(app: IGeesomeApp, models) {
             if (await this.hasDirectoryIndex(storageId, path)) return path + '/';
         }
 
-        async isComposedDirectoryPath(storageId: string, path: string, published = false) {
-            const match = /^\/([a-z0-9-]+)(?:\/(?:[1-9][0-9]*|post\/[1-9][0-9]*))?$/.exec(path);
-            if (!match) {
+        async isComposedDirectoryPath(storageId: string, path: string) {
+            const root = feedDirectoryRoot(path);
+            if (!root) {
                 return false;
             }
-            const feedPath = published ? 'feed'
-                : parseStoredStaticSiteOptions(await this.getStaticSiteByStorageId(storageId)).composition?.feedPath;
-            if (feedPath !== match[1]) {
+            const feedPath = parseStoredStaticSiteOptions(await this.getStaticSiteByStorageId(storageId)).composition?.feedPath;
+            if (feedPath !== root) {
                 return false;
             }
             return this.hasDirectoryIndex(storageId, path);
         }
 
-        private hasDirectoryIndex(storageId: string, path: string) {
+        hasDirectoryIndex(storageId: string, path: string) {
             // A missing alias is normal. The default storage retry timer can
             // launch another rejected stat after the first rejection was handled.
             return app.ms.storage.getFileStat(`${storageId}${path}/index.html`, {attempts: 0, attemptTimeout: 0}).then(Boolean).catch(error => {

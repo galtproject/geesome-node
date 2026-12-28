@@ -1,21 +1,6 @@
 import type {IGeesomeApp} from '../../interface.js';
-import {isPagePath} from './editorRoutes.js';
+import {managedRoute} from './editorRoutes.js';
 import {publishedSite, validDomain} from './domains.js';
-
-function classify(raw: string) {
-    if (raw === '/' || /^\/(?:robots\.txt|sitemap\.xml|favicon\.ico|style\.css|[a-z0-9-]+\.(?:png|jpe?g|webp|ttf|woff2|svg))$/.test(raw)
-        || /^\/media\/[1-9][0-9]*(?:\.(?:400|1024))?\.(?:png|jpe?g|gif|webp|avif)$/.test(raw)
-        || /^\/feed\/(?:[A-Za-z0-9][A-Za-z0-9_.-]*\/)*[A-Za-z0-9][A-Za-z0-9_.-]*\.[a-z0-9]+$/.test(raw)) {
-        return raw;
-    }
-    if (/%(?!2[089])|^\/(?:v1|content-data|img|images)(?:\/|$)/i.test(raw)) {
-        return;
-    }
-    const path = decodeURIComponent(raw).replace(/\/$/, '');
-    if (isPagePath(path) || /^\/feed(?:\/(?:[1-9][0-9]*|post\/[1-9][0-9]*))?$/.test(path)) {
-        return path + '/';
-    }
-}
 
 // Anonymous public read only. The literal path selects a registry entry. No
 // credentials, proxy headers, DNS lookups, IPNS resolution or query parameters.
@@ -30,11 +15,11 @@ export async function serveDomain(app: IGeesomeApp, req, res) {
             return fail(421);
         }
         const raw = match[2];
-        const path = classify(raw);
-        if (!path) {
+        const route = managedRoute(raw);
+        if (!route) {
             return fail(404);
         }
-        if (!app.ms.staticSiteGenerator?.managedDirectoryPath) {
+        if (!app.ms.staticSiteGenerator?.hasDirectoryIndex) {
             return fail(503);
         }
         const publication = await publishedSite(app.ms.database.sequelize, {domain: match[1]});
@@ -42,16 +27,22 @@ export async function serveDomain(app: IGeesomeApp, req, res) {
             return fail(421);
         }
         const {storageId, options} = publication;
-        if (path.endsWith('/') && !raw.endsWith('/')) {
-            const directory = await app.ms.staticSiteGenerator.managedDirectoryPath(storageId, raw, true);
-            // Private proxy signal. nginx supplies its own validated relative Location.
-            return fail(directory === path ? 418 : 404);
+        const {kind, path} = route;
+        const directory = kind === 'page' || kind === 'feed';
+        if (directory && !raw.endsWith('/')) {
+            if (!await app.ms.staticSiteGenerator.hasDirectoryIndex(storageId, path)) {
+                return fail(404);
+            }
+            // Only nginx knows the original query and constructs Location.
+            res.writeHead(418, {'Cache-Control': 'no-store', 'X-Geesome-Site-Kind': 'directory'});
+            return res.stream.end();
         }
-        const context = {publication: {storageId, options}};
+        const context = {publication: {storageId, options, kind}};
+        const dataPath = storageId + path + (directory ? '/' : '');
         if (req.stream.method === 'HEAD') {
-            return await app.ms.content.getContentHead(req, res, storageId + path, context);
+            return await app.ms.content.getContentHead(req, res, dataPath, context);
         }
-        return await app.ms.content.getFileStreamForApiRequest(req, res, storageId + path, context);
+        return await app.ms.content.getFileStreamForApiRequest(req, res, dataPath, context);
     } catch (error) {
         if (res.stream.headersSent) {
             return res.stream.destroy();

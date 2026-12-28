@@ -433,7 +433,7 @@ export default (app: IGeesomeApp, contentModule: IGeesomeContentModule) => {
      * @apiName ManagedSiteHead
      * @apiGroup ContentData
      * @apiParam {String} domain Approved lowercase hostname.
-     * @apiDescription Anonymous gateway headers for a published path, with the same checks as GET.
+     * @apiDescription Anonymous gateway headers for a published path, with the same checks and internal X-Geesome-Site-Kind response marker as GET.
      * @apiSuccessExample {String} Response
      *     HTTP/1.1 200 OK
      *     Cache-Control: no-cache
@@ -447,7 +447,7 @@ export default (app: IGeesomeApp, contentModule: IGeesomeContentModule) => {
      * @apiName ManagedSiteContent
      * @apiGroup ContentData
      * @apiParam {String} domain Approved lowercase hostname.
-     * @apiDescription Anonymous read of the current public site. The sites proxy converts confirmed directory signals to local redirects.
+     * @apiDescription Anonymous read of the current public site. The sites proxy hides the internal X-Geesome-Site-Kind response header and converts only confirmed directory signals (418 with kind directory) to local redirects.
      * @apiHeader {String} [If-None-Match] Revalidate the published file (304).
      * @apiHeader {String} [Range] Request a byte range (206).
      * @apiSuccessExample {String} Response

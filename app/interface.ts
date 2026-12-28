@@ -7,6 +7,7 @@
  * [Basic Agreement](ipfs/QmaCiXUmSrP16Gz8Jdzq6AJESY1EAANmmwha15uR3c1bsS)).
  */
 
+import type {ManagedRouteKind} from "./modules/staticSiteGenerator/editorRoutes.js";
 import type IGeesomeGoogleAuthorizationModule from './modules/googleAuthorization/interface.js';
 import type IGeesomePaymentsModule from './modules/payments/interface.js';
 import type IGeesomeMembershipModule from './modules/membership/interface.js';
@@ -46,7 +47,7 @@ type PostHookArguments = [userId: number, postId: number];
 
 // Created for a single storage authorization and the corresponding header hooks.
 export type StorageReadContext = {
-  publication?: {storageId: string; options: string};
+  publication?: {storageId: string; options: string; kind: ManagedRouteKind};
   siteHeaders?: {storageId: string; headers: Record<string, string>};
 };
 

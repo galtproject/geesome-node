@@ -48,9 +48,26 @@ for (const name of ['getContentHead','getFileStreamForApiRequest']) {
     const handler = app.ms.content[name].bind(app.ms.content);
     app.ms.content[name] = (req, res, ...args) => {
         if ((name === 'getContentHead') !== (req.stream.method === 'HEAD') || req.route.includes('?')
-            || ['cookie','authorization','proxy-authorization','forwarded','x-forwarded-host','x-forwarded-for']
+            || ['x-geesome-site-kind','cookie','authorization','proxy-authorization','forwarded','x-forwarded-host','x-forwarded-for']
                 .some(header => req.headers[header])) {
             throw Error('Unexpected proxy input or method dispatch');
+        }
+        // Exercise the proxy fallback even with the former CSP/cache markers.
+        if (!process.env.SITES_EXPORT && req.route === '/_sites/isolated.test/unexpected-redirect/') {
+            res.writeHead(418, {Location:'https://other.test/'});
+            return res.stream.end();
+        }
+        const fixture = /^\/_sites\/isolated\.test\/(missing-kind|unknown-kind|wrong-type)\/$/.exec(req.route)?.[1];
+        if (!process.env.SITES_EXPORT && fixture) {
+            if (fixture !== 'missing-kind') {
+                res.setHeader('X-Geesome-Site-Kind', fixture === 'wrong-type' ? 'page' : 'unknown');
+            }
+            res.writeHead(200, {
+                'Content-Type': fixture === 'wrong-type' ? 'text/plain' : 'text/html',
+                'Cache-Control': 'no-cache',
+                'Content-Security-Policy': 'sandbox allow-scripts allow-downloads allow-popups allow-popups-to-escape-sandbox'
+            });
+            return res.stream.end();
         }
         return handler(req, res, ...args);
     };

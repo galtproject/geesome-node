@@ -45,8 +45,8 @@ services:
       - "$directory/tree:/export:ro"
 YAML
 trap cleanup EXIT
-mkdir -p "$directory/tree/"{one/Tag/How\ to\ \(A\),one/media,one/feed/post/7,two/only-second}
-for path in one "one/Tag/How to (A)" one/feed one/feed/post/7 two two/only-second; do
+mkdir -p "$directory/tree/"{one/Tag/How\ to\ \(A\),one/media,one/images/gallery,one/v1/help,one/img,one/feed/post/7,two/only-second}
+for path in one one/images/gallery one/v1/help one/img "one/Tag/How to (A)" one/feed one/feed/post/7 two two/only-second; do
     echo "$path" > "$directory/tree/$path/index.html"
 done
 for file in robots.txt sitemap.xml favicon.ico media/1.png style.css site.woff2 site.ttf feed/style.css; do
@@ -123,6 +123,10 @@ request() {
     shift 2
     status=$(curl --noproxy '*' -sS --max-time 10 --path-as-is -D "$directory/headers" -o "$directory/body" \
         -w '%{http_code}' -H "Host: ${domain:-isolated.test}" "$@" "http://$endpoint$uri")
+    if grep -qi '^X-Geesome-Site-Kind:' "$directory/headers"; then
+        echo "Internal site kind leaked for $uri" >&2
+        exit 1
+    fi
     if [[ $status != "$expected" ]]; then
         echo "Expected $expected for $uri, got $status" >&2
         cat "$directory/headers" >&2
@@ -152,6 +156,7 @@ if header Content-Security-Policy; then
     exit 1
 fi
 request 206 / -H 'Range: bytes=1-2'
+header "sandbox; default-src 'none'"
 grep -qx ne "$directory/body"
 domain=second.test request 200 / -H "$condition"
 grep -qx two "$directory/body"
@@ -170,16 +175,31 @@ for name in 'How%20to%20(A)' 'How%20to%20%28A%29'; do
     grep -Fxq 'one/Tag/How to (A)' "$directory/body"
     domain=second.test request 404 "$aliasPath"
 done
+for uri in /images/gallery /v1/help /img; do
+    request 308 "$uri?alias=1"
+    header "Location: $uri/?alias=1"
+    request 200 "$uri/"
+    grep -Fxq "one$uri" "$directory/body"
+done
 request 404 /only-second
 domain=second.test request 308 /only-second
 for uri in /feed /feed/post/7; do
     request 308 "$uri"
-    request 200 "$uri/"
+    request 200 "$uri/" -H 'X-Geesome-Site-Kind: page'
     header "script-src 'none'"
 done
 for uri in /robots.txt /sitemap.xml /favicon.ico /media/1.png /style.css /feed/style.css; do
     request 200 "$uri"
 done
+for uri in /missing-kind/ /wrong-type/ /unknown-kind/; do
+    request 200 "$uri" -H 'X-Geesome-Site-Kind: page'
+    header "sandbox; default-src 'none'"
+done
+request 404 /unexpected-redirect/
+request 200 /style.css -H 'X-Geesome-Site-Kind: font'
+if header Access-Control-Allow-Origin; then
+    exit 1
+fi
 for uri in /site.ttf /site.woff2; do
     request 200 "$uri" -H 'Origin: null'
     header 'Access-Control-Allow-Origin: *'
@@ -187,7 +207,7 @@ for uri in /site.ttf /site.woff2; do
     header 'Access-Control-Allow-Origin: *'
 done
 for uri in /draft /draft/ /api /v1/ /ipfs/abc /IpNs/abc /content-data/ /img/1.png /images/1.png \
-    /media.json /routes.json /foo/../ /feed/0 /a%2fb /a//b /_sites/second.test/; do
+    /media.json /routes.json /foo/../ /foo/../img /%69mg /img%2f /img%252f //img /img// /feed/0 /a%2fb /a//b /_sites/second.test/; do
     request 404 "$uri"
 done
 request 400 /%2e%2e/

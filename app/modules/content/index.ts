@@ -217,7 +217,11 @@ function getModule(app: IGeesomeApp) {
 			if (!storageId || typeof app.callHook !== 'function') {
 				return {};
 			}
-			return mergeStorageResponseHeaders(await app.callHook('content', 'getStorageResponseHeaders', [storageId, context]));
+			const headers = mergeStorageResponseHeaders(await app.callHook('content', 'getStorageResponseHeaders', [storageId, context]));
+			if (context.publication) {
+				headers['X-Geesome-Site-Kind'] = context.publication.kind;
+			}
+			return headers;
 		} finally {
 			done();
 		}
@@ -234,7 +238,7 @@ function getModule(app: IGeesomeApp) {
 			}
 			Object.keys(responseHeaders).forEach((name) => {
 				const value = responseHeaders[name];
-				if (isUndefined(value) || value === null) {
+				if (name.toLowerCase() === 'x-geesome-site-kind' || isUndefined(value) || value === null) {
 					return;
 				}
 				headers[name] = value;

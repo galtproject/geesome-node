@@ -15,6 +15,34 @@ export function isPagePath(path: string) {
         && !/\.(?:html?|css|js|json|png|jpe?g|webp|woff2|ttf)(?:\/|$)/i.test(path);
 }
 
+export function feedDirectoryRoot(path: string) {
+    return /^\/([a-z0-9-]+)(?:\/(?:[1-9][0-9]*|post\/[1-9][0-9]*))?$/.exec(path)?.[1];
+}
+
+export type ManagedRouteKind = 'page' | 'feed' | 'font' | 'resource';
+
+// Directory paths omit the trailing slash, including the empty root.
+export function managedRoute(raw: string): {kind: ManagedRouteKind, path: string} | undefined {
+    if (/^\/[a-z0-9-]+\.(?:ttf|woff2)$/.test(raw)) {
+        return {kind: 'font', path: raw};
+    }
+    if (/^\/(?:robots\.txt|sitemap\.xml|favicon\.ico|style\.css|[a-z0-9-]+\.(?:png|jpe?g|webp|svg))$/.test(raw)
+        || /^\/media\/[1-9][0-9]*(?:\.(?:400|1024))?\.(?:png|jpe?g|gif|webp|avif)$/.test(raw)
+        || /^\/feed\/(?:[A-Za-z0-9][A-Za-z0-9_.-]*\/)*[A-Za-z0-9][A-Za-z0-9_.-]*\.[a-z0-9]+$/.test(raw)) {
+        return {kind: 'resource', path: raw};
+    }
+    if (/%(?!2[089])/.test(raw)) {
+        return;
+    }
+    const path = decodeURIComponent(raw.replace(/\/$/, ''));
+    if (feedDirectoryRoot(path) === 'feed') {
+        return {kind: 'feed', path};
+    }
+    if (raw === '/' || isPagePath(path)) {
+        return {kind: 'page', path};
+    }
+}
+
 export function readRoutes(bytes: Buffer) {
     const data = JSON.parse(bytes.toString());
     if (!data || typeof data !== 'object' || Array.isArray(data) || Object.keys(data).length > 256) {
