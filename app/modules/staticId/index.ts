@@ -1,3 +1,4 @@
+import {startGatewayTimer} from '../content/gatewayTiming.js';
 import debug from 'debug';
 import pIteration from 'p-iteration';
 import type {Transaction} from 'sequelize';
@@ -172,6 +173,7 @@ function getModule(app: IGeesomeApp, models) {
 		}
 
 		async resolveStaticId(staticId): Promise<any> {
+			const done = startGatewayTimer('name');
 			return new Promise(async (resolve, reject) => {
 				let alreadyHandled = false;
 
@@ -219,7 +221,7 @@ function getModule(app: IGeesomeApp, models) {
 						boundAt: new Date()
 					}).catch(() => {/* already have */});
 				}
-			});
+			}).finally(done);
 		}
 
 		async getStaticIdPeers(ipnsId) {

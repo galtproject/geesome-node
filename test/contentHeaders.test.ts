@@ -37,6 +37,29 @@ describe("content headers", function () {
 			'X-Robots-Tag': 'noindex, nofollow'
 		};
 
+		it("uses one metadata lookup for a direct file with a matching stat CID", async () => {
+			const cid = ipfsHelper.ipfsHashToCid(fileId);
+			const path = ipfsHelper.cidToIpfsHash(cid);
+			const queries: string[] = [];
+			const content = await contentModule({
+				checkModules: () => null,
+				ms: {
+					api: getApiStub(),
+					database: {getSharedStorageMetadataByStorageId: async id => {
+						queries.push(id);
+						return {storageId: id, mimeType: 'text/css'};
+					}},
+					storage: {getFileStat: async () => ({cid, size: 12})}
+				}
+			} as unknown as IGeesomeApp);
+			let status;
+			await content.getContentHead({headers: {}} as any, {
+				setHeader() {}, stream: {end() {}}, writeHead(code) { status = code; }
+			} as any, path);
+			assert.equal(status, 200);
+			assert.deepEqual(queries, [path]);
+		});
+
 		async function request(method: string, condition: string, options = {}) {
 			const {allowed, exists, managed, cid, path, range} = {
 				allowed: true, exists: true, managed: true, cid: true, path: 'root/style.css', range: '', ...options
@@ -361,7 +384,7 @@ describe("content headers", function () {
 		assert.deepEqual(hookCalls, [{
 			callFromModule: "content",
 			name: "getStorageResponseHeaders",
-			args: ["site-root"]
+			args: ["site-root", {}]
 		}]);
 		assert.equal(writes.ended, true);
 	});
@@ -777,7 +800,7 @@ describe("content headers", function () {
 		assert.deepEqual(hookCalls, [{
 			callFromModule: "content",
 			name: "getStorageResponseHeaders",
-			args: ["site-root"]
+			args: ["site-root", {}]
 		}]);
 		assert.deepEqual(sends, []);
 	});

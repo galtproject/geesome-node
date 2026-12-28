@@ -44,6 +44,9 @@ import {
 type ContentHookArguments = [userId: number, content: IContent, options: object];
 type PostHookArguments = [userId: number, postId: number];
 
+// Created for a single storage authorization and the corresponding header hooks.
+export type StorageReadContext = {siteHeaders?: {storageId: string; headers: Record<string, string>}};
+
 /** Extend this interface when adding a new hook to a feature module. */
 export interface HookArguments {
   beforeUserRegistering: [userId: null, user: IUserInput, options: {checkMessage: string}];
@@ -52,8 +55,8 @@ export interface HookArguments {
   beforeContentAdding: ContentHookArguments;
   afterContentAdding: ContentHookArguments;
   existsContentAdding: ContentHookArguments;
-  getStorageResponseHeaders: [storageId: string];
-  isStorageIdAllowed: [storageId: string];
+  getStorageResponseHeaders: [storageId: string, context?: StorageReadContext];
+  isStorageIdAllowed: [storageId: string, context?: StorageReadContext];
   canCreatePostInGroup: [userId: number, groupId: number];
   afterPostManifestUpdate: PostHookArguments;
   afterPrivatePostManifestUpdate: PostHookArguments;

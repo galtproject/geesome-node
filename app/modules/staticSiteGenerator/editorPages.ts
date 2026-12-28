@@ -1,3 +1,4 @@
+import type {EditorPreviews} from './editorPreviews.js';
 import {renderPageText, renderShellPage, type PageShells} from './editorShell.js';
 import _ from 'lodash';
 
@@ -106,7 +107,7 @@ export function editorImageIds(doc: EditorDocument, includedOnly: boolean): numb
 	return uniq(ids);
 }
 
-export function renderEditorPages(doc: EditorDocument, title: string, extensions: Record<number, string>, shells?: PageShells): Record<string, string> {
+export function renderEditorPages(doc: EditorDocument, title: string, extensions: Record<number, string>, shells?: PageShells, previews?: EditorPreviews): Record<string, string> {
 	const {pages, sections} = validateEditorDocument(doc);
 	if (Boolean(doc.theme) !== Boolean(shells) || (shells && !validString(title, 500))) throw new Error('site_editor_theme_invalid');
 	const visible = pages.filter(page => page.include);
@@ -126,9 +127,15 @@ export function renderEditorPages(doc: EditorDocument, title: string, extensions
 		return `media/${contentId}.${ext}`;
 	}
 
-	function picture({contentId, alt}: Picture, anchor = '') {
+	function image(id: number, alt: string, edge: number) {
+		const preview = previews?.get(id + '.' + edge);
+		const dimensions = preview ? ` width="${preview.width}" height="${preview.height}"` : '';
+		return `<img loading="lazy" src="${preview?.src || media(id)}"${dimensions} alt="${escape(alt)}">`;
+	}
+
+	function picture({contentId, alt}: Picture, edge: number, anchor = '') {
 		const src = media(contentId);
-		return `<a${anchor} href="${src}" aria-label="${escape(alt || 'View full image')}"><img loading="lazy" src="${src}" alt="${escape(alt)}"></a>`;
+		return `<a${anchor} href="${src}" aria-label="${escape(alt || 'View full image')}">${image(contentId, alt, edge)}</a>`;
 	}
 
 	const list = (items: Entry[]) => items.map(item => `<a href="${item.slug}.html">${escape(item.title)}</a>`).join('');
@@ -142,7 +149,7 @@ export function renderEditorPages(doc: EditorDocument, title: string, extensions
 	const home = used.map(sectionLink).join('') + list(visible.filter(page => !page.section));
 	const cards = (items: Page[]) => items.map(page => {
 		const id = page.coverContentId || page.gallery[0]?.contentId;
-		const cover = id ? `<img loading="lazy" src="${media(id)}" alt="">` : '';
+		const cover = id ? image(id, '', 400) : '';
 		const href = page.slug + '.html';
 		if (page.article) {
 			const {date, summary, tags} = page.article;
@@ -158,12 +165,12 @@ export function renderEditorPages(doc: EditorDocument, title: string, extensions
 		`<a class="section-link ${section.slug}" href="section-${section.slug}.html">${escape(section.title)}</a>`
 	).join('');
 	add('index.html', shells
-		? renderShellPage(shells, 'index', title, title, {navigation, cards: cards(visible.filter(p => !p.section))})
+		? renderShellPage(shells, 'index', title, title, {navigation, cards: cards(visible.filter(p => !p.section))}, '', '', !!previews)
 		: layout(title, `<div class="list">${home}<a href="blog/">Blog</a></div>`, true));
 	for (const section of used) {
 		const children = visible.filter(page => page.section === section.slug);
 		add(`section-${section.slug}.html`, shells
-			? renderShellPage(shells, 'section', title, section.title, {navigation, cards: cards(children)}, section.slug)
+			? renderShellPage(shells, 'section', title, section.title, {navigation, cards: cards(children)}, section.slug, '', !!previews)
 			: layout(section.title, `<div class="list">${list(children)}</div>`));
 	}
 	for (const page of visible) {
@@ -171,12 +178,12 @@ export function renderEditorPages(doc: EditorDocument, title: string, extensions
 			const anchor = shells ? ` id="block-${index + 1}"` : '';
 			return block.type === 'text'
 				? `<p${anchor} dir="auto">${shells ? renderPageText(block.text) : escape(block.text)}</p>`
-				: picture(block, anchor);
+				: picture(block, 1024, anchor);
 		}).join('');
-		const gallery = page.gallery.map(image => picture(image)).join('');
+		const gallery = page.gallery.map(item => picture(item, 400)).join('');
 		const section = used.find(item => item.slug === page.section);
 		add(`${page.slug}.html`, shells
-			? renderShellPage(shells, 'page', title, page.title, {navigation, blocks: body, gallery}, page.section, page.slug)
+			? renderShellPage(shells, 'page', title, page.title, {navigation, blocks: body, gallery}, page.section, page.slug, !!previews)
 			: layout(page.title, body + (gallery ? `<div class="gallery">${gallery}</div>` : '') + (section ? `<footer>${sectionLink(section)}</footer>` : '')));
 	}
 	return files;
