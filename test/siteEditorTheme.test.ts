@@ -37,6 +37,85 @@ function setup() {
 }
 
 describe('managed page themes', () => {
+    it('bundles Contact only, retaining the original viewer target, dimensions and alias CSP', async () => {
+        const {doc, files, load} = setup();
+        const page = doc.pages[0];
+        page.slug = 'contact';
+        page.blocks.push({type:'image', contentId:90567, alt:'Portrait'});
+        page.gallery.push({contentId:90567, alt:'Again'});
+        doc.pages.push({...page, slug:'cv'});
+        const png = await sharp({create:{width:12,height:8,channels:3,background:'red'}}).png().toBuffer();
+        const logo = Buffer.alloc(13253);
+        const image = Buffer.alloc(56373);
+        png.copy(logo);
+        png.copy(image);
+        Object.assign(files, {'logo.png':logo, 'contact.woff2':'wOF2'.padEnd(6528)});
+        files['page.html'] = '<img src="logo.png" alt="Site">' + files['page.html'];
+        files['style.css'] = '@font-face{src:url(contact.woff2)}';
+        files['performance.json'] = '{"inlineCss":true}';
+        const extensions = {2:'png',9:'jpeg',90567:'png'};
+        const before = renderEditorPages(doc, 'Site', extensions, (await load()).shells);
+        files['performance.json'] = '{"inlineCss":true,"pageAssets":{"contact":["contact.woff2","logo.png","firstImage"]}}';
+        const {shells} = await load();
+        shells.assets.add(90567, image, await sharp(image).metadata());
+        const flat = renderEditorPages(doc, 'Site', extensions, shells);
+        for (const name of ['index.html','section-art.html','cv.html']) {
+            assert.equal(flat[name], before[name]);
+        }
+        const aliases = directoryPages(flat, new Map([['contact.html',['Contact/', 'en/Contact/']]]));
+        for (const path of ['Contact/', 'en/Contact/']) {
+            const html = aliases[path + 'index.html'];
+            assert.match(html, /img-src 'self' data:; font-src 'self' data:/);
+            assert.equal(html.match(/data:image\/png/g).length, 2);
+            assert.equal(html.match(/width="12" height="8"/g).length, 2);
+            assert.equal(html.match(/loading="eager"/g).length, 2);
+            assert(html.includes('data-asset="logo.png"'));
+            assert(html.includes('href="' + '../'.repeat(path.split('/').length-1) + 'media/90567.png" aria-label="Portrait"><img loading="eager" src="data:image/png;base64,' + image.toString('base64')));
+            assert(html.includes('image.src = link.href'));
+            const css = html.match(/<style>([^<]+)<\/style>/)[1];
+            assert(css.includes('data:font/woff2;base64,'));
+            assert(html.includes("style-src 'sha256-" + createHash('sha256').update(css).digest('base64') + "'"));
+        }
+    });
+
+    it('rejects invalid slugs, unreferenced assets, paths and malformed selections', async () => {
+        const {files, load} = setup();
+        files['unused.woff2'] = 'wOF2';
+        for (const pageAssets of [null, [], false, {'../other':['firstImage']}, {first:[]}, {first:'firstImage'},
+            {first:['firstImage','firstImage']}, ...[9,'unused.woff2','data:image/png;base64,AA','media/9.png','style.css'].map(name => ({first:[name]}))]) {
+            files['performance.json'] = JSON.stringify({pageAssets});
+            await assert.rejects(load(), {code:'site_editor_theme_invalid'});
+        }
+    });
+
+    it('ignores stale slugs during editing and publication', async () => {
+        const {doc, files, load} = setup();
+        files['performance.json'] = '{"pageAssets":{"removed":["firstImage"]}}';
+        await load(true);
+        const {shells} = await load();
+        assert.doesNotMatch(renderEditorPages(doc,'Site',{2:'png',9:'png'},shells)['first.html'], /data:/);
+    });
+
+    it('charges repeated references and falls back externally without widening CSP', async () => {
+        const {doc, files, load} = setup();
+        const png = await sharp({create:{width:12,height:8,channels:3,background:'red'}}).png().toBuffer();
+        const logo = Buffer.alloc(110000);
+        png.copy(logo);
+        Object.assign(files, {'logo.png':logo, 'body.woff2':'wOF2'.padEnd(110000)});
+        files['page.html'] = '<img src="logo.png" alt="Logo">'.repeat(2) + files['page.html'];
+        files['style.css'] = '@font-face{src:url(body.woff2)}'.repeat(2);
+        files['performance.json'] = '{"pageAssets":{"first":["body.woff2","logo.png","firstImage"]}}';
+        const {shells} = await load();
+        const meta = await sharp(png).metadata();
+        shells.assets.add(9, png, meta);
+        shells.assets.add(2, Buffer.alloc(210000), meta);
+        const render = () => renderEditorPages(doc,'Site',{2:'png',9:'png'},shells)['first.html'];
+        assert.doesNotMatch(render(), /data:|loading="eager"/);
+        shells.assets.add(2, png, meta);
+        assert.match(render(), /img-src 'self' data:; font-src 'self';/);
+        assert.match(render(), /href="media\/2.png" aria-label="Sea"><img loading="eager" src="data:image/);
+    });
+
     it('hashes the final LF style per directory without rewriting CSS strings or viewer scripts', async () => {
         const {doc, files, load} = setup();
         files['performance.json'] = '{"inlineCss":true}';

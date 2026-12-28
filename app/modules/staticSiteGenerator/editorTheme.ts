@@ -1,5 +1,6 @@
+import {pageAssets} from './editorAssets.js';
 import {localUrl, readRoutes} from './editorRoutes.js';
-import sharp from 'sharp';
+import sharp, {type Metadata} from 'sharp';
 import {ContentMimeType} from '../database/interface.js';
 import {problem} from '../content/publicationInput.js';
 import type {IGeesomeApp} from '../../interface.js';
@@ -44,13 +45,13 @@ function check(valid: boolean) {
     if (!valid) throw new Error('invalid_theme_file');
 }
 
-function performanceOptions(bytes?: Buffer): {inlineCss?: boolean; previews?: boolean} {
+function performanceOptions(bytes?: Buffer): {inlineCss?: boolean; previews?: boolean; pageAssets?: unknown} {
     if (!bytes) {
         return {};
     }
     const options = JSON.parse(bytes.toString());
     check(options && typeof options === 'object' && !Array.isArray(options)
-        && Object.entries(options).every(([key, value]) => ['inlineCss', 'previews'].includes(key) && typeof value === 'boolean'));
+        && Object.entries(options).every(([key, value]) => key === 'pageAssets' || ['inlineCss', 'previews'].includes(key) && typeof value === 'boolean'));
     return options;
 }
 
@@ -71,10 +72,11 @@ function checkCss(css: string, files: Map<string, Buffer>) {
     return budget >= 0 && fonts.size ? fonts : undefined;
 }
 
-async function checkAsset(name: string, bytes: Buffer) {
+async function checkAsset(name: string, bytes: Buffer, metadata: Map<string, Metadata>) {
     if (name.endsWith('.woff2')) return check(bytes.subarray(0,4).toString() === 'wOF2');
     if (name.endsWith('.ttf')) return check(bytes.readUInt32BE(0) === 0x10000);
     const meta = await sharp(bytes).metadata();
+    metadata.set(name, meta);
     check(meta.format === name.split('.').pop().replace(/^jpg$/, 'jpeg'));
 }
 
@@ -83,6 +85,7 @@ export async function loadEditorTheme(app: IGeesomeApp, userId: number, doc: Edi
     await checkThemeOwner(app, userId, doc.theme);
     const storage = app.ms.storage;
     const root = doc.theme.storageId;
+    const metadata = new Map<string, Metadata>();
     const files = new Map<string, Buffer>();
     try {
         const entries = await storage.nodeLs(root);
@@ -99,7 +102,7 @@ export async function loadEditorTheme(app: IGeesomeApp, userId: number, doc: Edi
             check(name !== 'routes.json' || size <= 65536);
             check(!required.includes(name) || size <= (name === 'style.css' ? 131072 : 32768));
             const bytes = await readEditorFile(storage, path, size);
-            if (assetPattern.test(name)) await checkAsset(name, bytes);
+            if (assetPattern.test(name)) await checkAsset(name, bytes, metadata);
             files.set(name, bytes);
         }
         check(required.every(name => files.has(name)));
@@ -117,6 +120,10 @@ export async function loadEditorTheme(app: IGeesomeApp, userId: number, doc: Edi
         }
         const options = performanceOptions(files.get('performance.json'));
         files.delete('performance.json');
+        if (options.pageAssets !== undefined) {
+            shells.assets = pageAssets(options.pageAssets, doc, shells.page, css, files, metadata);
+            shells.assetCss = files.get('style.css').toString().replace(/\r\n?/g, '\n');
+        }
         if (options.inlineCss) {
             shells.css = files.get('style.css').toString().replace(/\r\n?/g, '\n');
         }
