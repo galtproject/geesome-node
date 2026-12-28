@@ -1,4 +1,4 @@
-import {readRoutes} from './editorRoutes.js';
+import {localUrl, readRoutes} from './editorRoutes.js';
 import sharp from 'sharp';
 import {ContentMimeType} from '../database/interface.js';
 import {problem} from '../content/publicationInput.js';
@@ -44,7 +44,15 @@ function check(valid: boolean) {
     if (!valid) throw new Error('invalid_theme_file');
 }
 
-const localUrl = /url\(\s*(['"]?)([a-z0-9.-]+)\1\s*\)/gi;
+function performanceOptions(bytes?: Buffer): {inlineCss?: boolean; previews?: boolean} {
+    if (!bytes) {
+        return {};
+    }
+    const options = JSON.parse(bytes.toString());
+    check(options && typeof options === 'object' && !Array.isArray(options)
+        && Object.entries(options).every(([key, value]) => ['inlineCss', 'previews'].includes(key) && typeof value === 'boolean'));
+    return options;
+}
 
 // Validate the entire source before generating any data URLs.
 function checkCss(css: string, files: Map<string, Buffer>) {
@@ -81,12 +89,13 @@ export async function loadEditorTheme(app: IGeesomeApp, userId: number, doc: Edi
         check(entries.length <= 48);
         let budget = 8 * 1024 * 1024;
         for (const {name} of entries) {
-            check(typeof name === 'string' && !files.has(name) && (required.includes(name) || name === 'routes.json' || assetPattern.test(name)));
+            check(typeof name === 'string' && !files.has(name) && (required.includes(name) || name === 'performance.json' || name === 'routes.json' || assetPattern.test(name)));
             const path = root + '/' + name;
             const stat = await storage.getFileStat(path, {attempts: 0});
             const size = Number(stat.size);
             budget -= size;
             check(['file','raw'].includes(stat.type) && Number.isSafeInteger(size) && size > 0 && budget >= 0);
+            check(name !== 'performance.json' || size <= 1024);
             check(name !== 'routes.json' || size <= 65536);
             check(!required.includes(name) || size <= (name === 'style.css' ? 131072 : 32768));
             const bytes = await readEditorFile(storage, path, size);
@@ -106,7 +115,12 @@ export async function loadEditorTheme(app: IGeesomeApp, userId: number, doc: Edi
             files.set('style.css', Buffer.from(bundled));
             shells.inlineFonts = true;
         }
-        return {shells, files, routes};
+        const options = performanceOptions(files.get('performance.json'));
+        files.delete('performance.json');
+        if (options.inlineCss) {
+            shells.css = files.get('style.css').toString().replace(/\r\n?/g, '\n');
+        }
+        return {shells, files, routes, previews: options.previews};
     } catch {
         problem('site_editor_theme_invalid', 400);
     }

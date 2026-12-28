@@ -1,3 +1,4 @@
+import {styleSource} from './editorRoutes.js';
 import {createHash} from 'node:crypto';
 import _ from 'lodash';
 import MarkdownIt from 'markdown-it';
@@ -24,7 +25,7 @@ export function renderPageText(text: string) {
 }
 
 type PageKind = 'index' | 'section' | 'page';
-export type PageShells = Record<PageKind, ShellNode[]> & {inlineFonts?: boolean};
+export type PageShells = Record<PageKind, ShellNode[]> & {inlineFonts?: boolean; css?: string};
 
 export function parsePageShells(doc: EditorDocument, files: Map<string, Buffer>, draft = false): PageShells {
     const visible = doc.pages.filter(p => p.include);
@@ -77,11 +78,18 @@ dialog.onkeydown = e => {
 };`;
 const hash = createHash('sha256').update(viewer).digest('base64');
 
-export function renderShellPage(shells: PageShells, kind: PageKind, site: string, title: string, slots: Record<string,string>, section = '', slug = '') {
+export function renderShellPage(shells: PageShells, kind: PageKind, site: string, title: string, slots: Record<string,string>, section = '', slug = '', prioritize = false) {
     const text = (value: string) => escape(value.replace(/\{\{(site|page)\.title}}/g, (_, key) => key === 'site' ? site : title));
     function render(node: ShellNode): string {
         if ('text' in node) return text(node.text);
-        if ('slot' in node) return slots[node.slot];
+        if ('slot' in node) {
+            const html = slots[node.slot];
+            if (prioritize && html.includes('<img loading="lazy"')) {
+                prioritize = false;
+                return html.replace('<img loading="lazy"', '<img loading="eager" fetchpriority="high"');
+            }
+            return html;
+        }
         const attrs = Object.entries(node.attrs).map(([key,value]) => ` ${key}="${text(value)}"`).join('');
         const start = `<${node.tag}${attrs}>`;
         if (node.tag === 'img' || node.tag === 'br') return start;
@@ -92,8 +100,8 @@ export function renderShellPage(shells: PageShells, kind: PageKind, site: string
 <img alt=""><button data-step="1" aria-label="Next">›</button></dialog><script>${viewer}</script>` : '';
     return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; style-src 'self'; img-src 'self'; font-src 'self'${shells.inlineFonts ? ' data:' : ''}; script-src 'sha256-${hash}'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; style-src ${shells.css ? styleSource(shells.css) : "'self'"}; img-src 'self'; font-src 'self'${shells.inlineFonts ? ' data:' : ''}; script-src 'sha256-${hash}'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${escape(title)}</title><link rel="stylesheet" href="style.css"></head>
+<title>${escape(title)}</title>${shells.css ? `<style>${shells.css}</style>` : '<link rel="stylesheet" href="style.css">'}</head>
 <body class="${section ? 'section-' + escape(section) : slug ? 'page-' + escape(slug) : 'site-home'}">${shells[kind].map(render).join('')}${lightbox}</body></html>`;
 }

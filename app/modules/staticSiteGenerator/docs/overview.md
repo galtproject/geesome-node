@@ -145,6 +145,39 @@ Only pages with embedded fonts allow `data:` in `font-src`. Theme authors
 must still use local file names. External URLs and supplied data URLs are
 rejected. The original font files remain available in the published tree.
 
+### Faster managed pages
+
+Add an optional `performance.json` (up to 1 KiB) to the theme root and
+republish. Both keys are optional booleans and default to false. Unknown
+keys are rejected. The file stays in the theme input.
+
+```json
+{"inlineCss": true, "previews": true}
+```
+
+With `inlineCss`, each page embeds the validated stylesheet including
+eligible menu fonts. Each directory alias resolves local URLs at its own
+depth and authorizes the resulting LF-normalized style by SHA-256. The
+external stylesheet stays in the tree. Repeated CSS counts toward both
+32 MiB HTML limits (flat pages and expanded aliases). Disable this option
+for large themes if duplication costs more than a revalidated CSS request.
+
+With `previews`, cards and galleries use WebP previews up to 400 px on the
+long edge and image blocks up to 1024 px. The first generated content
+image in slot order has high priority. Others load lazily. Use
+`img { height: auto }` before more specific rules when setting responsive
+widths so intrinsic width and height attributes preserve proportions.
+Check custom selectors against `media/ID.400.webp` and `media/ID.1024.webp`.
+Viewer links still open the original files.
+
+Preview encoding runs before queue submission, one requested size per
+image and role size, sharing the bounded Sharp worker pool. Small images,
+GIFs, detected animation, inputs above 40 megapixels and failed encodes
+keep their original URLs. Previews must save bytes, fit 512 KiB each
+and stay within 128 MiB total. Original ownership, size, read and format
+checks still apply. Compare publication time, peak RSS and directory bytes
+on the same draft before enabling this on a large collection.
+
 ### Directory URLs for a managed theme
 
 Add an optional `routes.json` to the theme directory. A missing file keeps
