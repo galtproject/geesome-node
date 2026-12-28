@@ -123,7 +123,7 @@ themed pages have a `page-<slug>` body class and the index keeps `site-home`.
 ```
 
 Add local PNG, JPEG, WebP, TTF and WOFF2 assets with lowercase alphanumeric
-or hyphenated base names up to 64 characters. Limit the directory to 48 files
+or hyphenated base names up to 64 characters. Limit the directory to 48 ordinary files (see social images below)
 and 8 MiB, each fragment to 32 KiB and CSS to 128 KiB. HTML output is limited
 to 32 MiB total. Cards use optional page.coverContentId, then the first
 gallery image. Page order follows the document array within each section.
@@ -206,6 +206,31 @@ contents stay out of public output. The HTML limit also applies to aliases.
 A domain serves original slashless paths directly. CID and IPNS gateways
 redirect a slashless request to the folder URL to retain the mount prefix.
 Reverting to a flat theme moves the feed back to `blog/` on publication.
+
+### Managed social images and discovery
+
+Optional `seo.json` (256 KiB) uses a lowercase DNS domain and flat editor
+filenames, including `index.html` and section files. For example
+
+```json
+{"domain":"site.example","pages":{"first.html":{"title":"First work","description":"Ink on paper","image":"seo-1.jpg"}}}
+```
+
+Each entry needs a plain title (200 characters) and description (500).
+The optional JPEG must be present in the flat theme as `seo-<1–6 digits>.jpg`.
+Only distinct JPEGs linked from the map are exempt from the 48-file limit.
+At most 131 entries fit the editor limits. The entire input still shares
+8 MiB. A theme with SEO can also include `favicon.ico` with one uncompressed
+32-bit DIB and AND mask. The map itself is omitted from output.
+
+Rendered headings stay unchanged. Missing entries use the heading for title
+and description. The first directory alias determines the HTTPS canonical,
+Open Graph URL and sole sitemap entry for each included page. The generator
+also writes Twitter cards, `sitemap.xml` and a domain-root `robots.txt`
+pointing at the HTTPS sitemap. Keep robots, sitemap and favicon paths free
+of route collisions. The theme does not change gateway indexing headers,
+site indexing options or domain bindings.
+
 
 Saving checks all referenced images. Publication checks included media and
 resolves slots before Composition. A stale non-editor composition conflicts

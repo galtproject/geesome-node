@@ -33,16 +33,17 @@ export function readRoutes(bytes: Buffer) {
     return routes;
 }
 
+export function pagePaths(file: string, routes: Map<string,string[]>) {
+    if (file === 'index.html') return [''];
+    const fallback = file.slice(0, -5);
+    if (!routes.has(file) && !isPagePath('/' + fallback)) throw Error('invalid_site_route');
+    return routes.get(file) || [fallback + '/'];
+}
+
 // Only rewrite the generator's quoted local attributes, never page text or viewer code.
 // Relative directory links work both on a domain and below a CID/IPNS mount point.
 export function directoryPages(files: Record<string,string>, routes: Map<string,string[]>) {
-    const paths = new Map<string,string[]>([['index.html', ['']]]);
-    for (const file of Object.keys(files)) {
-        if (file === 'index.html') continue;
-        const fallback = file.slice(0, -5);
-        if (!routes.has(file) && !isPagePath('/' + fallback)) throw Error('invalid_site_route');
-        paths.set(file, routes.get(file) || [fallback + '/']);
-    }
+    const paths = new Map(Object.keys(files).map(file => [file, pagePaths(file, routes)]));
     const result: Record<string,string> = {};
     let budget = 32 * 1024 * 1024;
     for (const [file, names] of paths) {
@@ -63,7 +64,7 @@ export function directoryPages(files: Record<string,string>, routes: Map<string,
             const html = head + source.slice(Math.max(0, end)).replace(/ (href|src)="((?:media\/)?[a-z0-9.-]+)"/g, (original, attr, url) => {
                 const target = paths.get(url)?.[0];
                 if (target !== undefined) return ' ' + attr + '="' + (root + encodeURI(target) || './') + '"';
-                if (!url.startsWith('media/') && !/\.(?:css|png|jpe?g|webp)$/.test(url)) return original;
+                if (url !== 'favicon.ico' && !url.startsWith('media/') && !/\.(?:css|png|jpe?g|webp)$/.test(url)) return original;
                 return ' ' + attr + '="' + root + url + '"';
             });
             budget -= Buffer.byteLength(html);

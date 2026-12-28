@@ -1,3 +1,4 @@
+import type {editorSeo} from './editorSeo.js';
 import type {pageAssets} from './editorAssets.js';
 import {localUrl, styleSource} from './editorRoutes.js';
 import {createHash} from 'node:crypto';
@@ -26,7 +27,7 @@ export function renderPageText(text: string) {
 }
 
 type PageKind = 'index' | 'section' | 'page';
-export type PageShells = Record<PageKind, ShellNode[]> & {inlineFonts?: boolean; css?: string; assets?: ReturnType<typeof pageAssets>; assetCss?: string};
+export type PageShells = Record<PageKind, ShellNode[]> & {seo?: ReturnType<typeof editorSeo>; inlineFonts?: boolean; css?: string; assets?: ReturnType<typeof pageAssets>; assetCss?: string};
 
 export function parsePageShells(doc: EditorDocument, files: Map<string, Buffer>, draft = false): PageShells {
     const visible = doc.pages.filter(p => p.include);
@@ -80,6 +81,8 @@ dialog.onkeydown = e => {
 const hash = createHash('sha256').update(viewer).digest('base64');
 
 export function renderShellPage(shells: PageShells, kind: PageKind, site: string, title: string, slots: Record<string,string>, section = '', slug = '', prioritize = false) {
+    const filename = kind === 'index' ? 'index.html' : (kind === 'section' ? 'section-' + section : slug) + '.html';
+    const seo = shells.seo?.(filename, site, title);
     const assets = shells.assets?.pages.get(slug);
     const css = assets?.fonts.size ? shells.assetCss.replace(localUrl, (url, quote, name) =>
         assets.fonts.has(name) ? `url("${assets.fonts.get(name)}")` : url) : shells.css;
@@ -109,6 +112,6 @@ export function renderShellPage(shells: PageShells, kind: PageKind, site: string
 <html lang="en"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; style-src ${css ? styleSource(css) : "'self'"}; img-src 'self'${assets?.logos.size || assets?.first ? ' data:' : ''}; font-src 'self'${shells.inlineFonts || assets?.fonts.size ? ' data:' : ''}; script-src 'sha256-${hash}'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${escape(title)}</title>${css ? `<style>${css}</style>` : '<link rel="stylesheet" href="style.css">'}</head>
+<title>${escape(seo?.title ?? title)}</title>${css ? `<style>${css}</style>` : '<link rel="stylesheet" href="style.css">'}${seo?.html || ''}</head>
 <body class="${section ? 'section-' + escape(section) : slug ? 'page-' + escape(slug) : 'site-home'}">${shells[kind].map(render).join('')}${lightbox}</body></html>`;
 }

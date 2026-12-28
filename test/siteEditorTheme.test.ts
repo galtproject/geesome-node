@@ -37,6 +37,70 @@ function setup() {
 }
 
 describe('managed page themes', () => {
+    it('uses the first alias for social cards and sitemap, leaving the page heading and index policy alone', async () => {
+        const {doc, files, load} = setup();
+        const icon = Buffer.alloc(70);
+        icon.writeUInt32LE(65536);
+        icon.writeUInt16LE(1,4);
+        icon[6] = icon[7] = 1;
+        for (const [offset, value] of [[10,1],[12,32],[14,48],[18,22],[22,40],[26,1],[30,2],[34,1],[36,32]]) {
+            icon.writeUInt16LE(value, offset);
+        }
+        Object.assign(files, {
+            'favicon.ico':icon,
+            'seo-1.jpg':await sharp({create:{width:8,height:8,channels:3,background:'red'}}).jpeg().toBuffer(),
+            'routes.json':JSON.stringify({'/tag/How to':'first.html','/alias':'first.html'}),
+            'performance.json':'{"inlineCss":true}',
+            'seo.json':JSON.stringify({domain:'site.example',pages:{
+                'first.html':{title:'A & "B"',description:'"><script>evil</script>',image:'seo-1.jpg'},
+                'hidden.html':{title:'private',description:'private'}
+            }})
+        });
+        const theme = await load();
+        const html = directoryPages(renderEditorPages(doc,'Site',{2:'png',9:'jpeg'},theme.shells),theme.routes);
+        assert.equal(Object.keys(html).length,4);
+        for (const path of ['tag/How to/', 'alias/']) {
+            const page = html[path + 'index.html'];
+            assert(page.includes('<title>A &amp; &quot;B&quot;</title>'));
+            assert(page.includes('<h1>&lt;Cloud&gt;</h1>'));
+            assert(page.includes('<link rel="canonical" href="https://site.example/tag/How%20to/">'));
+            assert(page.includes('<meta property="og:url" content="https://site.example/tag/How%20to/">'));
+            assert(page.includes('name="description" content="&quot;&gt;&lt;script&gt;evil&lt;/script&gt;"'));
+            assert(page.includes('property="og:image" content="https://site.example/seo-1.jpg"'));
+            assert(page.includes('name="twitter:image" content="https://site.example/seo-1.jpg"'));
+            assert(page.includes('rel="icon" href="' + '../'.repeat(path.split('/').length - 1) + 'favicon.ico"'));
+            assert.doesNotMatch(page,/private|<script>evil|name="robots"/);
+        }
+        assert(!theme.files.has('seo.json'));
+        const xml = theme.files.get('sitemap.xml').toString();
+        assert.equal(xml.match(/<loc>/g).length,3);
+        assert(xml.includes('<loc>https://site.example/tag/How%20to/</loc>'));
+        assert.doesNotMatch(xml,/alias|hidden/);
+        assert(theme.files.get('robots.txt').toString().includes('Sitemap: https://site.example/sitemap.xml'));
+        icon[30] = 1;
+        await assert.rejects(load(), {code:'site_editor_theme_invalid'});
+    });
+
+    it('rejects unsafe SEO and charges ordinary assets separately within the shared byte cap', async () => {
+        const {files, load} = setup();
+        const page = {title:'Title',description:'Description'};
+        const seo = (entry = {}, domain = 'site.example') => JSON.stringify({domain,pages:{'index.html':{...page,...entry}}});
+        for (const input of [seo({},'a@site.example'),seo({},'site.example/b'),seo({title:''}),seo({description:5}),
+            seo({canonical:'https://remote.example'}),seo({image:'seo-2.jpg'}),seo({image:'../test.jpg'})]) {
+            files['seo.json'] = input;
+            await assert.rejects(load(), {code:'site_editor_theme_invalid'});
+        }
+        for (let i=0; i<43; i++) files[i+'.woff2'] = 'wOF2';
+        Object.assign(files, {'seo-1.jpg':await sharp({create:{width:8,height:8,channels:3,background:'red'}}).jpeg().toBuffer()});
+        files['seo.json'] = seo({image:'seo-1.jpg'});
+        await load();
+        files['seo.json'] = seo();
+        await assert.rejects(load(), {code:'site_editor_theme_invalid'});
+        files['seo.json'] = seo({image:'seo-1.jpg'});
+        files['0.woff2'] = 'wOF2'.padEnd(8*1024*1024);
+        await assert.rejects(load(), {code:'site_editor_theme_invalid'});
+    });
+
     it('bundles Contact only, retaining the original viewer target, dimensions and alias CSP', async () => {
         const {doc, files, load} = setup();
         const page = doc.pages[0];
