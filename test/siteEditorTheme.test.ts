@@ -65,6 +65,17 @@ describe('managed page themes', () => {
         assert.ok(renderEditorPages(doc,'Site',{2:'png',9:'jpeg'})['first.html'].includes('[next](first.html)'));
     });
 
+    it('opts into directory links through a validated private theme map',async()=>{
+        const {files,load} = setup();
+        assert.equal((await load()).routes, undefined);
+        files['routes.json'] = '{"/art":"section-art.html","/art/one":"first.html"}';
+        const theme = await load();
+        assert.deepEqual(theme.routes.get('first.html'), ['art/one/']);
+        assert(!theme.files.has('routes.json'));
+        files['routes.json'] = '{"/../escape":"first.html"}';
+        await assert.rejects(load(), {code:'site_editor_theme_invalid'});
+    });
+
     it('escapes optional article metadata and limits its size',async()=>{
         const {doc,load}=setup();
         doc.pages[0].article={date:'2026',summary:'<summary>',tags:['A & B']};
