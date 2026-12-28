@@ -363,3 +363,38 @@ and checks the same gallery over HTTP. Screenshots stay in the ignored output.
 - [Group module overview](../../group/docs/overview.md)
 - [Entity JSON Manifest module overview](../../entityJsonManifest/docs/overview.md)
 - [Storage Space module overview](../../storageSpace/docs/overview.md)
+
+### TLS delivery for existing installations
+
+The installer copies `bash/nginx.conf` or `bash/cf-nginx.conf` at setup.
+Updating the node leaves existing nginx configuration in place. Back up
+the active vhosts outside enabled directories, inspect `nginx -T`, and
+merge the TLS listen and compression changes from the matching template.
+Preserve domain names, certificates, custom locations and upstream ports.
+Check `nginx -V` for HTTP/2 support. Templates use `listen ... ssl http2`
+for older distribution packages. On nginx 1.25.1+ this emits a deprecation
+warning and can be replaced by `listen ... ssl` plus `http2 on;` per TLS
+server. Keep options consistent on shared sockets.
+
+Compression covers HTML (implicit) and CSS from 1024 bytes on gateway
+and storage routes, including requests with Via. Keep Vary and revalidation
+through any CDN. Do not cache revocable roots as immutable. Client HTTP/2
+can reuse a connection even when Node sends upstream `Connection: close`.
+An upstream keepalive pool alone cannot override that behavior.
+
+Run `bash check/managedSiteNginx.sh` with local nginx:1.27-alpine, Docker,
+OpenSSL and HTTP/2 curl to test both templates against a disposable upstream.
+After reviewing and validating the merged config with `sudo nginx -t`,
+reload nginx during the deployment window. For rollback restore the backup,
+test and reload. Verify a real CSS asset and HTML page both directly and
+through the public proxy using GET (replace URL and TAG).
+
+```sh
+curl --http2 --compressed -H 'Accept-Encoding: gzip' -sS -D - -o /dev/null "$URL"
+curl --http2 -H "If-None-Match: $TAG" -sS -D - -o /dev/null "$URL"
+curl --http2 -H 'Range: bytes=0-9' -sS -D - -o /dev/null "$URL"
+```
+
+Expect HTTP/2, gzip for eligible responses, Vary on Accept-Encoding,
+no-cache, the original sandbox and indexing policy, then 304 with the
+returned ETag (possibly weak) and 206 for the byte range.
