@@ -1,3 +1,4 @@
+import type {Raster} from './editorAssets.js';
 import type {EditorPreviews} from './editorPreviews.js';
 import {renderPageText, renderShellPage, type PageShells} from './editorShell.js';
 import _ from 'lodash';
@@ -127,15 +128,16 @@ export function renderEditorPages(doc: EditorDocument, title: string, extensions
 		return `media/${contentId}.${ext}`;
 	}
 
-	function image(id: number, alt: string, edge: number) {
-		const preview = previews?.get(id + '.' + edge);
+	function image(id: number, alt: string, edge: number, first?: Raster) {
+		const loading = first ? 'eager' : 'lazy';
+		const preview = first || previews?.get(id + '.' + edge);
 		const dimensions = preview ? ` width="${preview.width}" height="${preview.height}"` : '';
-		return `<img loading="lazy" src="${preview?.src || media(id)}"${dimensions} alt="${escape(alt)}">`;
+		return `<img loading="${loading}" src="${preview?.src || media(id)}"${dimensions} alt="${escape(alt)}">`;
 	}
 
-	function picture({contentId, alt}: Picture, edge: number, anchor = '') {
+	function picture({contentId, alt}: Picture, edge: number, anchor = '', first?: Raster) {
 		const src = media(contentId);
-		return `<a${anchor} href="${src}" aria-label="${escape(alt || 'View full image')}">${image(contentId, alt, edge)}</a>`;
+		return `<a${anchor} href="${src}" aria-label="${escape(alt || 'View full image')}">${image(contentId, alt, edge, first)}</a>`;
 	}
 
 	const list = (items: Entry[]) => items.map(item => `<a href="${item.slug}.html">${escape(item.title)}</a>`).join('');
@@ -174,13 +176,15 @@ export function renderEditorPages(doc: EditorDocument, title: string, extensions
 			: layout(section.title, `<div class="list">${list(children)}</div>`));
 	}
 	for (const page of visible) {
+		const first = shells?.assets?.pages.get(page.slug)?.first;
+		const lead = first ? page.blocks.findIndex(block => block.type === 'image') : -1;
 		const body = page.blocks.map((block, index) => {
 			const anchor = shells ? ` id="block-${index + 1}"` : '';
 			return block.type === 'text'
 				? `<p${anchor} dir="auto">${shells ? renderPageText(block.text) : escape(block.text)}</p>`
-				: picture(block, 1024, anchor);
+				: picture(block, 1024, anchor, index === lead ? first : undefined);
 		}).join('');
-		const gallery = page.gallery.map(item => picture(item, 400)).join('');
+		const gallery = page.gallery.map((item, index) => picture(item, 400, '', lead < 0 && !index ? first : undefined)).join('');
 		const section = used.find(item => item.slug === page.section);
 		add(`${page.slug}.html`, shells
 			? renderShellPage(shells, 'page', title, page.title, {navigation, blocks: body, gallery}, page.section, page.slug, !!previews)

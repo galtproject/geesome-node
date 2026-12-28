@@ -1,3 +1,4 @@
+import type {pageAssets} from './editorAssets.js';
 import {editorPreviews} from './editorPreviews.js';
 import {directoryPages} from './editorRoutes.js';
 import {mkdir, mkdtemp, rm, writeFile} from 'node:fs/promises';
@@ -31,7 +32,8 @@ function checkComposition(site, draft) {
 }
 
 // Read one bounded original at a time. Never use a supplied filename or trust MIME alone.
-async function copyImage(storage, image, path: string, previews?: ReturnType<typeof editorPreviews>) {
+async function copyImage(storage, image, path: string, previews?: ReturnType<typeof editorPreviews>,
+    addAsset?: ReturnType<typeof pageAssets>['add']) {
     const bytes = await readEditorFile(storage, image.storageId, Number(image.size));
     const metadata = await sharp(bytes).metadata().catch(() => null);
     const expected = image.mimeType === 'image/avif' ? 'heif' : formats.get(image.mimeType);
@@ -39,6 +41,7 @@ async function copyImage(storage, image, path: string, previews?: ReturnType<typ
         problem('site_editor_image_unavailable', 400);
     }
     await writeFile(path, bytes);
+    addAsset?.(image.id, bytes, metadata);
     await previews?.add(image.id, bytes, metadata);
 }
 
@@ -148,7 +151,7 @@ export class SiteEditor {
             }
             for (const image of images) {
                 extensions[image.id] = formats.get(image.mimeType);
-                await copyImage(this.app.ms.storage, image, join(directory, 'media', image.id + '.' + extensions[image.id]), previews);
+                await copyImage(this.app.ms.storage, image, join(directory, 'media', image.id + '.' + extensions[image.id]), previews, theme?.shells.assets?.add);
             }
             const flat = renderEditorPages(document, site.title || site.name, extensions, theme?.shells, previews?.files);
             const files = theme?.routes ? directoryPages(flat, theme.routes) : flat;
