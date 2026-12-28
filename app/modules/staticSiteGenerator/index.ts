@@ -16,7 +16,7 @@ import _ from 'lodash';
 import debug from 'debug';
 import pIteration from 'p-iteration';
 import commonHelper from "geesome-libs/src/common.js";
-import IGeesomeStaticSiteGeneratorModule, {IStaticSite, IStaticSiteRenderArgs} from "./interface.js";
+import IGeesomeStaticSiteGeneratorModule, {IStaticSite, IStaticSiteOptions, IStaticSiteRenderArgs} from "./interface.js";
 import {ContentMimeType, CorePermissionName, IContentData, IContentDataProjectionOptions, IListParams, IListParamsOptions} from "../database/interface.js";
 import {IGeesomeApp, type StorageReadContext} from "../../interface.js";
 import helpers from '../../helpers.js';
@@ -157,10 +157,6 @@ function parseStoredStaticSiteOptions(staticSite) {
     } catch (e) {
         return {};
     }
-}
-
-function isStaticSiteSearchIndexingAllowed(staticSite) {
-    return parseStoredStaticSiteOptions(staticSite).allowSearchIndexing === true;
 }
 
 function getStaticSiteRobotsHeaders(options) {
@@ -412,7 +408,8 @@ export async function getModule(app: IGeesomeApp, models) {
                 return false;
             }
             if (context && site) {
-                context.siteHeaders = {storageId, headers: this.siteHeaders(site)};
+                const options = context.publication?.options ?? parseStoredStaticSiteOptions(site);
+                context.siteHeaders = {storageId, headers: this.siteHeaders(options)};
             }
             return !!site;
         }
@@ -442,18 +439,16 @@ export async function getModule(app: IGeesomeApp, models) {
             if (context?.siteHeaders?.storageId === storageId) {
                 return context.siteHeaders.headers;
             }
-            return this.siteHeaders(await this.getStaticSiteByStorageId(storageId));
+            const site = await this.getStaticSiteByStorageId(storageId);
+            return site ? this.siteHeaders(parseStoredStaticSiteOptions(site)) : {};
         }
 
-        private siteHeaders(staticSite: Pick<IStaticSite, 'options'>): Record<string, string> {
-            if (!staticSite) {
-                return {};
-            }
+        private siteHeaders(options: Partial<IStaticSiteOptions>): Record<string, string> {
             const headers: Record<string, string> = {};
-            if (!isStaticSiteSearchIndexingAllowed(staticSite)) {
+            if (options.allowSearchIndexing !== true) {
                 headers['X-Robots-Tag'] = staticSiteNoIndexHeaderValue;
             }
-            if (parseStoredStaticSiteOptions(staticSite).composition) {
+            if (options.composition) {
                 headers['cache-control'] = 'no-cache';
                 headers['Content-Security-Policy'] = 'sandbox allow-scripts allow-downloads allow-popups allow-popups-to-escape-sandbox';
             }

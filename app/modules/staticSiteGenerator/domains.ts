@@ -1,4 +1,5 @@
 import {QueryTypes, type Sequelize} from 'sequelize';
+import type {IStaticSiteOptions} from './interface.js';
 import ipfsHelper from 'geesome-libs/src/ipfsHelper.js';
 
 export function validDomain(domain: string) {
@@ -15,6 +16,9 @@ type Publication = {
 // mutable key again after selecting the current publication.
 export async function publishedSite(db: Sequelize, lookup: {domain: string} | {staticSiteId: number}) {
     const approved = 'domain' in lookup;
+    const identity = approved ? `JOIN "siteDomains" d ON d."staticSiteId" = s.id AND d."staticId" = s."staticId"
+            AND d."userId" = s."userId" AND d."groupId" = g.id AND d."creatorId" = g."creatorId"
+        WHERE d.domain = $domain` : 'WHERE s.id = $staticSiteId';
     const rows = await db.query<Publication>(`
         SELECT s.id AS "staticSiteId", s."staticId", s."storageId", s."userId", s.options,
                g.id AS "groupId", g."creatorId"
@@ -22,9 +26,7 @@ export async function publishedSite(db: Sequelize, lookup: {domain: string} | {s
         JOIN "staticIdBindings" b ON b."staticId" = s."staticId" AND b."dynamicId" = s."storageId" AND b."isActive"
         JOIN accounts a ON a."staticId" = s."staticId" AND NOT a."isRemote"
         JOIN groups g ON g.id = a."groupId" AND g."creatorId" = a."userId" AND g.id::text = s."entityId"
-        ${approved ? `JOIN "siteDomains" d ON d."staticSiteId" = s.id AND d."staticId" = s."staticId"
-            AND d."userId" = s."userId" AND d."groupId" = g.id AND d."creatorId" = g."creatorId"
-            WHERE d.domain = $domain` : 'WHERE s.id = $staticSiteId'}
+        ${identity}
           AND s."entityType" = 'group' AND s."userId" > 0 AND g."creatorId" > 0
           AND g."isPublic" AND g."isRemote" IS NOT TRUE AND NOT g."isDeleted" AND g."isEncrypted" IS NOT TRUE
     `, {bind: lookup, type: QueryTypes.SELECT});
@@ -32,9 +34,10 @@ export async function publishedSite(db: Sequelize, lookup: {domain: string} | {s
     if (rows.length !== 1 || !/^[a-zA-Z0-9]+$/.test(site.staticId) || !site.storageId) {
         return;
     }
-    const composition = JSON.parse(site.options)?.composition;
+    const options: Partial<IStaticSiteOptions> = JSON.parse(site.options);
+    const composition = options?.composition;
     if (composition?.feedPath === 'feed' && Number.isSafeInteger(composition.directoryContentId)
         && composition.directoryContentId > 0 && ipfsHelper.ipfsHashToCid(site.storageId).code === 0x70) {
-        return site;
+        return {...site, options};
     }
 }

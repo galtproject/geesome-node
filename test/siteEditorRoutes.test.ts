@@ -130,6 +130,18 @@ describe('managed directory delivery', () => {
         assert.equal(stats, 1);
     });
 
+    it('uses the authorized publication options only for the matching root', async () => {
+        const {ssg} = await setup();
+        const options = {allowSearchIndexing: true, composition: {feedPath: 'feed', directoryContentId: 7}};
+        const context = {publication: {storageId: cid, options, kind: 'page' as const}};
+        assert.equal(await ssg.isStorageIdAllowed('other', context), false);
+        assert.equal(await ssg.isStorageIdAllowed(cid, context), true);
+        const headers = await ssg.getStorageResponseHeaders(cid, context);
+        assert.equal(headers['cache-control'], 'no-cache');
+        assert.equal(headers['X-Robots-Tag'], undefined);
+        assert.match((await ssg.getStorageResponseHeaders(cid))['X-Robots-Tag'], /noindex/);
+    });
+
     it('passes discovery files straight to storage while resolving dotted page directories', async () => {
         const {content} = await setup();
         for (const name of ['robots.txt', 'sitemap.xml', 'favicon.ico']) {
