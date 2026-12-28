@@ -1471,7 +1471,7 @@ function getModule(app: IGeesomeApp) {
 				length: contentLength
 			};
 
-			const {mimeType} = await this.gatewayFileMetadata(dataPath, content, fileStat, context?.publication?.imageSha256);
+			const {mimeType} = await this.gatewayFileMetadata(dataPath, content, fileStat, storageResponseHeaders, context?.publication?.imageSha256);
 			const firstByte = startGatewayTimer('firstByte');
 			return this.getFileStream(dataPath, fileStreamOptions).then((stream) => {
 				if (gatewayTiming.enabled) {
@@ -1524,10 +1524,12 @@ function getModule(app: IGeesomeApp) {
 			res.stream.end();
 		}
 
-		async gatewayFileMetadata(dataPath, content, fileStat, imageSha256?: string) {
+		async gatewayFileMetadata(dataPath, content, fileStat, storageHeaders, imageSha256?: string) {
 			const fileId = fileStat.cid && ipfsHelper.cidToIpfsHash(fileStat.cid);
-			// The routed editor verified the raster format and hashed the actual output.
-			if (imageSha256) {
+			// Use the publication path for owner files and verified editor images.
+			// Identical bytes in unrelated uploads must not determine their MIME.
+			const kind = storageHeaders['X-Geesome-Site-Kind'];
+			if (imageSha256 || kind === 'owner-page' || kind === 'owner-resource') {
 				return {fileId, content: null, mimeType: this.getContentStorageMimeType(dataPath, null), sha256: imageSha256};
 			}
 			if (fileId && fileId !== content?.storageId && !this.isContentPreviewStoragePath(content, fileId)) {
@@ -1543,7 +1545,7 @@ function getModule(app: IGeesomeApp) {
 		}
 
 		async writeGatewayFileHeaders(req, res, dataPath, content, fileStat, storageHeaders, imageSha256?: string) {
-			const metadata = await this.gatewayFileMetadata(dataPath, content, fileStat, imageSha256);
+			const metadata = await this.gatewayFileMetadata(dataPath, content, fileStat, storageHeaders, imageSha256);
 			const {fileId} = metadata;
 			const headers = this.getIpfsHashHeadersObj(metadata, dataPath, fileStat.size, storageHeaders);
 			// Only composed sites supply this revalidation policy through the storage hook.
@@ -1551,7 +1553,9 @@ function getModule(app: IGeesomeApp) {
 				// The resolved path includes the immutable root CID and distinguishes sibling files.
 				const validator = fileId || createHash('sha256').update(dataPath).digest('hex');
 				// A 304 retains the cached CSP. Force a new document on either policy transition.
-				const suffix = storageHeaders['X-Geesome-Site-Kind'] === 'independent-page' ? '-independent' : '';
+				const kind = storageHeaders['X-Geesome-Site-Kind'];
+				const suffix = kind === 'independent-page' ? '-independent'
+					: kind === 'owner-page' || kind === 'owner-resource' ? '-' + kind : '';
 				headers.ETag = `"${validator}${suffix}"`;
 				const condition = req.headers?.['if-none-match'];
 				if (!req.headers?.range && typeof condition === 'string' && (condition.trim() === '*'

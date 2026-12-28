@@ -9,7 +9,7 @@ export function validDomain(domain: string) {
 
 type Publication = {
     staticSiteId: number, staticId: string, userId: number, groupId: number, creatorId: number,
-    storageId: string, options: string, independentOrigin: boolean, editorDirectoryId: number | null
+    storageId: string, options: string, independentOrigin: boolean, editorDirectoryId: number | null, approvedOwnerCid: string | null
 };
 
 // Enrollment and reads use the same eligibility predicate. Never resolve a
@@ -22,6 +22,7 @@ export async function publishedSite(db: Sequelize, lookup: {domain: string} | {s
     const rows = await db.query<Publication>(`
         SELECT s.id AS "staticSiteId", s."staticId", s."storageId", s."userId", s.options,
                g.id AS "groupId", g."creatorId", ${approved ? 'd."independentOrigin"' : 'false'} AS "independentOrigin",
+               ${approved ? 'd."approvedOwnerCid"' : 'NULL'} AS "approvedOwnerCid",
                (SELECT e."directoryContentId" FROM "staticSiteEditorDrafts" e
                 WHERE e."staticSiteId" = s.id AND e."userId" = s."userId") AS "editorDirectoryId"
         FROM "staticSites" s

@@ -1,4 +1,5 @@
 import type {IGeesomeApp} from '../../interface.js';
+import {ownerRoute} from './ownerSite.js';
 import {managedRoute, versionedMedia} from './editorRoutes.js';
 import {publishedSite, validDomain} from './domains.js';
 
@@ -15,8 +16,9 @@ export async function serveDomain(app: IGeesomeApp, req, res) {
             return fail(421);
         }
         const raw = match[2];
-        const route = managedRoute(raw);
-        if (!route) {
+        const managed = managedRoute(raw);
+        const owner = ownerRoute(raw);
+        if (!managed && !owner) {
             return fail(404);
         }
         if (!app.ms.staticSiteGenerator?.hasDirectoryIndex) {
@@ -27,8 +29,14 @@ export async function serveDomain(app: IGeesomeApp, req, res) {
             return fail(421);
         }
         const {storageId, options} = publication;
+        const active = publication.independentOrigin === true && publication.userId === publication.creatorId
+            && publication.approvedOwnerCid === storageId;
+        const route = active && owner ? owner : managed;
+        if (!route) {
+            return fail(404);
+        }
         const {kind, path} = route;
-        const directory = kind === 'page' || kind === 'feed';
+        const directory = 'directory' in route ? route.directory : kind === 'page' || kind === 'feed';
         if (directory && !raw.endsWith('/')) {
             if (!await app.ms.staticSiteGenerator.hasDirectoryIndex(storageId, path)) {
                 return fail(404);
@@ -38,7 +46,7 @@ export async function serveDomain(app: IGeesomeApp, req, res) {
             return res.stream.end();
         }
         const independent = publication.independentOrigin === true;
-        const imageSha256 = independent && publication.editorDirectoryId === options.composition.directoryContentId
+        const imageSha256 = independent && !active && publication.editorDirectoryId === options.composition.directoryContentId
             ? versionedMedia.exec(path)?.[1] : undefined;
         const context = {publication: {storageId, options, imageSha256,
             kind: imageSha256 ? 'independent-image' as const : independent && kind === 'page' ? 'independent-page' as const : kind}};

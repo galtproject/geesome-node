@@ -50,6 +50,7 @@ export default async function (sequelize: Sequelize) {
 
     const SiteDomain = sequelize.define('siteDomain', {
         domain: {type: DataTypes.STRING(253), primaryKey: true},
+        approvedOwnerCid: DataTypes.STRING(100),
         independentOrigin: {type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false},
         staticSiteId: {type: DataTypes.INTEGER, allowNull: false, unique: true},
         staticId: {type: DataTypes.STRING(100), allowNull: false, unique: true},

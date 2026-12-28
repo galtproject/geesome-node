@@ -61,8 +61,8 @@ describe("content headers", function () {
 		});
 
 		async function request(method: string, condition: string, options = {}) {
-			const {allowed, exists, managed, cid, path, range, owner} = {
-				allowed: true, exists: true, managed: true, cid: true, owner: null, path: 'root/style.css', range: '', ...options
+			const {allowed, exists, managed, cid, path, range, owner, kind} = {
+				allowed: true, exists: true, managed: true, cid: true, owner: null, kind: null, path: 'root/style.css', range: '', ...options
 			};
 			const stream = new PassThrough();
 			const headers = {};
@@ -99,15 +99,30 @@ describe("content headers", function () {
 					}
 				}
 			};
+			const context = kind ? {publication: {kind, storageId: 'root', options: {}},
+				siteHeaders: {storageId: 'root', headers: policy}} : undefined;
 			if (method === 'GET') {
-				await content.getFileStreamForApiRequest(req, res, path);
+				await content.getFileStreamForApiRequest(req, res, path, context);
 			} else {
-				await content.getContentHead(req, res, path);
+				await content.getContentHead(req, res, path, context);
 			}
 			return {status, headers, opened, stream};
 		}
 
 		for (const method of ['GET', 'HEAD']) {
+			it(method + ' uses owner path MIME even if identical bytes have unrelated metadata', async () => {
+				const owner = {storageId: fileId, mimeType: 'image/png'};
+				for (const [file, kind, mime] of [['index.html', 'owner-page', 'text/html'],
+					['app.js', 'owner-resource', 'text/javascript'], ['site.css', 'owner-resource', 'text/css']]) {
+					const opts = {owner, path: 'root/' + file, kind};
+					const fresh = await request(method, '"' + fileId + '"', opts);
+					assert.equal(fresh.status, 200);
+					assert.equal(fresh.headers['content-type'], mime);
+					assert.equal(fresh.headers['etag'], '"' + fileId + '-' + kind + '"');
+					assert.equal((await request(method, fresh.headers['etag'], opts)).status, 304);
+				}
+			});
+
 			it(method + ' uses the preview MIME and never sends the original digest', async () => {
 				const owner = {storageId: 'owner', mimeType: 'image/jpeg', sha256: 'ab'.repeat(32), mediumPreviewStorageId: fileId, previewMimeType: 'image/webp'};
 				const opts = {owner, path: 'root/media/1.webp'};
