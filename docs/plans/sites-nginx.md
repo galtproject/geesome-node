@@ -67,3 +67,7 @@ The implementation session completed and the coordinator repeated the two-domain
 ### Simplify PR #1793 from a9489b15
 
 One implementation session owns code, tests and operator docs. Centralize URL decisions in TypeScript, reuse generation rules, replace nginx routing and CSP string matching with a trusted response kind, remove duplicate directory parsing. Preserve host checks, direct gateway safety, opaque isolation, 304, range, font, feed and redirect behavior. Keep the existing deployment and database. Coordinator repeats real Zeligen export checks locally and arranges independent review before push. No merge or live changes.
+
+Acceptance at 1800c5bb. Independent review found no blockers. The coordinator repeated the Docker suite and private export checks above, including the 102 pages, 1,694 assets, 906 retired image paths, Chrome and conditional revocation. A second publication with /images/gallery, /v1/help and /img returned the intended pages and preserved queries on 308. Verified hidden response kind, restrictive fallback, ranges, HEAD and 304. 64 focused tests and 11 deployment/import tests passed. No new TypeScript diagnostics.
+
+P3 follow-up from review. Keep existing slash behavior for compatibility. A page named /robots.txt/ can coexist conceptually with the file route /robots.txt in the classifier. Consider rejecting conflicting new page names at authoring time. No changes to existing publication names.
