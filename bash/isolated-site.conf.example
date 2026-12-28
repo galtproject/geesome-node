@@ -9,10 +9,14 @@ map $http_host $isolated_authority {
     "~^([A-Za-z0-9.-]+)(?::[0-9]{1,5})?$" $1;
 }
 
+# Optional operator-generated migration maps go here.
+# MIGRATION_MAPS
+
 # Classify the raw path before nginx can normalize away a traversal. No escapes
 # except spaces and parentheses in directory names. Query strings are discarded at the proxy.
 map $request_uri $isolated_route {
     default deny;
+    # MIGRATION_RESOURCES
     ~^/favicon\.ico([?]|$) favicon;
     ~*^/(api|v1|ipfs|ipns|content-data)(/|[?]|$) deny;
     ~^/feed/([A-Za-z0-9][A-Za-z0-9_.-]*/)*[A-Za-z0-9][A-Za-z0-9_.-]*([?]|$) feed;
@@ -51,6 +55,7 @@ server {
     if ($host != SITE_HOST) { return 421; }
     if ($isolated_authority != SITE_HOST) { return 421; }
     if ($request_method !~ ^(GET|HEAD)$) { return 405; }
+    # MIGRATION_REDIRECT
     if ($isolated_route = favicon) { return 204; }
     if ($isolated_route = deny) { return 404; }
 

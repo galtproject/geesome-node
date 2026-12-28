@@ -135,9 +135,9 @@ export function renderEditorPages(doc: EditorDocument, title: string, extensions
 		return `<img loading="${loading}" src="${preview?.src || media(id)}"${dimensions} alt="${escape(alt)}">`;
 	}
 
-	function picture({contentId, alt}: Picture, edge: number, anchor = '', first?: Raster) {
+	function picture({contentId, alt}: Picture, edge: number, anchor = '', first?: Raster, alias = '') {
 		const src = media(contentId);
-		return `<a${anchor} href="${src}" aria-label="${escape(alt || 'View full image')}">${image(contentId, alt, edge, first)}</a>`;
+		return `<a${anchor} href="${src}" aria-label="${escape(alt || 'View full image')}">${alias}${image(contentId, alt, edge, first)}</a>`;
 	}
 
 	const list = (items: Entry[]) => items.map(item => `<a href="${item.slug}.html">${escape(item.title)}</a>`).join('');
@@ -149,17 +149,20 @@ export function renderEditorPages(doc: EditorDocument, title: string, extensions
 		files[name] = html;
 	}
 	const home = used.map(sectionLink).join('') + list(visible.filter(page => !page.section));
+	const labels = (tags: string[]) => tags.map(tag => {
+		const href = shells?.links?.labels.get(tag);
+		return href ? `<a href="${href}">${escape(tag)}</a>` : `<span>${escape(tag)}</span>`;
+	}).join('');
 	const cards = (items: Page[]) => items.map(page => {
 		const id = page.coverContentId || page.gallery[0]?.contentId;
 		const cover = id ? image(id, '', 400) : '';
 		const href = page.slug + '.html';
 		if (page.article) {
 			const {date, summary, tags} = page.article;
-			const labels = tags.map(tag => `<span>${escape(tag)}</span>`).join('');
 			return `<section class="article"><h3><a href="${href}">${escape(page.title)}</a></h3>`
 				+ `<small>${escape(date)}</small><p>${escape(summary)}</p>`
 				+ (cover ? `<a href="${href}">${cover}</a>` : '')
-				+ `<div class="tags">${labels}</div></section>`;
+				+ `<div class="tags">${labels(tags)}</div></section>`;
 		}
 		return `<a class="card" href="${href}">${cover}<span>${escape(page.title)}</span></a>`;
 	}).join('');
@@ -176,18 +179,33 @@ export function renderEditorPages(doc: EditorDocument, title: string, extensions
 			: layout(section.title, `<div class="list">${list(children)}</div>`));
 	}
 	for (const page of visible) {
+		const rule = shells?.links?.rules.get(page.slug);
 		const first = shells?.assets?.pages.get(page.slug)?.first;
 		const lead = first ? page.blocks.findIndex(block => block.type === 'image') : -1;
 		const body = page.blocks.map((block, index) => {
-			const anchor = shells ? ` id="block-${index + 1}"` : '';
-			return block.type === 'text'
-				? `<p${anchor} dir="auto">${shells ? renderPageText(block.text) : escape(block.text)}</p>`
-				: picture(block, 1024, anchor, index === lead ? first : undefined);
+			const name = 'block-' + (index + 1);
+			const anchor = shells ? ` id="${name}"` : '';
+			const alias = rule?.anchors.get(name);
+			const prefix = alias ? `<span id="${alias}"></span>` : '';
+			if (block.type === 'text') {
+				return `<p${anchor} dir="auto">${prefix}${shells ? renderPageText(block.text) : escape(block.text)}</p>`;
+			}
+			const raster = index === lead ? first : undefined;
+			const target = rule?.images.get(name);
+			if (!target) return picture(block, 1024, anchor, raster, prefix);
+			const href = typeof target === 'number' ? media(target) : target;
+			return `<a${anchor} href="${escape(href)}">${prefix}${image(block.contentId, block.alt || page.title, 1024, raster)}</a>`;
 		}).join('');
 		const gallery = page.gallery.map((item, index) => picture(item, 400, '', lead < 0 && !index ? first : undefined)).join('');
+		let article = '';
+		if (shells?.article && page.article) {
+			const {date, tags} = page.article;
+			const cover = page.coverContentId ? picture({contentId: page.coverContentId, alt: page.title}, 400, ' class="article-cover"') : '';
+			article = `<div class="article-meta"><small>${escape(date)}</small><div class="tags">${labels(tags)}</div>${cover}</div>`;
+		}
 		const section = used.find(item => item.slug === page.section);
 		add(`${page.slug}.html`, shells
-			? renderShellPage(shells, 'page', title, page.title, {navigation, blocks: body, gallery}, page.section, page.slug, !!previews)
+			? renderShellPage(shells, 'page', title, page.title, {navigation, blocks: body, gallery, article}, page.section, page.slug, !!previews)
 			: layout(page.title, body + (gallery ? `<div class="gallery">${gallery}</div>` : '') + (section ? `<footer>${sectionLink(section)}</footer>` : '')));
 	}
 	return files;

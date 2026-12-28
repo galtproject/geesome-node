@@ -37,6 +37,132 @@ function setup() {
 }
 
 describe('managed page themes', () => {
+    it('opts into article covers and linked tags without nesting links or dropping gallery images', async () => {
+        const {doc,files,load} = setup();
+        const first = doc.pages[0];
+        first.article = {date:'<today>',summary:'Summary',tags:['#A&B','#unknown']};
+        first.gallery.push({contentId:9,alt:'Another view'});
+        const render = async () => {
+            const theme = await load();
+            assert(!theme.files.has('links.json'));
+            const flat = renderEditorPages(doc,'Site',{2:'png',9:'jpeg'},theme.shells,
+                new Map([['9.400',{src:'media/9.400.webp',width:400,height:300}]]));
+            return directoryPages(flat,theme.routes);
+        };
+        files['routes.json'] = '{"/journal/one":"first.html","/tag/art":"section-art.html"}';
+        const before = await render();
+        assert.doesNotMatch(before['journal/one/index.html'],/article-meta|today/);
+        assert(before['tag/art/index.html'].includes('<span>#A&amp;B</span>'));
+        files['page.html'] = '<main><geesome-slot name="article"></geesome-slot></main>' + files['page.html'];
+        assert((await render())['journal/one/index.html'].includes('<span>#A&amp;B</span>'));
+        files['links.json'] = JSON.stringify({tags:{'#A&B':'section-art.html','#unknown':'hidden.html'}});
+        const result = await render();
+        for (const html of [result['tag/art/index.html'],result['journal/one/index.html']]) {
+            assert(html.includes('<div class="tags"><a href="../../tag/art/">#A&amp;B</a><span>#unknown</span></div>'));
+            assert.doesNotMatch(html,/<a [^>]+>(?:(?!<\/a>)[\s\S])*?<a /);
+        }
+        const article = result['journal/one/index.html'];
+        assert(article.includes('<div class="article-meta"><small>&lt;today&gt;</small>'));
+        assert(article.includes('<a class="article-cover" href="../../media/9.jpeg" aria-label="&lt;Cloud&gt;"><img loading="eager" fetchpriority="high" src="../../media/9.400.webp"'));
+        assert.equal(article.match(/href="..\/..\/media\/9.jpeg"/g).length,2);
+        first.gallery = [];
+        assert((await render())['journal/one/index.html'].includes('<dialog aria-label="Image viewer">'));
+        delete first.article;
+        assert.doesNotMatch((await render())['journal/one/index.html'],/article-meta|<dialog/);
+    });
+
+    it('restricts image destinations to visible content or existing HTTPS links and skips stale rules', async () => {
+        const {doc,files,load} = setup();
+        const url = 'https://site.example/work?a=1&b=2';
+        const first = doc.pages[0];
+        first.blocks = [{type:'text',text:'[visit](' + url + ')'}, ...Array.from({length:3}, () => ({type:'image' as const,contentId:2,alt:'Sea'}))];
+        const rule = {anchors:{work:'block-1',art:'block-3'},images:{'block-2':'section-art.html','block-3':9,'block-4':url}};
+        files['links.json'] = JSON.stringify({pages:{'first.html':rule}});
+        const render = async () => renderEditorPages(doc,'Site',{2:'png',9:'jpeg'},(await load()).shells)['first.html'];
+        const html = await render();
+        assert(html.includes('<p id="block-1" dir="auto"><span id="work"></span>'));
+        assert(html.includes('id="block-2" href="section-art.html"><img'));
+        assert(html.includes('id="block-3" href="media/9.jpeg"><span id="art"></span><img'));
+        assert(html.includes('id="block-4" href="https://site.example/work?a=1&amp;b=2"><img'));
+        first.blocks[0] = {type:'text',text:url};
+        first.blocks[1] = {type:'text',text:'Updated'};
+        delete first.coverContentId;
+        await load(true);
+        const stale = await render();
+        assert(stale.includes('<p id="block-2" dir="auto">Updated</p>'));
+        assert(stale.includes('id="block-3" href="media/2.png" aria-label="Sea"><span id="art"></span><img'));
+        assert(stale.includes('id="block-4" href="media/2.png" aria-label="Sea"'));
+        for (const invalid of [{images:{'block-2':'javascript:alert(1)'}},{images:{'block-2':'../file.html'}},
+            {anchors:{'block-1':'block-2'}},{anchors:{'"><script>':'block-1'}},{html:'bad'}]) {
+            files['links.json'] = JSON.stringify({pages:{'first.html':invalid}});
+            await assert.rejects(load(), {code:'site_editor_theme_invalid'});
+        }
+    });
+
+    it('uses the first alias for social cards and sitemap, leaving the page heading and index policy alone', async () => {
+        const {doc, files, load} = setup();
+        const icon = Buffer.alloc(70);
+        icon.writeUInt32LE(65536);
+        icon.writeUInt16LE(1,4);
+        icon[6] = icon[7] = 1;
+        for (const [offset, value] of [[10,1],[12,32],[14,48],[18,22],[22,40],[26,1],[30,2],[34,1],[36,32]]) {
+            icon.writeUInt16LE(value, offset);
+        }
+        Object.assign(files, {
+            'favicon.ico':icon,
+            'seo-1.jpg':await sharp({create:{width:8,height:8,channels:3,background:'red'}}).jpeg().toBuffer(),
+            'routes.json':JSON.stringify({'/tag/How to':'first.html','/alias':'first.html'}),
+            'performance.json':'{"inlineCss":true}',
+            'seo.json':JSON.stringify({domain:'site.example',pages:{
+                'first.html':{title:'A & "B"',description:'"><script>evil</script>',image:'seo-1.jpg'},
+                'hidden.html':{title:'private',description:'private'}
+            }})
+        });
+        const theme = await load();
+        const html = directoryPages(renderEditorPages(doc,'Site',{2:'png',9:'jpeg'},theme.shells),theme.routes);
+        assert.equal(Object.keys(html).length,4);
+        for (const path of ['tag/How to/', 'alias/']) {
+            const page = html[path + 'index.html'];
+            assert(page.includes('<title>A &amp; &quot;B&quot;</title>'));
+            assert(page.includes('<h1>&lt;Cloud&gt;</h1>'));
+            assert(page.includes('<link rel="canonical" href="https://site.example/tag/How%20to/">'));
+            assert(page.includes('<meta property="og:url" content="https://site.example/tag/How%20to/">'));
+            assert(page.includes('name="description" content="&quot;&gt;&lt;script&gt;evil&lt;/script&gt;"'));
+            assert(page.includes('property="og:image" content="https://site.example/seo-1.jpg"'));
+            assert(page.includes('name="twitter:image" content="https://site.example/seo-1.jpg"'));
+            assert(page.includes('rel="icon" href="' + '../'.repeat(path.split('/').length - 1) + 'favicon.ico"'));
+            assert.doesNotMatch(page,/private|<script>evil|name="robots"/);
+        }
+        assert(!theme.files.has('seo.json'));
+        const xml = theme.files.get('sitemap.xml').toString();
+        assert.equal(xml.match(/<loc>/g).length,3);
+        assert(xml.includes('<loc>https://site.example/tag/How%20to/</loc>'));
+        assert.doesNotMatch(xml,/alias|hidden/);
+        assert(theme.files.get('robots.txt').toString().includes('Sitemap: https://site.example/sitemap.xml'));
+        icon[30] = 1;
+        await assert.rejects(load(), {code:'site_editor_theme_invalid'});
+    });
+
+    it('rejects unsafe SEO and charges ordinary assets separately within the shared byte cap', async () => {
+        const {files, load} = setup();
+        const page = {title:'Title',description:'Description'};
+        const seo = (entry = {}, domain = 'site.example') => JSON.stringify({domain,pages:{'index.html':{...page,...entry}}});
+        for (const input of [seo({},'a@site.example'),seo({},'site.example/b'),seo({title:''}),seo({description:5}),
+            seo({canonical:'https://remote.example'}),seo({image:'seo-2.jpg'}),seo({image:'../test.jpg'})]) {
+            files['seo.json'] = input;
+            await assert.rejects(load(), {code:'site_editor_theme_invalid'});
+        }
+        for (let i=0; i<43; i++) files[i+'.woff2'] = 'wOF2';
+        Object.assign(files, {'seo-1.jpg':await sharp({create:{width:8,height:8,channels:3,background:'red'}}).jpeg().toBuffer()});
+        files['seo.json'] = seo({image:'seo-1.jpg'});
+        await load();
+        files['seo.json'] = seo();
+        await assert.rejects(load(), {code:'site_editor_theme_invalid'});
+        files['seo.json'] = seo({image:'seo-1.jpg'});
+        files['0.woff2'] = 'wOF2'.padEnd(8*1024*1024);
+        await assert.rejects(load(), {code:'site_editor_theme_invalid'});
+    });
+
     it('bundles Contact only, retaining the original viewer target, dimensions and alias CSP', async () => {
         const {doc, files, load} = setup();
         const page = doc.pages[0];

@@ -1,3 +1,5 @@
+import type {editorLinks} from './editorLinks.js';
+import type {editorSeo} from './editorSeo.js';
 import type {pageAssets} from './editorAssets.js';
 import {localUrl, styleSource} from './editorRoutes.js';
 import {createHash} from 'node:crypto';
@@ -25,8 +27,23 @@ export function renderPageText(text: string) {
     return text.includes('](') ? linksOnly.renderInline(text) : escape(text);
 }
 
+export function pageHttpsLinks(text: string): string[] {
+    if (!text.includes('](')) return [];
+    return linksOnly.parseInline(text, {}).flatMap(token => token.children || [])
+        .filter(token => token.type === 'link_open')
+        .map(token => token.attrGet('href')).filter(url => url?.startsWith('https://'));
+}
+
 type PageKind = 'index' | 'section' | 'page';
-export type PageShells = Record<PageKind, ShellNode[]> & {inlineFonts?: boolean; css?: string; assets?: ReturnType<typeof pageAssets>; assetCss?: string};
+export type PageShells = Record<PageKind, ShellNode[]> & {
+    article?: boolean;
+    links?: ReturnType<typeof editorLinks>;
+    seo?: ReturnType<typeof editorSeo>;
+    inlineFonts?: boolean;
+    css?: string;
+    assets?: ReturnType<typeof pageAssets>;
+    assetCss?: string;
+};
 
 export function parsePageShells(doc: EditorDocument, files: Map<string, Buffer>, draft = false): PageShells {
     const visible = doc.pages.filter(p => p.include);
@@ -45,10 +62,14 @@ export function parsePageShells(doc: EditorDocument, files: Map<string, Buffer>,
             links, images, required, slots: [...required, ...optional, 'navigation']
         });
     }
+    const page = parse('page.html', ['blocks', 'gallery'], ['article']);
+    function article(node: ShellNode): boolean {
+        return 'slot' in node ? node.slot === 'article' : 'tag' in node && node.children.some(article);
+    }
     return {
         index: parse('index.html', [], ['cards']),
         section: parse('section.html', ['cards']),
-        page: parse('page.html', ['blocks', 'gallery'])
+        page, article: page.some(article)
     };
 }
 
@@ -80,6 +101,8 @@ dialog.onkeydown = e => {
 const hash = createHash('sha256').update(viewer).digest('base64');
 
 export function renderShellPage(shells: PageShells, kind: PageKind, site: string, title: string, slots: Record<string,string>, section = '', slug = '', prioritize = false) {
+    const filename = kind === 'index' ? 'index.html' : (kind === 'section' ? 'section-' + section : slug) + '.html';
+    const seo = shells.seo?.(filename, site, title);
     const assets = shells.assets?.pages.get(slug);
     const css = assets?.fonts.size ? shells.assetCss.replace(localUrl, (url, quote, name) =>
         assets.fonts.has(name) ? `url("${assets.fonts.get(name)}")` : url) : shells.css;
@@ -102,13 +125,13 @@ export function renderShellPage(shells: PageShells, kind: PageKind, site: string
         if (node.tag === 'img' || node.tag === 'br') return start;
         return start + node.children.map(render).join('') + `</${node.tag}>`;
     }
-    const lightbox = slots.gallery || slots.blocks?.includes('<img ') ? `<dialog aria-label="Image viewer">
+    const lightbox = slots.gallery || slots.blocks?.includes('<img ') || slots.article?.includes('<img ') ? `<dialog aria-label="Image viewer">
 <button aria-label="Close">×</button><button data-step="-1" aria-label="Previous">‹</button>
 <img alt=""><button data-step="1" aria-label="Next">›</button></dialog><script>${viewer}</script>` : '';
     return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; style-src ${css ? styleSource(css) : "'self'"}; img-src 'self'${assets?.logos.size || assets?.first ? ' data:' : ''}; font-src 'self'${shells.inlineFonts || assets?.fonts.size ? ' data:' : ''}; script-src 'sha256-${hash}'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${escape(title)}</title>${css ? `<style>${css}</style>` : '<link rel="stylesheet" href="style.css">'}</head>
+<title>${escape(seo?.title ?? title)}</title>${css ? `<style>${css}</style>` : '<link rel="stylesheet" href="style.css">'}${seo?.html || ''}</head>
 <body class="${section ? 'section-' + escape(section) : slug ? 'page-' + escape(slug) : 'site-home'}">${shells[kind].map(render).join('')}${lightbox}</body></html>`;
 }

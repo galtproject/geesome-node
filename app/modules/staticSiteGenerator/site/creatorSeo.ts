@@ -77,20 +77,8 @@ export function creatorMetadata(site, posts, single = false) {
     const image = publicImageUrl(post?.socialImageUrl, origin) || publicImageUrl(seo.imageUrl, origin)
         || publicImageUrl(site.brand?.avatarUrl, origin) || publicImageUrl(site.brand?.coverUrl, origin);
     const favicon = publicImageUrl(seo.faviconUrl || site.brand?.avatarUrl, origin);
-    const headers: [string, Record<string,string>][] = [
-        ['link',{rel:'canonical',href:canonical}],
-        ['meta',{name:'description',content:description}],
-        ...Object.entries({'og:title':title,'og:description':description,'og:type':post ? 'article' : 'website','og:url':canonical,'og:site_name':brand})
-            .map(([property,content]): [string,Record<string,string>] => ['meta',{property,content}]),
-        ['meta',{name:'twitter:card',content:image ? 'summary_large_image' : 'summary'}],
-        ['meta',{name:'twitter:title',content:title}],
-        ['meta',{name:'twitter:description',content:description}],
-    ];
-    if (image) {
-        const alt = publicImageUrl(post?.socialImageUrl, origin) ? postTitle : plainDescription(seo.imageAlt, 300) || `${brand} — social preview`;
-        headers.push(['meta',{property:'og:image',content:image}],['meta',{property:'og:image:alt',content:alt}],
-            ['meta',{name:'twitter:image',content:image}],['meta',{name:'twitter:image:alt',content:alt}]);
-    }
+    const alt = publicImageUrl(post?.socialImageUrl, origin) ? postTitle : plainDescription(seo.imageAlt, 300) || `${brand} — social preview`;
+    const headers = socialHeaders(canonical, brand, title, description, Boolean(post), image, alt);
     if (seo.adult) {
         headers.push(['meta',{name:'rating',content:'adult'}]);
     }
@@ -98,6 +86,23 @@ export function creatorMetadata(site, posts, single = false) {
         ...(post ? {headline:plainDescription(post.title, 200) || title, author:{'@type':'Person',name:brand}} : {name:title}),
         url:canonical,description,...(image ? {image} : {})};
     return {title,headers,favicon,structuredData};
+}
+
+export function socialHeaders(canonical: string, brand: string, title: string, description: string, article: boolean, image: string, alt: string) {
+    const headers: [string, Record<string,string>][] = [
+        ['link',{rel:'canonical',href:canonical}],
+        ['meta',{name:'description',content:description}],
+        ...Object.entries({'og:title':title,'og:description':description,'og:type':article ? 'article' : 'website','og:url':canonical,'og:site_name':brand})
+            .map(([property,content]): [string,Record<string,string>] => ['meta',{property,content}]),
+        ['meta',{name:'twitter:card',content:image ? 'summary_large_image' : 'summary'}],
+        ['meta',{name:'twitter:title',content:title}],
+        ['meta',{name:'twitter:description',content:description}],
+    ];
+    if (image) {
+        headers.push(['meta',{property:'og:image',content:image}],['meta',{property:'og:image:alt',content:alt}],
+            ['meta',{name:'twitter:image',content:image}],['meta',{name:'twitter:image:alt',content:alt}]);
+    }
+    return headers;
 }
 
 export function creatorSitemap(domain: string, paths: string[]) {
