@@ -211,7 +211,11 @@ for mode in enable-origin disable-origin; do
         fi
     done
     request 304 "$media" -H "If-None-Match: $(header 'ETag:' | cut -d' ' -f2)"
-    header 'Cache-Control: private, no-cache'
+    if [[ $mode == enable-origin ]]; then
+        header 'Cache-Control: private, max-age=3600'
+    else
+        header 'Cache-Control: private, no-cache'
+    fi
     request 206 "$media" -H 'Range: bytes=0-1'
     header 'Cache-Control: private, no-cache'
     if header "Content-Digest:"; then
