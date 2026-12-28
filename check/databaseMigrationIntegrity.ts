@@ -78,6 +78,7 @@ const migrationDirs: Record<MigrationModule, string> = {
 };
 
 const coveredMigrations: CoveredMigration[] = [
+  {module: 'staticSiteGenerator', file: '20261228020000-managed-origin.cjs', verifies: ['managed origin defaults off']},
   {module: 'staticSiteGenerator', file: '20261228010000-owner-site.cjs', verifies: ['owner CID defaults off']},
   {module: 'staticSiteGenerator', file: '20261228000000-independent-origin.cjs', verifies: ['site domain approval defaults off']},
   {module: 'database', file: '20261114000000-publication-destination-shuffle.cjs', verifies: ['destination shuffle defaults on and random delay defaults off', 'persisted per-destination random delay checks']},
@@ -521,6 +522,15 @@ const countChecks: CountCheck[] = [
         AND table_name = 'siteDomains' AND column_name = 'approvedOwnerCid'
         AND data_type = 'character varying' AND character_maximum_length = 100
         AND is_nullable = 'YES' AND column_default IS NULL
+    )`,
+  },
+  {
+    name: 'siteDomains.managedOrigin is a non-null boolean defaulting to false',
+    requirements: [{table: 'siteDomains'}],
+    sql: `SELECT count(*) FROM (SELECT 1) AS expected WHERE NOT EXISTS (
+      SELECT 1 FROM information_schema.columns WHERE table_schema = current_schema()
+        AND table_name = 'siteDomains' AND column_name = 'managedOrigin'
+        AND data_type = 'boolean' AND is_nullable = 'NO' AND column_default = 'false'
     )`,
   },
   {

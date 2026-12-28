@@ -128,15 +128,27 @@ import {Sequelize} from 'sequelize';
 import config from './app/modules/database/config.ts';
 import migration from './app/modules/staticSiteGenerator/migrations/20261228000000-independent-origin.cjs';
 import ownerMigration from './app/modules/staticSiteGenerator/migrations/20261228010000-owner-site.cjs';
+import managedMigration from './app/modules/staticSiteGenerator/migrations/20261228020000-managed-origin.cjs';
 const db = new Sequelize(config);
 const schema = db.getQueryInterface();
-const defaults = async () => assert.deepEqual((await db.query('SELECT "independentOrigin", "approvedOwnerCid" FROM "siteDomains"'))[0],
-    [{independentOrigin:false,approvedOwnerCid:null}, {independentOrigin:false,approvedOwnerCid:null}]);
+const defaults = async () => assert.deepEqual((await db.query('SELECT "managedOrigin", "independentOrigin", "approvedOwnerCid" FROM "siteDomains"'))[0],
+    [{managedOrigin:false,independentOrigin:false,approvedOwnerCid:null}, {managedOrigin:false,independentOrigin:false,approvedOwnerCid:null}]);
 await defaults();
+await managedMigration.down(schema);
 await ownerMigration.down(schema);
 await migration.down(schema);
 await migration.up(schema);
 await ownerMigration.up(schema);
+await db.query(`UPDATE "siteDomains" SET "independentOrigin"=true, "approvedOwnerCid"='reviewed' WHERE "staticSiteId"=2`);
+const pins = async () => (await db.query('SELECT * FROM "siteDomains" ORDER BY domain'))[0];
+const previous = await pins();
+await managedMigration.up(schema);
+assert.deepEqual(await pins(), previous.map(row => ({...row, managedOrigin:false})));
+await db.query('UPDATE "siteDomains" SET "managedOrigin"=true WHERE "staticSiteId"=1');
+await managedMigration.down(schema);
+assert.deepEqual(await pins(), previous);
+await managedMigration.up(schema);
+await db.query('UPDATE "siteDomains" SET "independentOrigin"=false, "approvedOwnerCid"=NULL');
 await defaults();
 await db.close();
 JS
@@ -198,15 +210,26 @@ request 200 /feed/
 feedTag=$(header 'ETag:')
 request 200 /style.css
 assetTag=$(header 'ETag:')
-for mode in enable-origin disable-origin; do
+reject_operator manage-origin isolated.test 2
+reject_operator manage-origin isolated.test 1 --managed
+reject_operator bind third.test 3 --independent
+sql -c 'UPDATE "staticSiteEditorDrafts" SET "directoryContentId"=9 WHERE "staticSiteId"=2'
+for mode in manage-origin disable-origin enable-origin disable-origin; do
+    sql -c 'UPDATE "staticSiteEditorDrafts" SET "directoryContentId"=10 WHERE "staticSiteId"=1'
     operator "$mode" isolated.test 1
     reject_operator disable-origin isolated.test 2
+    if [[ $mode == manage-origin ]]; then
+        reject_operator enable-origin isolated.test 1
+        request 200 /
+        header 'sandbox allow-scripts allow-popups'
+        header "ETag: $etag"
+    fi
     request 200 "$media" -H 'X-Geesome-Site-Kind: independent-image'
     header 'Cache-Control: private, no-cache'
     sql -c 'UPDATE "staticSiteEditorDrafts" SET "directoryContentId" = 9 WHERE "staticSiteId" = 1'
     for method in --get --head; do
         request 200 "$media" "$method"
-        if [[ $mode == enable-origin ]]; then
+        if [[ $mode != disable-origin ]]; then
             header 'Cache-Control: private, max-age=3600'
             header "Content-Digest: sha-256=:$(node -e 'console.log(Buffer.from(process.argv[1],"hex").toString("base64"))' "$image"):"
         else
@@ -214,7 +237,7 @@ for mode in enable-origin disable-origin; do
         fi
     done
     request 304 "$media" -H "If-None-Match: $(header 'ETag:' | cut -d' ' -f2)"
-    if [[ $mode == enable-origin ]]; then
+    if [[ $mode != disable-origin ]]; then
         header 'Cache-Control: private, max-age=3600'
     else
         header 'Cache-Control: private, no-cache'
@@ -228,7 +251,9 @@ for mode in enable-origin disable-origin; do
     header 'Cache-Control: private, no-cache'
     request 200 "/media/1.png?v=$image"
     header 'Cache-Control: private, no-cache'
-    sql -c 'UPDATE "staticSiteEditorDrafts" SET "directoryContentId" = 10 WHERE "staticSiteId" = 1'
+    if [[ $mode == enable-origin ]]; then
+        sql -c 'UPDATE "staticSiteEditorDrafts" SET "directoryContentId" = 10 WHERE "staticSiteId" = 1'
+    fi
     for method in --get --head; do
         request 200 / "$method" -H "$condition"
         if [[ $method == --get ]]; then
@@ -240,7 +265,7 @@ for mode in enable-origin disable-origin; do
         fi
         header "script-src 'sha256-$hash'"
         header 'Cache-Control: private, no-cache'
-        if [[ $mode == enable-origin ]]; then
+        if [[ $mode != disable-origin ]]; then
             header allow-same-origin
         else
             test "$next" = "$etag"
@@ -260,6 +285,37 @@ for mode in enable-origin disable-origin; do
         fi
     done
     condition="If-None-Match: $next"
+    if [[ $mode == manage-origin ]]; then
+        curl --noproxy '*' -fsS -D "$directory/headers" -o /dev/null "http://127.0.0.1:$PORT/ipfs/$one/"
+        header 'Content-Security-Policy: sandbox allow-scripts'
+        if header allow-same-origin; then
+            exit 1
+        fi
+        for mismatch in '"userId"=2' '"directoryContentId"=NULL' '"directoryContentId"=10'; do
+            sql -c "UPDATE \"staticSiteEditorDrafts\" SET $mismatch WHERE \"staticSiteId\"=1"
+            request 200 / -H "$condition"
+            header "ETag: $etag"
+            request 200 "$media"
+            header 'Cache-Control: private, no-cache'
+            sql -c 'UPDATE "staticSiteEditorDrafts" SET "userId"=1, "directoryContentId"=9 WHERE "staticSiteId"=1'
+        done
+        sql <<'SQL'
+UPDATE "staticSites" SET options=jsonb_set(options::jsonb,'{composition,latestPosts}','{"limit":3}')::text WHERE id=1;
+SQL
+        request 200 / -I -H "$condition"
+        header "ETag: $etag"
+        request 200 "$media"
+        header 'Cache-Control: private, no-cache'
+        sql <<'SQL'
+UPDATE "staticSites" SET options=(options::jsonb #- '{composition,latestPosts}')::text WHERE id=1;
+SQL
+        request 304 / -H "$condition"
+        republish "$(publish changed)"
+        request 200 / -H "$condition"
+        grep -qx changed "$directory/body"
+        header allow-same-origin
+        republish "$one"
+    fi
     request 200 /feed/ -H 'X-Geesome-Site-Kind: independent-page'
     header "$feedTag"
     header "script-src 'none'"
@@ -340,6 +396,8 @@ for uri in /api/ /ipfs/ /v1/ /routes.json /%2e%2e/ /a%2fb; do
     test "$(curl --noproxy '*' -s -o /dev/null -w '%{http_code}' --path-as-is \
         "http://127.0.0.1:$PORT/_sites/isolated.test$uri")" = 404
 done
+# The imported owner directory must not match an editor publication.
+sql -c 'UPDATE "staticSiteEditorDrafts" SET "directoryContentId"=10 WHERE "staticSiteId"=1'
 # Reproduce the immutable directory + generated feed layout.
 owner="$directory/tree/owner"
 mkdir -p "$owner/assets" "$owner/about"
@@ -445,6 +503,14 @@ try {
 JS
 fi
 operator approve-owner isolated.test 1 "$custom"
+reject_operator manage-origin isolated.test 1
+request 200 /assets/app.js
+operator disable-origin isolated.test 1
+operator manage-origin isolated.test 1
+request 200 /
+header 'sandbox allow-scripts allow-popups'
+reject_operator approve-owner isolated.test 1 "$custom"
+request 404 /assets/app.js
 operator disable-origin isolated.test 1
 reject_operator approve-owner isolated.test 1 "$custom"
 operator enable-origin isolated.test 1
@@ -462,6 +528,7 @@ request 421 "/New/$name"
 sql -c 'UPDATE groups SET "isPublic"=true, "creatorId"=2 WHERE id=11; UPDATE accounts SET "userId"=2 WHERE "groupId"=11'
 request 421 / -I -H 'If-None-Match: *'
 reject_operator enable-origin isolated.test 1
+reject_operator manage-origin isolated.test 1
 operator disable-origin isolated.test 1
 sql -c 'UPDATE groups SET "creatorId"=1 WHERE id=11; UPDATE accounts SET "userId"=1 WHERE "groupId"=11; UPDATE "staticSites" SET "userId"=2 WHERE id=1'
 request 421 /
@@ -477,8 +544,14 @@ SQL
 request 421 /
 reject_operator enable-origin isolated.test 1
 operator revoke isolated.test
+operator bind isolated.test 1 --managed
+sql -c 'UPDATE "staticSiteEditorDrafts" SET "directoryContentId"=9 WHERE "staticSiteId"=1'
+request 200 /
+header allow-same-origin
+operator revoke isolated.test
 operator bind isolated.test 1
 request 200 /
+header 'sandbox allow-scripts allow-popups'
 operator enable-origin isolated.test 1
 request 200 /
 header allow-same-origin
