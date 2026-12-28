@@ -1,3 +1,4 @@
+import ipfsHelper from 'geesome-libs/src/ipfsHelper.js';
 import {callHook, callHookCheckAllowed} from '../app/runtime/hooks.js';
 import assert from 'node:assert/strict';
 import {directoryPages, managedRoute, readRoutes} from '../app/modules/staticSiteGenerator/editorRoutes.js';
@@ -109,7 +110,7 @@ describe('managed directory delivery', () => {
         app.ms.staticSiteGenerator = await getModule(app, {
             StaticSite:{findOne:async()=>{
                 reads++;
-                return active ? {id:5, options:JSON.stringify({composition:{feedPath:'feed',directoryContentId:7}})} : null;
+                return active ? {id:5, entityType:'group', options:JSON.stringify({composition:{feedPath:'feed',directoryContentId:7}})} : null;
             }},
             Revision:{findOne:async()=>null}
         });
@@ -135,6 +136,71 @@ describe('managed directory delivery', () => {
         assert.equal((await head()).status, 423);
         assert.equal(reads, 2);
         assert.equal(stats, 1);
+    });
+
+    it('restricts generated policies to renderer paths and leaves media off the publication lookup path', async () => {
+        let reads = 0;
+        let stats = 0;
+        const site = {id: 5, storageId: cid, staticId: 'siteKey', entityId: '12', entityType: 'group', options: '{}'};
+        let workingRoot = cid;
+        const app: any = {checkModules() {}, ms: {
+            api: new Proxy({}, {get: () => () => null}),
+            database: {getSharedStorageMetadataByStorageId: async id => id === cid
+                ? {storageId: cid, mimeType: 'directory'} : null},
+            storage: {
+                getFileStat: async () => ({size: 42, cid: ipfsHelper.ipfsHashToCid('QmRDbPjp8MdPG3A7b2iCxFweM5DBVnqnpGB4Z1F4DCvSTG')}),
+                getDirectoryId: async path => {
+                    stats++;
+                    assert.equal(path, '/siteKey-site');
+                    return workingRoot;
+                }
+            }
+        }};
+        const ssg = app.ms.staticSiteGenerator = await getModule(app, {
+            StaticSite: {findOne: async () => {
+                reads++;
+                return site;
+            }}
+        });
+        const content = await contentModule(app) as any;
+        const head = async path => {
+            let result;
+            await content.getContentHead({headers: {host: 'foreign.example', 'x-geesome-site-kind': 'owner-page'}}, {
+                setHeader() {}, stream: {end() {}}, writeHead(status, headers) { result = headers; }
+            }, cid + '/' + path);
+            assert.equal(result['X-Geesome-Site-Kind'], undefined);
+            return result;
+        };
+        for (const asset of ['public/client.js', 'style.css', 'content/sample.webp', 'preview/sample.jpg']) {
+            assert.match((await head(asset))['cache-control'], /immutable/);
+        }
+        assert.equal(reads, 0);
+        assert.equal(stats, 0);
+        for (const path of ['page/3/', 'post/9/index.html']) {
+            assert.equal((await head(path))['Content-Security-Policy'], 'sandbox allow-scripts allow-downloads');
+        }
+        assert.equal(reads, 2);
+        assert.equal(stats, 2);
+        workingRoot = null;
+        assert.equal((await head('index.html'))['Content-Security-Policy'], 'sandbox');
+        site.entityType = 'content-list';
+        for (const path of ['page/3/', 'post/9/', 'content/index.html', 'preview/index.html', 'public/other.html']) {
+            assert.equal((await head(path))['Content-Security-Policy'], 'sandbox');
+        }
+        for (const options of ['null', '{', '{"composition":{"directoryContentId":1,"feedPath":"feed"}}']) {
+            site.options = options;
+            assert.equal((await head('index.html'))['Content-Security-Policy'], 'sandbox');
+            assert.equal((await ssg.getStorageResponseHeaders(cid))['Content-Security-Policy'], undefined);
+        }
+        site.options = '{}';
+        site.entityType = 'unknown';
+        assert.equal((await head('index.html'))['Content-Security-Policy'], 'sandbox');
+        site.entityType = 'content-list';
+        content.getContentStorageMimeType = () => 'application/xhtml+xml';
+        assert.equal((await head('index.html'))['Content-Security-Policy'], 'sandbox');
+        content.getContentStorageMimeType = () => 'text/html';
+        app.frontendStorageId = cid;
+        assert.equal((await head('index.html'))['Content-Security-Policy'], undefined);
     });
 
     it('uses the authorized publication options only for the matching root', async () => {

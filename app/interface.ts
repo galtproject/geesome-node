@@ -7,7 +7,7 @@
  * [Basic Agreement](ipfs/QmaCiXUmSrP16Gz8Jdzq6AJESY1EAANmmwha15uR3c1bsS)).
  */
 
-import type {IStaticSiteOptions} from "./modules/staticSiteGenerator/interface.js";
+import type {IStaticSite, IStaticSiteOptions} from "./modules/staticSiteGenerator/interface.js";
 import type {ManagedRouteKind} from "./modules/staticSiteGenerator/editorRoutes.js";
 import type IGeesomeGoogleAuthorizationModule from './modules/googleAuthorization/interface.js';
 import type IGeesomePaymentsModule from './modules/payments/interface.js';
@@ -49,7 +49,7 @@ type PostHookArguments = [userId: number, postId: number];
 // Created for a single storage authorization and the corresponding header hooks.
 export type StorageReadContext = {
   publication?: {storageId: string; options: Partial<IStaticSiteOptions>; imageSha256?: string; kind: ManagedRouteKind | 'independent-page' | 'independent-image' | 'owner-page' | 'owner-resource'};
-  siteHeaders?: {storageId: string; headers: Record<string, string>};
+  siteHeaders?: {storageId: string; site?: IStaticSite; headers: Record<string, string>};
 };
 
 /** Extend this interface when adding a new hook to a feature module. */
