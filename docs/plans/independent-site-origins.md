@@ -321,3 +321,36 @@ a live column, rewriting approvals or maintaining another registry. Keep CLI mod
 managed and disable transitions clear owner approval. Do not silently downgrade an independent host
 or reassign it to another publisher. A managed-only host must fall back to opaque delivery on any
 editor mismatch. Keep the existing independent contract. Test populated upgrades and downgrades.
+
+### Local verification for #1801
+
+Session 01a2be31-3442-7540-b4e1-0aada307e0f8 delivered d840d230 after plan review
+(7da3dab0 → af5f3e58). The second review prompted a draft fixture reset.
+Compared c30ad8f6 and d840d230 over local HTTPS with Docker nginx, PostgreSQL 14,
+the TypeScript gateway, offline Kubo and the real revision 10 Zeligen export
+`bafybeiboyonlaupxvojdpvl7gmolbbpbmj7b4sd5s73xkmf3d5fv3ind5i`.
+Local fixture rows and editor metadata represented the binding. Production authentication
+and deployment remain outside this rehearsal.
+
+Chrome visited About → Blog → About → CV → Contact → CV in three fresh contexts per
+viewport per build. Counts and transferred bytes include only the returning portrait
+or visible CV images. Times are local median page load times.
+
+| Width | Return | Shared requests / bytes | Managed requests / bytes | Shared → managed ms |
+| --- | --- | --- | --- | --- |
+| 1440 | About | 1 / 67209 | 0 / 0 | 39 → 25 |
+| 1440 | CV | 12 / 607838 | 0 / 0 | 38 → 25 |
+| 390 | About | 1 / 67209 | 0 / 0 | 45 → 26 |
+| 390 | CV | 4 / 217722 | 0 / 0 | 50 → 25 |
+
+- Checked 102 pages, feed, 1694 resources, 102 redirects, 906 retired paths and gallery interactions.
+- Rehearsed shared → managed → disabled → managed on one CID. Verified warm navigation,
+  GET/HEAD validator changes and 304 responses. Feed and a second sibling stayed isolated.
+- Chrome Compose tests passed. Populated migration preserved approvals and defaults on
+  upgrade and restored the old rows on downgrade. Integrity audit passed 304 with 14 skips.
+- 107 targeted tests passed. Both builds reported the same 433 TypeScript diagnostics.
+  The full suite was not run.
+
+P6 remains local until deployment and explicit approval. Follow the
+[operator checklist](../isolated-site.md#switching-an-existing-zeligen-binding)
+after migration and host review. Cached images can remain available for up to one hour.
