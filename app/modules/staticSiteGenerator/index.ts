@@ -862,6 +862,11 @@ export async function getModule(app: IGeesomeApp, models) {
                     await this.publishedComposition(staticSite, composition);
                 }
                 const renderOptions = renderData.options;
+                // An unchanged review may have waited behind a newer indexing choice.
+                // Use the same site snapshot checked again under lock at cutover.
+                if (renderArgs.editor?.preserveSearchIndexing) {
+                    renderOptions.allowSearchIndexing = parseStoredStaticSiteOptions(staticSite)?.allowSearchIndexing === true;
+                }
                 delete renderOptions.compositionSourceCid;
                 const {composition: _composition, asyncOperationId: _operationId, ...publicOptions} = renderOptions;
                 renderData.options = publicOptions;
