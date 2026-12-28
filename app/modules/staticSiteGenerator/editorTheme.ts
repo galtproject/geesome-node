@@ -44,15 +44,23 @@ function check(valid: boolean) {
     if (!valid) throw new Error('invalid_theme_file');
 }
 
-// Stylesheets are copied verbatim, never run through Sass. The page CSP independently
-// restricts browser loads. Accept only simple local URLs in this first profile.
+const localUrl = /url\(\s*(['"]?)([a-z0-9.-]+)\1\s*\)/gi;
+
+// Validate the entire source before generating any data URLs.
 function checkCss(css: string, files: Map<string, Buffer>) {
+    const fonts = new Set<string>();
+    let budget = 96 * 1024;
     check(css.length > 0 && !/[\\\x00<>]|@(?!(?:media|font-face)\b)|image-set\s*\(|\/\*/i.test(css));
-    const remaining = css.replace(/url\(\s*(['"]?)([a-z0-9.-]+)\1\s*\)/gi, (_, quote, name) => {
+    const remaining = css.replace(localUrl, (_, quote, name) => {
         check(assetPattern.test(name) && files.has(name));
+        if (name.startsWith('critical-') && name.endsWith('.woff2')) {
+            fonts.add(name);
+            budget -= files.get(name).length;
+        }
         return '';
     });
     check(!/url\s*\(/i.test(remaining));
+    return budget >= 0 && fonts.size ? fonts : undefined;
 }
 
 async function checkAsset(name: string, bytes: Buffer) {
@@ -86,11 +94,18 @@ export async function loadEditorTheme(app: IGeesomeApp, userId: number, doc: Edi
             files.set(name, bytes);
         }
         check(required.every(name => files.has(name)));
-        checkCss(files.get('style.css').toString(), files);
+        const css = files.get('style.css').toString();
+        const fonts = checkCss(css, files);
         const shells = parsePageShells(doc, files, draft);
         for (const name of required) if (name.endsWith('.html')) files.delete(name);
         const routes = files.has('routes.json') ? readRoutes(files.get('routes.json')) : undefined;
         files.delete('routes.json');
+        if (fonts) {
+            const bundled = css.replace(localUrl, (url, quote, name) => fonts.has(name)
+                ? `url("data:font/woff2;base64,${files.get(name).toString('base64')}")` : url);
+            files.set('style.css', Buffer.from(bundled));
+            shells.inlineFonts = true;
+        }
         return {shells, files, routes};
     } catch {
         problem('site_editor_theme_invalid', 400);

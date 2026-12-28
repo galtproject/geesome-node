@@ -30,6 +30,48 @@ function setup() {
 }
 
 describe('managed page themes', () => {
+    it('bundles only selected WOFF2 references and enables data only for fonts on each page', async () => {
+        const {doc, files, load} = setup();
+        files['critical-menu.woff2'] = 'wOF2menu';
+        files['body.woff2'] = 'wOF2body';
+        files['style.css'] = '@font-face{src:URL( "critical-menu.woff2" ) format("woff2"),url(body.woff2)}';
+        const theme = await load();
+        const data = Buffer.from(files['critical-menu.woff2']).toString('base64');
+        assert.equal(theme.files.get('style.css').toString(),
+            `@font-face{src:url("data:font/woff2;base64,${data}") format("woff2"),url(body.woff2)}`);
+        for (const html of Object.values(renderEditorPages(doc, 'Site', {2:'png',9:'jpeg'}, theme.shells))) {
+            assert.match(html, /img-src 'self'; font-src 'self' data:; script-src 'sha256-/);
+            assert.equal(html.split('data:').length, 2);
+        }
+    });
+
+    it('counts each reference before encoding and preserves unselected or oversized styles', async () => {
+        const {doc, files, load} = setup();
+        files['critical-menu.woff2'] = 'wOF2'.padEnd(48 * 1024);
+        const rule = "@font-face{src:url('critical-menu.woff2')}";
+        files['style.css'] = rule.repeat(2);
+        assert.equal((await load()).files.get('style.css').toString().split('data:').length, 3);
+        for (const [css, size] of [[rule.repeat(3), 48 * 1024], ['body{}', 8], [rule, 96 * 1024 + 1]] as const) {
+            files['critical-menu.woff2'] = 'wOF2'.padEnd(size);
+            files['style.css'] = css;
+            const theme = await load();
+            assert.equal(theme.files.get('style.css').toString(), css);
+            assert.doesNotMatch(renderEditorPages(doc, 'Site', {2:'png',9:'jpeg'}, theme.shells)['index.html'], /data:/);
+        }
+    });
+
+    it('rejects user data, remote URLs and invalid font bytes even with opt-in', async () => {
+        const {files, load} = setup();
+        files['critical-menu.woff2'] = 'wOF2menu';
+        for (const url of ['data:font/woff2;base64,d09GMg==', 'https://example.org/font.woff2', '//example.org/x']) {
+            files['style.css'] = `@font-face{src:url(critical-menu.woff2),url("${url}")}`;
+            await assert.rejects(load(), {code:'site_editor_theme_invalid'});
+        }
+        files['style.css'] = '@font-face{src:url(critical-menu.woff2)}';
+        files['critical-menu.woff2'] = 'bad';
+        await assert.rejects(load(), {code:'site_editor_theme_invalid'});
+    });
+
     it('includes author-selected covers, omits hidden pages and keeps fragments out of output assets', async()=>{
         const {doc,load} = setup();
         assert.deepEqual(validateEditorDocument(doc), doc);

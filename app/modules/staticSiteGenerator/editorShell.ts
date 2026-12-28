@@ -23,7 +23,8 @@ export function renderPageText(text: string) {
     return text.includes('](') ? linksOnly.renderInline(text) : escape(text);
 }
 
-export type PageShells = {index: ShellNode[]; section: ShellNode[]; page: ShellNode[]};
+type PageKind = 'index' | 'section' | 'page';
+export type PageShells = Record<PageKind, ShellNode[]> & {inlineFonts?: boolean};
 
 export function parsePageShells(doc: EditorDocument, files: Map<string, Buffer>, draft = false): PageShells {
     const visible = doc.pages.filter(p => p.include);
@@ -76,7 +77,7 @@ dialog.onkeydown = e => {
 };`;
 const hash = createHash('sha256').update(viewer).digest('base64');
 
-export function renderShellPage(nodes: ShellNode[], site: string, title: string, slots: Record<string,string>, section = '', slug = '') {
+export function renderShellPage(shells: PageShells, kind: PageKind, site: string, title: string, slots: Record<string,string>, section = '', slug = '') {
     const text = (value: string) => escape(value.replace(/\{\{(site|page)\.title}}/g, (_, key) => key === 'site' ? site : title));
     function render(node: ShellNode): string {
         if ('text' in node) return text(node.text);
@@ -91,8 +92,8 @@ export function renderShellPage(nodes: ShellNode[], site: string, title: string,
 <img alt=""><button data-step="1" aria-label="Next">›</button></dialog><script>${viewer}</script>` : '';
     return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; style-src 'self'; img-src 'self'; font-src 'self'; script-src 'sha256-${hash}'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; style-src 'self'; img-src 'self'; font-src 'self'${shells.inlineFonts ? ' data:' : ''}; script-src 'sha256-${hash}'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escape(title)}</title><link rel="stylesheet" href="style.css"></head>
-<body class="${section ? 'section-' + escape(section) : slug ? 'page-' + escape(slug) : 'site-home'}">${nodes.map(render).join('')}${lightbox}</body></html>`;
+<body class="${section ? 'section-' + escape(section) : slug ? 'page-' + escape(slug) : 'site-home'}">${shells[kind].map(render).join('')}${lightbox}</body></html>`;
 }
