@@ -1,3 +1,4 @@
+import ipfsHelper from "geesome-libs/src/ipfsHelper.js";
 import assert from "assert";
 import {PassThrough, Readable} from "node:stream";
 import contentModule, {getContentServingSecurityHeaders} from "../app/modules/content/index.js";
@@ -27,6 +28,115 @@ describe("content headers", function () {
 			setStorageHeaders: () => null
 		};
 	}
+
+	describe("composed site revalidation", () => {
+		const fileId = 'bafybeihwiatovspuo5s3ek44u56xqcuflz5lrrrjfjlsstd3stde6gig6a';
+		const policy = {
+			'cache-control': 'no-cache',
+			'Content-Security-Policy': 'sandbox allow-scripts',
+			'X-Robots-Tag': 'noindex, nofollow'
+		};
+
+		async function request(method: string, condition: string, options = {}) {
+			const {allowed, exists, managed, cid, path, range} = {
+				allowed: true, exists: true, managed: true, cid: true, path: 'root/style.css', range: '', ...options
+			};
+			const stream = new PassThrough();
+			const headers = {};
+			let status = 0;
+			let opened = false;
+			const content = await contentModule({
+				checkModules: () => null,
+				callHookCheckAllowed: async () => allowed,
+				callHook: async () => managed ? [policy] : [],
+				ms: {
+					api: {...getApiStub(), setStorageHeaders: res => res.setHeader('Cache-Control', 'public, max-age=3600')},
+					database: {getSharedStorageMetadataByStorageId: async () => null},
+					storage: {
+						getFileStat: async () => {
+							assert.ok(allowed);
+							return exists ? {size: 3, cid: cid ? ipfsHelper.ipfsHashToCid(fileId) : undefined} : null;
+						},
+						getFileStream: async () => {
+							opened = true;
+							return Readable.from(['css']);
+						}
+					}
+				}
+			} as unknown as IGeesomeApp);
+			const req = {headers: {'if-none-match': condition, range}};
+			const res = {
+				stream,
+				setHeader(name, value) { headers[name.toLowerCase()] = value; },
+				send(data, code) { status = code; },
+				writeHead(code, values) {
+					status = code;
+					for (const [name, value] of Object.entries(values)) {
+						this.setHeader(name, value);
+					}
+				}
+			};
+			if (method === 'GET') {
+				await content.getFileStreamForApiRequest(req, res, path);
+			} else {
+				await content.getContentHead(req, res, path);
+			}
+			return {status, headers, opened, stream};
+		}
+
+		for (const method of ['GET', 'HEAD']) {
+			it(method + ' uses file validators and preserves policy without streaming a 304', async () => {
+				const tag = `"${fileId}"`;
+				const fresh = await request(method, '"root"');
+				assert.equal(fresh.status, 200);
+				assert.equal(fresh.opened, method === 'GET');
+				assert.equal(fresh.headers['etag'], tag);
+				for (const condition of [tag, 'W/' + tag, '"other", W/' + tag + ' , "last"', '*']) {
+					const {status, headers, opened, stream} = await request(method, condition);
+					assert.equal(status, 304);
+					assert.equal(headers['etag'], tag);
+					assert.equal(headers['x-geesome-storage-id'], 'root');
+					assert.equal(headers['cache-control'], 'no-cache');
+					assert.equal(headers['content-security-policy'], policy['Content-Security-Policy']);
+					assert.equal(headers['x-robots-tag'], policy['X-Robots-Tag']);
+					assert.equal(headers['cross-origin-resource-policy'], 'cross-origin');
+					assert.equal(headers['content-length'], undefined);
+					assert.ok(stream.writableEnded && !opened && !stream.readableLength);
+				}
+			});
+
+			it(method + ' checks access and existence first and never caches errors', async () => {
+				for (const range of ['', 'bytes=0-1']) {
+					const locked = await request(method, '*', {allowed: false, range});
+					const missing = await request(method, '*', {exists: false, range});
+					assert.equal(locked.status, 423);
+					assert.equal(missing.status, 404);
+					for (const result of [locked, missing]) {
+						assert.equal(result.headers['cache-control'], 'no-store');
+						assert.ok(!result.opened);
+					}
+				}
+			});
+
+			it(method + ' keeps ranges and ordinary sites out of conditional delivery', async () => {
+				const ordinary = await request(method, '*', {managed: false});
+				assert.equal(ordinary.status, 200);
+				assert.equal(ordinary.headers['etag'], '"root"');
+				assert.match(ordinary.headers['cache-control'], /immutable/);
+				const ranged = await request(method, '*', {range: 'bytes=0-1'});
+				assert.equal(ranged.status, method === 'GET' ? 206 : 200);
+			});
+		}
+
+		it('scopes missing-CID validators to the resolved root and file', async () => {
+			const tag = (await request('HEAD', '', {cid: false})).headers['etag'];
+			assert.match(tag, /^"[a-f0-9]{64}"$/);
+			assert.equal((await request('GET', tag, {cid: false})).status, 304);
+			for (const path of ['root/other.css', 'next/style.css']) {
+				assert.equal((await request('GET', tag, {cid: false, path})).status, 200);
+			}
+		});
+	});
 
 	it("preserves content length on HEAD responses", async () => {
 		const headers = {};
