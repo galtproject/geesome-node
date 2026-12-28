@@ -63,3 +63,7 @@ The implementation session completed and the coordinator repeated the two-domain
 - Replacing the active CID after moving about to renamed changed the served paths immediately. With the same CV validator, revoking and restoring the registry row yielded 304, 421, 304. Missing paths initially exposed a delayed rejected Kubo retry. The fix and regression test keep the process alive after the timer interval.
 - Chrome at 390 and 1440 px passed CV, Contact, About, fragment and viewer checks. Shared opaque origin still permits repeat CV image transfers. Stable origin remains a separate dedicated deployment.
 - Default Compose matched dev. Standalone Chrome checks, 11 deployment/import tests and 63 routing/theme/header tests passed. TypeScript retained 433 baseline diagnostics with no new ones. No full production image test, live deployment, DNS or TLS changes.
+
+### Simplify PR #1793 from a9489b15
+
+One implementation session owns code, tests and operator docs. Centralize URL decisions in TypeScript, reuse generation rules, replace nginx routing and CSP string matching with a trusted response kind, remove duplicate directory parsing. Preserve host checks, direct gateway safety, opaque isolation, 304, range, font, feed and redirect behavior. Keep the existing deployment and database. Coordinator repeats real Zeligen export checks locally and arranges independent review before push. No merge or live changes.
