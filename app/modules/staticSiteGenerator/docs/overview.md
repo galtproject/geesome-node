@@ -22,6 +22,45 @@ The `staticSiteGenerator` module renders GeeSome groups and content lists into s
 - Group renders require group-admin rights; content-list renders require a bounded `entityIds` list.
 - Errors must close or mark the async operation so queue rows do not remain stuck.
 
+## Generated HTML on shared gateways
+
+The gateway checks access and file existence before applying a document policy.
+Only resolved `text/html` under an exact SSG publication root can receive
+`sandbox allow-scripts allow-downloads`. Scripts run with an opaque origin.
+A registered storage object can independently authorize a read. For an HTML
+candidate the same SSG check still applies. Never derive privileges from Host,
+an index filename, the child file CID, or user-editable settings.
+
+- Content-list renders write the root index. Uploads are copied under content
+  and preview paths. Replacements commit the rendered directory CID. An older
+  root remains eligible while its matching owner and active retained revision
+  resolve through the existing publication lookup. Retirement removes that
+  authority, even when a separate registration keeps the directory readable.
+- Ordinary groups render the root index and positive numeric page and post
+  directories. Groups can also publish uploaded trees, so the ordinary renderer's
+  MFS directory must still match the requested root CID. If that directory is
+  missing, unavailable or changing during a render, shared HTML falls back
+  to strict sandbox with `no-store` and no ETag, including range responses.
+  The next request checks the directory again, even for the same CID.
+  Compositions and dedicated domains keep their separate policies.
+- New renderers must establish which code writes the immutable root, including
+  recovery and replacement, and enumerate only their own output routes in
+  `generatedDocumentHeaders`. Test uploaded siblings and stale revisions before
+  enabling scripts. Keep asset reads independent of this check.
+
+Generated HTML uses `no-cache` with a validator covering the resolved path,
+file CID and policy including indexing. Deploy before purging affected HTML
+entries at the edge. For a browser holding an old immutable page, force a reload
+or use a fresh query string. Check current and retained URLs and a repeat
+conditional request. On rollback restore the previous server, purge affected
+HTML again and expect the former script restriction. Assets need no purge.
+
+Run `npm run test:ssg-gateway` with disposable, migrated test PostgreSQL,
+Kubo and Playwright Chromium (or set `CHROME_PATH`). The test resets its database.
+It uses the offline archive fixture, real IPFS and archive HTTP routes, and a
+loopback proxy for the public API prefix. Browser evidence goes to
+`GEESOME_TEST_OUTPUT` or `test/output`.
+
 ## Composed public group sites
 
 Upload a prepared static directory using the archive content driver and keep the

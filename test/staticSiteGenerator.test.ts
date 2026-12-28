@@ -12,6 +12,8 @@ import fs from "fs";
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import sharp from 'sharp';
+import {randomUUID} from 'node:crypto';
+import {normalizeStorageId} from '../app/storageIdentity.js';
 import {Script} from 'node:vm';
 import assert from "assert";
 import IGeesomeStaticSiteGeneratorModule from "../app/modules/staticSiteGenerator/interface.js";
@@ -356,6 +358,37 @@ describe("staticSiteGenerator", function () {
             contents: [{id: contents[0].id, view: ContentView.Contents}]});
         const groupCid = await staticSiteGenerator.generateGroupSite(testUser.id, {entityType: 'group', entityId: testGroup.id},
             {site: {name: 'offline_group', title: 'Offline posts'}});
+        for (const path of ['', `post/${post.localId}/index.html`]) {
+            const response = await fetch(`http://127.0.0.1:${process.env.PORT || 7771}/ipfs/${groupCid}/${path}`, {method: 'HEAD'});
+            assert.equal(response.headers.get('content-security-policy'), 'sandbox allow-scripts allow-downloads');
+        }
+        const groupUrl = `http://127.0.0.1:${process.env.PORT || 7771}/ipfs/${groupCid}/`;
+        const validator = (await fetch(groupUrl, {method: 'HEAD'})).headers.get('etag');
+        const getDirectoryId = app.ms.storage.getDirectoryId;
+        try {
+            for (const fail of [async () => { throw Error('unavailable'); }, async () => gallery.storageId]) {
+                app.ms.storage.getDirectoryId = fail;
+                for (const method of ['GET', 'HEAD', 'range']) {
+                    const headers = {'if-none-match': validator};
+                    if (method === 'range') {
+                        headers['range'] = 'bytes=0-9';
+                    }
+                    const response = await fetch(groupUrl, {method: method === 'HEAD' ? 'HEAD' : 'GET', headers});
+                    assert.equal(response.status, method === 'range' ? 206 : 200);
+                    assert.equal(response.headers.get('content-security-policy'), 'sandbox');
+                    assert.equal(response.headers.get('cache-control'), 'no-store');
+                    assert.equal(response.headers.get('etag'), null);
+                    assert.match(response.headers.get('x-robots-tag'), /noindex/);
+                    await response.arrayBuffer();
+                }
+            }
+        } finally {
+            app.ms.storage.getDirectoryId = getDirectoryId;
+        }
+        const recovered = await fetch(groupUrl, {method: 'HEAD'});
+        assert.equal(recovered.headers.get('content-security-policy'), 'sandbox allow-scripts allow-downloads');
+        assert.equal(recovered.headers.get('etag'), validator);
+        assert.equal(recovered.headers.get('cache-control'), 'no-cache');
         fs.mkdirSync('test/output', {recursive: true});
         for (const [name, cid] of [['offline-gallery', gallery.storageId], ['offline-group', groupCid]]) {
             await app.ms.archive.requestArchive(testUser.id, cid);
@@ -368,8 +401,64 @@ describe("staticSiteGenerator", function () {
                 assert.ok(entries.has(`${archive.originalStorageId}/post/${post.localId}/index.html`));
             }
             fs.writeFileSync(`test/output/${name}.tar.gz`, bytes);
+            if (name === 'offline-gallery' && process.env.SSG_GATEWAY_BROWSER === '1') {
+                const {checkGeneratedGallery} = await import('./helpers/generatedSiteBrowser.js');
+                await checkGeneratedGallery('http://127.0.0.1:' + (process.env.PORT || 7771), cid, bytes);
+            }
         }
     });
+
+    it('revalidates generated documents through registration, indexing, retention and retirement', async () => {
+        const image = await sharp({create: {width: 120, height: 160, channels: 3, background: '#448899'}}).png().toBuffer();
+        const item = await app.ms.content.saveData(testUser.id, image, 'preview.png', {waitForPin: true});
+        const {storageId, staticSiteId} = await staticSiteGenerator.generateContentListSite(testUser.id,
+            {entityType: 'content-list', entityIds: [item.id]}, {site: {name: 'public_gallery', title: 'Gallery'}});
+        const db = app.ms.database.sequelize;
+        const url = `http://127.0.0.1:${process.env.PORT || 7771}/ipfs/${storageId}/`;
+        const policy = 'sandbox allow-scripts allow-downloads';
+        const first = await fetch(url);
+        assert.equal(first.status, 200);
+        const etag = first.headers.get('etag');
+        assert.ok(etag && etag !== `"${storageId}"`);
+        await first.arrayBuffer();
+        const registered = await db.model('storageObject').create({storageId, mimeType: 'directory'});
+        for (const [method, suffix, status, headers] of [
+            ['GET', '', 200, {'if-none-match': `"${storageId}"`}],
+            ['HEAD', 'index.html', 200, {}],
+            ['GET', 'index.html', 206, {range: 'bytes=0-9'}],
+            ['GET', '', 304, {'if-none-match': etag}],
+            ['HEAD', 'index.html', 304, {'if-none-match': 'W/' + etag}]
+        ] as const) {
+            const response = await fetch(url + suffix, {method, headers});
+            assert.equal(response.status, status);
+            assert.equal(response.headers.get('content-security-policy'), policy);
+            assert.equal(response.headers.get('cache-control'), 'no-cache');
+            assert.equal(response.headers.get('etag'), etag);
+            assert.match(response.headers.get('x-robots-tag'), /noindex/);
+            const bytes = await response.arrayBuffer();
+            if (status === 206) {
+                assert.equal(bytes.byteLength, 10);
+            }
+        }
+        await staticSiteGenerator.updateStaticSiteInfo(testUser.id, staticSiteId, {options: {allowSearchIndexing: true}});
+        const indexed = await fetch(url, {method: 'HEAD', headers: {'if-none-match': etag}});
+        assert.equal(indexed.status, 200);
+        assert.equal(indexed.headers.get('x-robots-tag'), null);
+        assert.notEqual(indexed.headers.get('etag'), etag);
+        await db.model('staticSite').update({storageId: null}, {where: {id: staticSiteId}});
+        const revision = await db.model('staticSiteRevision').create({id: randomUUID(), userId: testUser.id,
+            staticSiteId, storageId: normalizeStorageId(storageId), replacementId: 7, workPath: '/ssg-retained/7'});
+        const head = (validator = etag) => fetch(url, {method: 'HEAD', headers: {'if-none-match': validator}});
+        const retained = await head();
+        assert.equal(retained.headers.get('content-security-policy'), policy);
+        await revision.update({retiredAt: new Date()});
+        const revoked = await head(retained.headers.get('etag'));
+        assert.equal(revoked.status, 200);
+        assert.equal(revoked.headers.get('content-security-policy'), 'sandbox');
+        await registered.destroy();
+        assert.equal((await head()).status, 423);
+    });
+
 	it('title and description should working properly', async () => {
 		const text = 'Кто плюсист?<br><a href="https://en.wikipedia.org/wiki/C%2B%2B20">https://en.wikipedia.org/wiki/C%2B%2B20</a><br><br><i>Language<br>concepts[6], with terse syntax.[7]<br>modules[8]<br><br>Library<br>ranges (The One Ranges Proposal)[35]</i>';
 		const {title, description} = getTitleAndDescription([{view: 'contents', text}], {
