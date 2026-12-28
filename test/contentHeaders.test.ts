@@ -61,8 +61,8 @@ describe("content headers", function () {
 		});
 
 		async function request(method: string, condition: string, options = {}) {
-			const {allowed, exists, managed, cid, path, range, owner, kind} = {
-				allowed: true, exists: true, managed: true, cid: true, owner: null, kind: null, path: 'root/style.css', range: '', ...options
+			const {allowed, exists, managed, cid, path, range, owner, kind, registered} = {
+				allowed: true, exists: true, managed: true, cid: true, owner: null, kind: null, registered: null, path: 'root/style.css', range: '', ...options
 			};
 			const stream = new PassThrough();
 			const headers = {};
@@ -74,7 +74,7 @@ describe("content headers", function () {
 				callHook: async () => managed ? [policy] : [],
 				ms: {
 					api: {...getApiStub(), setStorageHeaders: res => res.setHeader('Cache-Control', 'public, max-age=3600')},
-					database: {getSharedStorageMetadataByStorageId: async id => id === fileId ? owner : null},
+					database: {getSharedStorageMetadataByStorageId: async id => id === fileId ? owner : id === "root" ? registered : null},
 					storage: {
 						getFileStat: async () => {
 							assert.ok(allowed);
@@ -108,6 +108,17 @@ describe("content headers", function () {
 			}
 			return {status, headers, opened, stream};
 		}
+
+		it('sandboxes registered source directories and direct HTML on the shared origin', async () => {
+			for (const [path, mimeType] of [['root/index.html', 'directory'], ['root', 'text/html; charset=utf-8'], ['root', 'application/xhtml+xml']]) {
+				const registered = {storageId: 'root', mimeType};
+				for (const [method, range] of [['GET', ''], ['HEAD', ''], ['GET', 'bytes=0-1']]) {
+					const result = await request(method, '', {path, registered, owner: path === 'root' ? registered : null, range});
+					assert.equal(result.status, range ? 206 : 200);
+					assert.equal(result.headers['content-security-policy'], 'sandbox');
+				}
+			}
+		});
 
 		for (const method of ['GET', 'HEAD']) {
 			it(method + ' uses owner path MIME even if identical bytes have unrelated metadata', async () => {
@@ -770,6 +781,7 @@ describe("content headers", function () {
 		assert.equal(writes.headers["Content-Type"], "text/html");
 		assert.equal(writes.headers["Content-Length"], 5);
 		assert.equal(streamPath, "docs-root/index.html");
+		assert.equal(writes.headers["Content-Security-Policy"], undefined);
 		assert.equal(hookCalls, 0);
 		assert.deepEqual(sends, []);
 	});

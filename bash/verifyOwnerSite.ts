@@ -17,9 +17,15 @@ async function links(cid: string, signal: AbortSignal): Promise<Link[]> {
     }
     const chunks = [];
     let remaining = 1024 * 1024;
-    for await (const chunk of response.body) {
+    const reader = response.body.getReader();
+    while (true) {
+        const {done, value: chunk} = await reader.read();
+        if (done) {
+            break;
+        }
         remaining -= chunk.length;
         if (remaining < 0) {
+            await reader.cancel();
             throw Error('Directory listing too large');
         }
         chunks.push(chunk);

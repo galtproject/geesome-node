@@ -255,6 +255,17 @@ function getModule(app: IGeesomeApp) {
 		return isPublishedAppStorageId(String(dataPath || '').replace(/\/+$/, ''));
 	}
 
+	function gatewaySecurityHeaders(mimeType: string, dataPath: string, storageHeaders) {
+		const headers = getContentServingSecurityHeaders(mimeType);
+		// Registered directories can bypass the site hook. Only the built-in
+		// frontend and docs may serve unsandboxed HTML on the app origin.
+		if (/^(text\/html|application\/xhtml\+xml)$/i.test(String(mimeType).split(';', 1)[0].trim())
+			&& !storageHeaders['Content-Security-Policy'] && !isPublishedAppStorageId(dataPath.split('/')[0])) {
+			return {...headers, 'Content-Security-Policy': 'sandbox'};
+		}
+		return headers;
+	}
+
 	function getGatewayFileStat(dataPath) {
 		// Default Kubo files/stat includes CID and logical size. Locality is unused.
 		const done = startGatewayTimer('stat');
@@ -1492,7 +1503,7 @@ function getModule(app: IGeesomeApp) {
 					// 'Pragma': 'no-cache',
 					// 'Expires': 0,
 					...storageResponseHeaders,
-					...getContentServingSecurityHeaders(mimeType),
+					...gatewaySecurityHeaders(mimeType, dataPath, storageResponseHeaders),
 					'Cross-Origin-Resource-Policy': 'cross-origin',
 					'Content-Type': mimeType,
 					'Accept-Ranges': 'bytes',
@@ -1588,7 +1599,7 @@ function getModule(app: IGeesomeApp) {
 				...contentData,
 				'cache-control': 'public, max-age=31536000, immutable',
 				...extraHeaders,
-				...getContentServingSecurityHeaders(mimeType),
+				...gatewaySecurityHeaders(mimeType, dataPath, extraHeaders),
 				'Accept-Ranges': 'bytes',
 				'Cross-Origin-Resource-Policy': 'cross-origin',
 				'ETag': `"${storageId}"`,
