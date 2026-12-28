@@ -530,26 +530,13 @@ class PostgresDatabase implements IGeesomeDatabaseModule {
     if (!storageId) {
       return null;
     }
-    const storageObject = await this.models.StorageObject.findOne({where: {storageId}});
-    if (storageObject) {
-      return storageObject;
-    }
-    if (opts.includePreviews) {
-      const previewStorageObject = await this.models.StorageObject.findOne({
-        where: {
-          [Op.or]: [
-            {largePreviewStorageId: storageId},
-            {mediumPreviewStorageId: storageId},
-            {smallPreviewStorageId: storageId},
-          ],
-        },
-        order: [['id', 'ASC']],
-      });
-      if (previewStorageObject) {
-        return previewStorageObject;
-      }
-    }
-    return this.getSharedContentByStorageId(storageId, opts);
+    // Even a site 304 needs the owner's ID and MIME. Prefer an exact match
+    // over any preview, then the lowest preview owner ID, in one registry read.
+    const storageObject = await this.models.StorageObject.findOne(opts.includePreviews ? {
+      where: storageOrPreviewWhere(storageId),
+      order: [[Sequelize.where(Sequelize.col('storageId'), Op.eq, storageId), 'DESC'], ['id', 'ASC']]
+    } : {where: {storageId}});
+    return storageObject || this.getSharedContentByStorageId(storageId, opts);
   }
 
   async getContentList(userId, listParams: IListParams = {}) {
@@ -579,7 +566,7 @@ class PostgresDatabase implements IGeesomeDatabaseModule {
   // can be the canonical source while old rows still fall back to Content.
   async getSharedContentByStorageId(storageId, opts: {includePreviews?: boolean} = {}) {
     const where = getActiveContentWhere(opts.includePreviews
-      ? {[Op.or]: [{storageId}, {largePreviewStorageId: storageId}, {mediumPreviewStorageId: storageId}, {smallPreviewStorageId: storageId}]}
+      ? storageOrPreviewWhere(storageId)
       : {storageId});
     return this.models.Content.findOne({where, order: [['id', 'ASC']]}) as IContent;
   }
@@ -1380,6 +1367,12 @@ function getContentDeleteBlocker(
 
 function isContentDeleteBlocker(blocker: IContentDeleteSafetyBlocker | null): blocker is IContentDeleteSafetyBlocker {
   return blocker !== null;
+}
+
+function storageOrPreviewWhere(storageId: string) {
+  return {
+    [Op.or]: [{storageId}, {largePreviewStorageId: storageId}, {mediumPreviewStorageId: storageId}, {smallPreviewStorageId: storageId}]
+  };
 }
 
 function getActiveContentWhere(where: any = {}) {

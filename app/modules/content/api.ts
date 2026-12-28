@@ -1,3 +1,4 @@
+import {serveDomain} from '../staticSiteGenerator/domainGateway.js';
 import {videoWatermarkRequest} from '../drivers/convert/videoWatermark.js';
 import {ContentResave} from './resave.js';
 import {optimizationRequest} from '../drivers/convert/imageOptimize.js';
@@ -427,6 +428,37 @@ export default (app: IGeesomeApp, contentModule: IGeesomeContentModule) => {
             sendBadRequestOnContentRouteError(log, res, () => ({route: 'content-data:head', dataPath}))
         );
     });
+
+    // Register HEAD first because Express can dispatch HEAD to GET.
+    /**
+     * @api {head} /_sites/:domain/* Inspect a managed publication
+     * @apiName ManagedSiteHead
+     * @apiGroup ContentData
+     * @apiParam {String} domain Approved lowercase hostname.
+     * @apiDescription Anonymous gateway headers for a published path, with the same checks and internal X-Geesome-Site-Kind response marker as GET.
+     * @apiSuccessExample {String} Response
+     *     HTTP/1.1 200 OK
+     *     Cache-Control: no-cache
+     * @apiError (4xx) Unavailable Unknown or inactive domain (421), missing path (404), locked content (423), or directory signal (418).
+     * @apiError (5xx) UnavailableDependency Publication lookup or storage failed (503).
+     */
+    app.ms.api.onUnversionHead('/_sites/:domain/*', (req, res) => serveDomain(app, req, res));
+
+    /**
+     * @api {get} /_sites/:domain/* Stream a managed publication
+     * @apiName ManagedSiteContent
+     * @apiGroup ContentData
+     * @apiParam {String} domain Approved lowercase hostname.
+     * @apiDescription Anonymous read of the current public site. The sites proxy hides the internal X-Geesome-Site-Kind response header and converts only confirmed directory signals (418 with kind directory) to local redirects.
+     * @apiHeader {String} [If-None-Match] Revalidate the published file (304).
+     * @apiHeader {String} [Range] Request a byte range (206).
+     * @apiSuccessExample {String} Response
+     *     HTTP/1.1 200 OK
+     *     Content-Type: text/html
+     * @apiError (4xx) Unavailable Unknown or inactive domain (421), missing path (404), locked content (423), invalid range (416), or directory signal (418).
+     * @apiError (5xx) UnavailableDependency Publication lookup or storage failed (503).
+     */
+    app.ms.api.onUnversionGet('/_sites/:domain/*', (req, res) => serveDomain(app, req, res));
 
     /**
      * @api {get} /ipfs/* Stream IPFS content

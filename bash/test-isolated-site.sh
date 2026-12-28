@@ -30,22 +30,20 @@ test_profile() {
 }
 
 test_migration() {
-    node bash/isolated-site.mjs "$1" "$2" > "$directory/migration.conf"
-    test_profile "$directory/migration.conf" "$1" "$2"
+    node bash/isolated-site.mjs "$1" > "$directory/migration.conf"
+    test_profile "$directory/migration.conf" "$1"
 }
 
 test_profile bash/isolated-site.conf.example
 echo '{"/":"index.html","/Tag/How to":"one.html","/Test-(A).2":"two.html","/locked":"three.html"}' > "$directory/routes.json"
-cat > "$directory/media.json" <<'JSON'
-[
-    ["/images//_A.JPG","/media/1.jpeg"],
-    ["/images/Test%20Folder/A (1).jpg","/seo-92.jpg"],
-    ["/images/Test Folder/A (1).jpg","/seo-92.jpg"],
-    ["/img/logo.svg","/logo.png"]
-]
-JSON
-test_migration "$directory/routes.json" "$directory/media.json"
-if [[ -n ${SITE_ROUTES:-} || -n ${SITE_MEDIA:-} ]]; then
-    echo '[]' > "$directory/empty.json"
-    test_migration "${SITE_ROUTES:?set SITE_ROUTES with SITE_MEDIA}" "${SITE_MEDIA:-$directory/empty.json}"
+if [[ -n ${SITE_MEDIA+x} ]]; then
+    echo 'SITE_MEDIA is no longer supported' >&2
+    exit 1
+fi
+if node bash/isolated-site.mjs "$directory/routes.json" media.json 2>/dev/null; then
+    exit 1
+fi
+test_migration "$directory/routes.json"
+if [[ -n ${SITE_ROUTES:-} ]]; then
+    test_migration "$SITE_ROUTES"
 fi

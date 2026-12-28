@@ -1,6 +1,6 @@
 import {callHook, callHookCheckAllowed} from '../app/runtime/hooks.js';
 import assert from 'node:assert/strict';
-import {directoryPages, readRoutes} from '../app/modules/staticSiteGenerator/editorRoutes.js';
+import {directoryPages, managedRoute, readRoutes} from '../app/modules/staticSiteGenerator/editorRoutes.js';
 import {getModule} from '../app/modules/staticSiteGenerator/index.js';
 import contentModule from '../app/modules/content/index.js';
 
@@ -27,6 +27,21 @@ describe('managed site directory URLs', () => {
             + '<a href="https://test.example/">External</a>');
         assert.ok(html['work_(x).2/index.html'].includes('href="../style.css"'));
         assert.equal(html['one.html'], undefined);
+    });
+
+    it('serves generated aliases with the same reserved roots and one decoding pass', () => {
+        for (const path of ['/images/gallery', '/v1/help', '/img', '/tag/How to (A)', '/work.2']) {
+            const files = directoryPages({'one.html':'one'}, routes({[path]:'one.html'}));
+            for (const suffix of ['', '/']) {
+                const route = managedRoute(encodeURI(path) + suffix);
+                assert.deepEqual(route, {kind:'page', path});
+                assert.equal(files[route.path.slice(1) + '/index.html'], 'one');
+            }
+        }
+        for (const path of ['/api/x', '/IPFS/x', '/IpNs/x', '/media/x', '/feed/0', '/img/1.png',
+            '/images/1.png', '/routes.json', '/a%2fb', '/a%252fb', '/a%5Cb', '/a%00', '/a%', '//x', '/x//', '/a/../b']) {
+            assert.equal(managedRoute(path), undefined, path);
+        }
     });
 
     it('rejects unsafe paths, reserved roots, conflicting outputs and invalid targets', () => {
@@ -91,6 +106,9 @@ describe('managed directory delivery', () => {
             }},
             Revision:{findOne:async()=>null}
         });
+        const ssg = app.ms.staticSiteGenerator;
+        const headers = ssg.getStorageResponseHeaders.bind(ssg);
+        ssg.getStorageResponseHeaders = async (...args) => ({...await headers(...args), 'x-geesome-Site-Kind':'page'});
         const content = await contentModule(app) as any;
         const head = async () => {
             let result;
@@ -103,12 +121,25 @@ describe('managed directory delivery', () => {
         assert.equal(first.status, 200);
         assert.equal(first.headers['cache-control'], 'no-cache');
         assert.match(first.headers['Content-Security-Policy'], /^sandbox /);
+        assert.equal(first.headers['x-geesome-Site-Kind'], undefined);
         assert.match(first.headers['X-Robots-Tag'], /noindex/);
         assert.equal(reads, 1);
         active = false;
         assert.equal((await head()).status, 423);
         assert.equal(reads, 2);
         assert.equal(stats, 1);
+    });
+
+    it('uses the authorized publication options only for the matching root', async () => {
+        const {ssg} = await setup();
+        const options = {allowSearchIndexing: true, composition: {feedPath: 'feed', directoryContentId: 7}};
+        const context = {publication: {storageId: cid, options, kind: 'page' as const}};
+        assert.equal(await ssg.isStorageIdAllowed('other', context), false);
+        assert.equal(await ssg.isStorageIdAllowed(cid, context), true);
+        const headers = await ssg.getStorageResponseHeaders(cid, context);
+        assert.equal(headers['cache-control'], 'no-cache');
+        assert.equal(headers['X-Robots-Tag'], undefined);
+        assert.match((await ssg.getStorageResponseHeaders(cid))['X-Robots-Tag'], /noindex/);
     });
 
     it('passes discovery files straight to storage while resolving dotted page directories', async () => {
