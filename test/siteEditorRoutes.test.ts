@@ -1,3 +1,4 @@
+import {callHook, callHookCheckAllowed} from '../app/runtime/hooks.js';
 import assert from 'node:assert/strict';
 import {directoryPages, readRoutes} from '../app/modules/staticSiteGenerator/editorRoutes.js';
 import {getModule} from '../app/modules/staticSiteGenerator/index.js';
@@ -61,6 +62,52 @@ describe('managed directory delivery', () => {
         });
         return {content:await contentModule(app) as any,site,draft,ssg:app.ms.staticSiteGenerator};
     }
+    it('reuses authorized site headers via the hook dispatcher only within one request', async () => {
+        let reads = 0;
+        let stats = 0;
+        let active = true;
+        const app:any = {
+            config:{modules:['content', 'staticSiteGenerator']}, msSupportHookList:{}, checkModules() {},
+            ms:{
+                api:new Proxy({}, {get:()=>()=>null}),
+                database:{getSharedStorageMetadataByStorageId:async()=>null},
+                storage:{getFileStat:async(path, options)=>{
+                    assert.equal(path, cid + '/style.css');
+                    assert.deepEqual(options, {attempts:0, attemptTimeout:0});
+                    stats++;
+                    return {size:42};
+                }}
+            }
+        };
+        app.callHook = callHook.bind(null, app);
+        app.callHookCheckAllowed = callHookCheckAllowed.bind(null, app);
+        app.ms.staticSiteGenerator = await getModule(app, {
+            StaticSite:{findOne:async()=>{
+                reads++;
+                return active ? {id:5, options:JSON.stringify({composition:{feedPath:'feed',directoryContentId:7}})} : null;
+            }},
+            Revision:{findOne:async()=>null}
+        });
+        const content = await contentModule(app) as any;
+        const head = async () => {
+            let result;
+            await content.getContentHead({headers:{}}, {
+                setHeader() {}, stream:{end() {}}, writeHead(status, headers) { result = {status, headers}; }
+            }, cid + '/style.css');
+            return result;
+        };
+        const first = await head();
+        assert.equal(first.status, 200);
+        assert.equal(first.headers['cache-control'], 'no-cache');
+        assert.match(first.headers['Content-Security-Policy'], /^sandbox /);
+        assert.match(first.headers['X-Robots-Tag'], /noindex/);
+        assert.equal(reads, 1);
+        active = false;
+        assert.equal((await head()).status, 423);
+        assert.equal(reads, 2);
+        assert.equal(stats, 1);
+    });
+
     it('serves slashless domain paths and decodes aliases only for the published managed source', async()=>{
         const {content,ssg,draft,site} = await setup();
         assert.equal(await content.getDataPath(cid+'/about',{route:'/about'}),cid+'/about/');

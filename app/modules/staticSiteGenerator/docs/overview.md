@@ -398,3 +398,20 @@ curl --http2 -H 'Range: bytes=0-9' -sS -D - -o /dev/null "$URL"
 Expect HTTP/2, gzip for eligible responses, Vary on Accept-Encoding,
 no-cache, the original sandbox and indexing policy, then 304 with the
 returned ETag (possibly weak) and 206 for the byte range.
+
+### Measuring gateway work
+
+For an isolated diagnostic run set `DEBUG=geesome:gateway:timing` on
+the node. Request the same file serially by CID and by IPNS, separating
+cold, warm and conditional requests. The namespace logs only phase names
+and milliseconds. `name` measures static ID resolution, `metadata` the
+path and root lookups, `access` the authorization and header hooks,
+`stat` the gateway file stat, `fileMetadata` a distinct file lookup and
+`firstByte` the interval from stream open request to first data. Missing
+phases are expected for HEAD, 304 and other short paths. These are server
+samples, excluding client network time. Disable the namespace after use.
+
+The access check passes site headers to the header hook for that request
+only. Subsequent requests recheck the current publication. Kubo files/stat
+supplies Hash and Size by default. Locality information is unnecessary for
+delivery. The static ID resolution strategy is unchanged.
