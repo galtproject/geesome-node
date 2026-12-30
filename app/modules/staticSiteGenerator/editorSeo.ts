@@ -1,5 +1,6 @@
 import _ from 'lodash';
 import type {EditorDocument} from './editorPages.js';
+import {editorListings} from './editorListings.js';
 import {pagePaths} from './editorRoutes.js';
 import {creatorSitemap, normalizeCreatorSeo, socialHeaders} from './site/creatorSeo.js';
 
@@ -23,9 +24,9 @@ export function checkIcon(bytes: Buffer) {
 }
 
 const seoImage = /^seo-[0-9]{1,6}\.jpg$/;
-export const maxSeoPages = 131; // home + 30 sections + 100 pages
+export const maxSeoPages = 131; // Explicit overrides only. Other pages use generated metadata.
 
-export function editorSeo(doc: EditorDocument, files: Map<string,Buffer>, routes?: Map<string,string[]>) {
+export function editorSeo(doc: EditorDocument, files: Map<string,Buffer>, routes?: Map<string,string[]>, homeCards = true) {
     const input = JSON.parse(files.get('seo.json').toString());
     check(_.isPlainObject(input) && Object.keys(input).every(key => ['domain','pages'].includes(key)));
     const {domain, pages} = input;
@@ -46,9 +47,11 @@ export function editorSeo(doc: EditorDocument, files: Map<string,Buffer>, routes
     }
     check(files.size - images.size <= 48);
     const visible = doc.pages.filter(page => page.include);
-    const names = new Map<string,boolean>([['index.html',false]]);
+    const names = new Map<string,boolean>();
+    for (const {file} of editorListings(doc, homeCards).listings) {
+        names.set(file, false);
+    }
     for (const page of visible) {
-        if (page.section) names.set('section-' + page.section + '.html', false);
         names.set(page.slug + '.html', !!page.article);
     }
     const paths = new Map<string,string>();

@@ -157,6 +157,10 @@ if (process.argv[2] === 'fixture') {
     await check('/locked/',200,'page');
     await check('/locked/',423,'strict',conditional);
     await check('/media/90567.' + 'ab'.repeat(32) + '.png',200,'strict');
+    for (const [prefix, extension] of [['style','css'],['font','woff2'],['font','ttf']]) {
+        await check('/' + prefix + '.' + 'ab'.repeat(32) + '.' + extension,200,'strict');
+        await check('/' + prefix + '.' + 'ab'.repeat(31) + '.' + extension,404);
+    }
     const partial = await check('/media/90567.png',206,'strict',range);
     assert.equal(partial.body,'bc');
     assert.equal(partial.h['content-range'],'bytes 1-2/4');

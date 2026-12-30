@@ -37,6 +37,8 @@ export function pageHttpsLinks(text: string): string[] {
 type PageKind = 'index' | 'section' | 'page';
 export type PageShells = Record<PageKind, ShellNode[]> & {
     article?: boolean;
+    homeCards?: boolean;
+    stylesheet?: string;
     links?: ReturnType<typeof editorLinks>;
     seo?: ReturnType<typeof editorSeo>;
     inlineFonts?: boolean;
@@ -63,13 +65,14 @@ export function parsePageShells(doc: EditorDocument, files: Map<string, Buffer>,
         });
     }
     const page = parse('page.html', ['blocks', 'gallery'], ['article']);
-    function article(node: ShellNode): boolean {
-        return 'slot' in node ? node.slot === 'article' : 'tag' in node && node.children.some(article);
+    function hasSlot(nodes: ShellNode[], slot: string): boolean {
+        return nodes.some(node => 'slot' in node ? node.slot === slot : 'tag' in node && hasSlot(node.children, slot));
     }
+    const index = parse('index.html', [], ['cards']);
     return {
-        index: parse('index.html', [], ['cards']),
+        index, homeCards: hasSlot(index, 'cards'),
         section: parse('section.html', ['cards']),
-        page, article: page.some(article)
+        page, article: hasSlot(page, 'article')
     };
 }
 
@@ -100,8 +103,8 @@ dialog.onkeydown = e => {
 };`;
 const hash = createHash('sha256').update(viewer).digest('base64');
 
-export function renderShellPage(shells: PageShells, kind: PageKind, site: string, title: string, slots: Record<string,string>, section = '', slug = '', prioritize = false) {
-    const filename = kind === 'index' ? 'index.html' : (kind === 'section' ? 'section-' + section : slug) + '.html';
+export function renderShellPage(shells: PageShells, kind: PageKind, site: string, title: string, slots: Record<string,string>, section = '', slug = '', prioritize = false,
+    filename = kind === 'index' ? 'index.html' : (kind === 'section' ? 'section-' + section : slug) + '.html') {
     const seo = shells.seo?.(filename, site, title);
     const assets = shells.assets?.pages.get(slug);
     const css = assets?.fonts.size ? shells.assetCss.replace(localUrl, (url, quote, name) =>
@@ -132,6 +135,6 @@ export function renderShellPage(shells: PageShells, kind: PageKind, site: string
 <html lang="en"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; style-src ${css ? styleSource(css) : "'self'"}; img-src 'self'${assets?.logos.size || assets?.first ? ' data:' : ''}; font-src 'self'${shells.inlineFonts || assets?.fonts.size ? ' data:' : ''}; script-src 'sha256-${hash}'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${escape(seo?.title ?? title)}</title>${css ? `<style>${css}</style>` : '<link rel="stylesheet" href="style.css">'}${seo?.html || ''}</head>
+<title>${escape(seo?.title ?? title)}</title>${css ? `<style>${css}</style>` : `<link rel="stylesheet" href="${shells.stylesheet || 'style.css'}">`}${seo?.html || ''}</head>
 <body class="${section ? 'section-' + escape(section) : slug ? 'page-' + escape(slug) : 'site-home'}">${shells[kind].map(render).join('')}${lightbox}</body></html>`;
 }

@@ -10,7 +10,7 @@ import {createHash} from 'node:crypto';
 import {directoryPages} from '../app/modules/staticSiteGenerator/editorRoutes.js';
 import assert from 'node:assert/strict';
 import {Readable} from 'node:stream';
-import {editorImageIds, renderEditorPages, validateEditorDocument, type EditorDocument} from '../app/modules/staticSiteGenerator/editorPages.js';
+import {emitEditorPages, editorImageIds, renderEditorPages, validateEditorDocument, type EditorDocument} from '../app/modules/staticSiteGenerator/editorPages.js';
 import {loadEditorTheme} from '../app/modules/staticSiteGenerator/editorTheme.js';
 
 function setup() {
@@ -324,6 +324,60 @@ describe('managed page themes', () => {
         }
     });
 
+    it('shares bundled CSS and versioned fonts across nested lists, pages and aliases', async () => {
+        const {doc, files, load} = setup();
+        files['performance.json'] = '{"inlineCss":true}';
+        files['routes.json'] = '{"/nested/Art":"section-art.html","/a/b/c":"first.html"}';
+        files['seo.json'] = '{"domain":"site.example","pages":{}}';
+        files['critical-menu.woff2'] = 'wOF2menu';
+        files['body.woff2'] = 'wOF2body';
+        files['style.css'] = '@font-face{src:url(critical-menu.woff2),url("body.woff2")}';
+        const digest = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
+        for (let i = 1; i < 100; i++) {
+            doc.pages.push({...doc.pages[0], slug: 'item-' + i});
+        }
+        assert.ok((await load()).shells.css);
+        files['performance.json'] = '{"inlineCss":false}';
+        const explicit = await load();
+        assert.ok(explicit.shells.stylesheet);
+        files['performance.json'] = '{"inlineCss":true}';
+        doc.pages.push({...doc.pages[0], slug: 'last'});
+        const theme = await load();
+        const style = theme.shells.stylesheet;
+        assert.equal(style, explicit.shells.stylesheet);
+        const css = theme.files.get(style);
+        assert.equal(style, 'style.' + digest(css) + '.css');
+        const font = 'font.' + digest(Buffer.from(files['body.woff2'])) + '.woff2';
+        assert.match(css.toString(), /data:font\/woff2;base64,/);
+        assert(css.toString().includes('url("' + font + '")'));
+        assert.equal(theme.files.get(font).toString(), files['body.woff2']);
+        assert(theme.files.get('sitemap.xml').toString().includes('https://site.example/section-art--2/'));
+        const output = new Map<string,string>();
+        await emitEditorPages(doc, 'Site', {2:'png',9:'jpeg'}, theme.shells, undefined, theme.routes, async (path, html) => {
+            output.set(path, html);
+            assert(html.includes('href="' + '../'.repeat(path.split('/').length - 1) + style + '"'));
+            assert(html.includes("style-src 'self'; img-src 'self'; font-src 'self' data:;"));
+            assert.doesNotMatch(html, /<style>|unsafe-inline/);
+        });
+        assert(output.get('nested/Art/index.html').includes('rel="next" href="../../section-art--2/"'));
+        const last = output.get('section-art--2/index.html');
+        assert(last.includes('rel="prev" href="../nested/Art/"'));
+        assert(last.includes('href="../last/"'));
+        assert(last.includes('href="https://site.example/section-art--2/"'));
+        assert.equal((await load()).shells.stylesheet, style);
+        files['performance.json'] = '{"inlineCss":true,"pageAssets":{"first":["body.woff2"]}}';
+        const selected = await load();
+        const pages = renderEditorPages(doc, 'Site', {2:'png',9:'jpeg'}, selected.shells);
+        assert.match(pages['first.html'], /<style>.*data:font\/woff2/);
+        assert(pages['last.html'].includes(style));
+        files['body.woff2'] += 'changed';
+        const changed = await load();
+        assert.notEqual(changed.shells.stylesheet, style);
+        assert(!changed.files.has(font));
+        files['style.css'] += 'body{color:red}';
+        assert.notEqual((await load()).shells.stylesheet, changed.shells.stylesheet);
+    });
+
     it('validates options, closing tags and alias expansion limits', async () => {
         const {doc, files, load} = setup();
         for (const input of ['null', '[]', '{', '{"inlineCss":1}', '{"previews":"false"}', '{"x":true}', '{}'.padEnd(1025)]) {
@@ -334,6 +388,8 @@ describe('managed page themes', () => {
         files['style.css'] = 'body{content:"</StYle><img src=x>"}';
         await assert.rejects(load(), {code:'site_editor_theme_invalid'});
         files['style.css'] = 'body{}'.padEnd(131072);
+        // 256 aliases expand the rendered page beyond the 128 MiB HTML budget.
+        doc.pages[0].blocks = Array(21).fill({type:'text', text:'x'.repeat(20000)});
         const theme = await load();
         const flat = renderEditorPages(doc, 'Site', {2:'png',9:'jpeg'}, theme.shells);
         assert.throws(() => directoryPages(flat, new Map([['first.html', Array.from({length:256}, (_, i) => i + '/')]])),

@@ -23,6 +23,7 @@ map $request_uri $isolated_route {
     ~^/feed(/([1-9][0-9]*|post/[1-9][0-9]*))?/([?]|$) feed;
     "~^/media/[1-9][0-9]*(\.(400|1024))?(\.[a-f0-9]{64})?\.(png|jpe?g|gif|webp|avif)([?]|$)" resource;
     ~*^/(feed|media)(/|[?]|$) deny;
+    "~^/(style\.[a-f0-9]{64}\.css|font\.[a-f0-9]{64}\.(woff2|ttf))([?]|$)" resource;
     ~^/(style\.css|[a-z0-9-]+\.(png|jpe?g|webp|ttf|woff2|svg))([?]|$) resource;
     "~^/([A-Za-z0-9]([A-Za-z0-9_().-]|%2[089])*/){0,4}([?]|$)" page;
 }

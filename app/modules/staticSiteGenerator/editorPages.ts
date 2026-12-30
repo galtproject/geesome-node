@@ -1,3 +1,6 @@
+import {maxPages} from './editorLimits.js';
+import {editorListings} from './editorListings.js';
+import {directoryRenderer, htmlBudget} from './editorRoutes.js';
 import type {Raster} from './editorAssets.js';
 import type {EditorPreviews} from './editorPreviews.js';
 import {renderPageText, renderShellPage, type PageShells} from './editorShell.js';
@@ -26,7 +29,7 @@ export function validateEditorDocument(value: unknown): EditorDocument {
 		requireValid(hasFields(theme, ['directoryContentId', 'storageId']) && Number.isSafeInteger(theme.directoryContentId)
 			&& theme.directoryContentId > 0 && typeof theme.storageId === 'string' && /^[a-zA-Z0-9]{1,100}$/.test(theme.storageId));
 	}
-	requireValid(Array.isArray(sections) && sections.length <= 30 && Array.isArray(pages) && pages.length <= 100);
+	requireValid(Array.isArray(sections) && sections.length <= 30 && Array.isArray(pages) && pages.length <= maxPages);
 	const sectionNames = new Set<string>();
 	const pageNames = new Set<string>();
 	for (const section of sections) {
@@ -109,10 +112,37 @@ export function editorImageIds(doc: EditorDocument, includedOnly: boolean): numb
 }
 
 export function renderEditorPages(doc: EditorDocument, title: string, suffixes: Record<number, string>, shells?: PageShells, previews?: EditorPreviews): Record<string, string> {
-	const {pages, sections} = validateEditorDocument(doc);
-	if (Boolean(doc.theme) !== Boolean(shells) || (shells && !validString(title, 500))) throw new Error('site_editor_theme_invalid');
+	return Object.fromEntries(generatePages(doc, title, suffixes, shells, previews));
+}
+
+export async function emitEditorPages(doc: EditorDocument, title: string, suffixes: Record<number, string>,
+	shells: PageShells | undefined, previews: EditorPreviews | undefined, routes: Map<string, string[]> | undefined,
+	emit: (path: string, html: string) => Promise<void>) {
+	for (const [path, html] of generatePages(doc, title, suffixes, shells, previews, routes)) {
+		await emit(path, html);
+	}
+}
+
+function* generatePages(doc: EditorDocument, title: string, suffixes: Record<number, string>,
+	shells?: PageShells, previews?: EditorPreviews, routes?: Map<string, string[]>) {
+	const {pages} = validateEditorDocument(doc);
+	if (Boolean(doc.theme) !== Boolean(shells) || (shells && !validString(title, 500))) {
+		throw new Error('site_editor_theme_invalid');
+	}
 	const visible = pages.filter(page => page.include);
-	const used = sections.filter(section => visible.some(page => page.section === section.slug));
+	const {used, listings} = editorListings(doc, shells?.homeCards);
+	const rewrite = routes && directoryRenderer([
+		...listings.map(item => item.file), ...visible.map(page => page.slug + '.html')
+	], routes);
+	const check = htmlBudget();
+	function* output(file: string, html: string) {
+		check(file, html);
+		if (rewrite) {
+			yield* rewrite(file, html);
+		} else {
+			yield [file, html] as const;
+		}
+	}
 	const sectionLink = (section: Entry) => `<a href="section-${section.slug}.html">${escape(section.title)}</a>`;
 	const menu = `<nav><a href="index.html">Home</a>${used.map(sectionLink).join('')}<a href="blog/">Blog</a></nav>`;
 	const layout = (heading: string, body: string, homePage = false) => `<!doctype html>
@@ -141,14 +171,6 @@ export function renderEditorPages(doc: EditorDocument, title: string, suffixes: 
 	}
 
 	const list = (items: Entry[]) => items.map(item => `<a href="${item.slug}.html">${escape(item.title)}</a>`).join('');
-	const files: Record<string, string> = {};
-	let remaining = 32 * 1024 * 1024;
-	function add(name: string, html: string) {
-		remaining -= Buffer.byteLength(html);
-		if (remaining < 0) throw new Error('site_editor_too_large');
-		files[name] = html;
-	}
-	const home = used.map(sectionLink).join('') + list(visible.filter(page => !page.section));
 	const labels = (tags: string[]) => tags.map(tag => {
 		const href = shells?.links?.labels.get(tag);
 		return href ? `<a href="${href}">${escape(tag)}</a>` : `<span>${escape(tag)}</span>`;
@@ -169,14 +191,21 @@ export function renderEditorPages(doc: EditorDocument, title: string, suffixes: 
 	const navigation = '<a class="home-link" href="index.html">Home</a>' + used.map(section =>
 		`<a class="section-link ${section.slug}" href="section-${section.slug}.html">${escape(section.title)}</a>`
 	).join('');
-	add('index.html', shells
-		? renderShellPage(shells, 'index', title, title, {navigation, cards: cards(visible.filter(p => !p.section))}, '', '', !!previews)
-		: layout(title, `<div class="list">${home}<a href="blog/">Blog</a></div>`, true));
-	for (const section of used) {
-		const children = visible.filter(page => page.section === section.slug);
-		add(`section-${section.slug}.html`, shells
-			? renderShellPage(shells, 'section', title, section.title, {navigation, cards: cards(children)}, section.slug, '', !!previews)
-			: layout(section.title, `<div class="list">${list(children)}</div>`));
+	for (const {file, items, section, first, previous, next, last, number, total} of listings) {
+		const heading = section?.title || title;
+		const pager = total > 1 ? '<nav class="pagination" aria-label="Pagination">'
+			+ (first ? `<a href="${first}">First</a> ` : '')
+			+ (previous ? `<a rel="prev" href="${previous}">Previous</a> ` : '')
+			+ `<span aria-current="page">${number} / ${total}</span>`
+			+ (next ? ` <a rel="next" href="${next}">Next</a>` : '')
+			+ (last ? ` <a href="${last}">Last</a>` : '') + '</nav>' : '';
+		if (shells) {
+			yield* output(file, renderShellPage(shells, section ? 'section' : 'index', title, heading,
+				{navigation, cards: cards(items) + pager}, section?.slug, '', !!previews, file));
+		} else {
+			const links = section ? list(items) : used.map(sectionLink).join('') + list(items) + '<a href="blog/">Blog</a>';
+			yield* output(file, layout(heading, `<div class="list">${links}</div>` + pager, !section));
+		}
 	}
 	for (const page of visible) {
 		const rule = shells?.links?.rules.get(page.slug);
@@ -204,11 +233,10 @@ export function renderEditorPages(doc: EditorDocument, title: string, suffixes: 
 			article = `<div class="article-meta"><small>${escape(date)}</small><div class="tags">${labels(tags)}</div>${cover}</div>`;
 		}
 		const section = used.find(item => item.slug === page.section);
-		add(`${page.slug}.html`, shells
+		yield* output(`${page.slug}.html`, shells
 			? renderShellPage(shells, 'page', title, page.title, {navigation, blocks: body, gallery, article}, page.section, page.slug, !!previews)
 			: layout(page.title, body + (gallery ? `<div class="gallery">${gallery}</div>` : '') + (section ? `<footer>${sectionLink(section)}</footer>` : '')));
 	}
-	return files;
 }
 
 const STYLES = `
