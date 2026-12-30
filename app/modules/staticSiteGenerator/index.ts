@@ -1,15 +1,16 @@
 import {feedDirectoryRoot, isPagePath} from './editorRoutes.js';
 import fs from 'fs';
 import {randomUUID} from 'node:crypto';
-import {Op} from 'sequelize';
-import {normalizeStorageId, sameCid} from '../../storageIdentity.js';
+import {col, Op, where} from 'sequelize';
+import {contentPaths, historicalContentList, publishedSite, verifyTree, provePin} from './contentListPublication.js';
+import {normalizeStorageId, sameCid, variants} from '../../storageIdentity.js';
 import {normalizeSitePresentation} from './site/presentation.js';
 import {SiteEditor} from './editor.js';
 import {SiteReplacements} from './replacements.js';
 import {StaticSiteRenderRecovery} from './renderRecovery.js';
 import {configureSiteReplacements} from './replacementWorker.js';
 import registerReplacementApi from './replacementApi.js';
-import {withStorageControlTaskLock} from '../../storageLifecycle.js';
+import {withStorageControlTaskLock, withStorageFence} from '../../storageLifecycle.js';
 import {requireIntegrationScopes} from '../api/integrationScopes.js';
 import {sanitizeStaticSiteLayoutHtml} from '../../htmlSafety.js';
 import _ from 'lodash';
@@ -203,8 +204,8 @@ function getGroupSitePostsCount(group) {
 export default async (app: IGeesomeApp) => {
     // VueSSR: import JS [type: module] (by workspaces in package.json)
     app.checkModules(['asyncOperation', 'group', 'content']);
-    const module = await getModule(app, await (await import('./models.js')).default(app.ms.database.sequelize));
-    const models = {Revision: app.ms.database.sequelize.model('staticSiteRevision')};
+    const models = await (await import('./models.js')).default(app.ms.database.sequelize);
+    const module = await getModule(app, models);
     const replacements = new SiteReplacements(app, models);
     configureSiteReplacements(app, replacements);
     Object.assign(module, {replacements, processSiteReplacementQueue: replacements.processQueue});
@@ -369,10 +370,10 @@ export async function getModule(app: IGeesomeApp, models) {
 
                 options.asyncOperationId = asyncOperation.id;
                 const saved = await renderRecovery.prepare(waitingQueue, asyncOperation);
-                const generateSite = saved ? Promise.resolve(saved) : options.composition
+                const generateSite = saved ? this.replaySite(userId, saved, renderArgs, options, waitingQueue) : options.composition
                     ? this.generateComposedGroupSite(userId, renderArgs, options)
                     : entityType === 'content-list'
-                        ? this.generateContentListSite(userId, renderArgs, options)
+                        ? this.generateContentListSite(userId, renderArgs, options, waitingQueue)
                         : this.generateGroupSite(userId, renderArgs, options).then(storageId => ({storageId, staticSiteId: null}));
                 await generateSite.then(async ({storageId, staticSiteId}) => {
                     await renderRecovery.checkpoint(waitingQueue, asyncOperation, {storageId, staticSiteId});
@@ -426,24 +427,60 @@ export async function getModule(app: IGeesomeApp, models) {
         }
 
         async getStaticSiteByStorageId(storageId: string): Promise<IStaticSite> {
-            const current = await models.StaticSite.findOne({where: {storageId}});
-            if (current) {
-                return current;
-            }
             let cid;
             try {
                 cid = normalizeStorageId(storageId);
             } catch {
-                return null;
+                return models.StaticSite.findOne({where: {storageId}});
             }
-            const revision = await models.Revision.findOne({where: {storageId: cid,
-                retiredAt: null, workPath: {[Op.like]: '/ssg-retained/%'}}});
-            if (!revision || !Number.isSafeInteger(revision.replacementId) || revision.replacementId <= 0
-                || revision.workPath !== `/ssg-retained/${revision.replacementId}`) {
-                return null;
+            // Only content lists accept alternate CID encodings. Prefer the exact site's policy.
+            const current = await models.StaticSite.findOne({
+                where: {[Op.or]: [{storageId}, {entityType: 'content-list', storageId: {[Op.in]: variants(cid)}}]},
+                order: [[where(col('storageId'), storageId), 'DESC']]
+            });
+            return current ?? historicalContentList(models, cid);
+        }
+
+        async contentListProof(userId, storageId, nonce) {
+            if (typeof nonce !== 'string' || !/^[a-f0-9]{32}$/.test(nonce)) {
+                throw Error('static_site_nonce_invalid');
             }
-            const site = await models.StaticSite.findOne({where: {id: revision.staticSiteId, userId: revision.userId}});
-            return site ? {...site.toJSON(), storageId: revision.storageId} : null;
+            return withStorageFence(app, 'shared', async assertHeld => {
+                const site = await publishedSite(models, storageId, {userId});
+                if (!site) {
+                    throw Error('static_site_not_found');
+                }
+                const {clientDataSha256, htmlSha256} = await verifyTree(app.ms.storage, storageId);
+                await provePin(app.ms.storage, storageId);
+                await assertHeld();
+                return {contract: 1, storageId: normalizeStorageId(storageId), nonce, pin: 'recursive',
+                    staticSiteId: site.id, clientDataSha256, htmlSha256};
+            });
+        }
+
+        async replaySite(userId, saved, args, options, queue) {
+            return withStorageFence(app, 'shared', async assertHeld => {
+                const site = await publishedSite(models, saved.storageId, {userId, id: saved.staticSiteId});
+                if (!site) {
+                    throw Error('static_site_recovery_output_conflict');
+                }
+                const {contents} = await verifyTree(app.ms.storage, saved.storageId);
+                const receipt = await renderRecovery.savedReceipt(queue);
+                const sources = JSON.parse(receipt.sources);
+                const replacement = options.replacementId
+                    ? await this['replacements'].replacement(userId, options.replacementId) : null;
+                const expected = replacement ? replacement.result.images.map(image => image.content)
+                    : sources.length ? sources : args.entityIds.map(id => ({id}));
+                if (replacement && !sameCid(replacement.result.storageId, saved.storageId)
+                    || contents.length !== expected.length || contents.some((item, i) =>
+                        Number(item.id) !== Number(expected[i].id) || expected[i].storageId
+                        && !sameCid(item.storageId, expected[i].storageId))) {
+                    throw Error('static_site_recovery_output_conflict');
+                }
+                await provePin(app.ms.storage, saved.storageId, true);
+                await assertHeld();
+                return saved;
+            });
         }
 
         async getStorageResponseHeaders(storageId: string, context?: StorageReadContext): Promise<Record<string, string>> {
@@ -635,15 +672,10 @@ export async function getModule(app: IGeesomeApp, models) {
             const contentById = {};
             contents.forEach(c => contentById[c.id] = c);
             contents = entityIds.map(entityId => contentById[entityId]);
-            const siteStorageDir = options.replacementId
-                ? await this['replacements'].beginRevision(userId, staticSite.id, options.replacementId)
-                : `/${staticSite.staticId}-site`;
-            if (!options.replacementId) {
-                await app.ms.storage.makeDir(siteStorageDir).catch(() => {/* already made */});
-            }
-            await this.copyContentsToSite(siteStorageDir, contents, true);
-
+            const paths = contentPaths(contents);
+            const siteStorageDir = await this['replacements'].beginRevision(userId, staticSite.id, options.replacementId);
             return {
+                paths,
                 staticSite,
                 siteStorageDir,
                 renderData: {
@@ -997,27 +1029,36 @@ export async function getModule(app: IGeesomeApp, models) {
             }
         }
 
-        async generateContentListSite(userId, renderArgs: IStaticSiteRenderArgs, options: any = {}): Promise<{storageId, staticSiteId}> {
+        async generateContentListSite(userId, renderArgs: IStaticSiteRenderArgs, options: any = {}, queue = null): Promise<{storageId, staticSiteId}> {
             options = normalizeStaticSiteOptions(options);
             options.archiveApiBase = options.archive ? '/api/v1' : undefined;
             if (options.replacementId) {
                 return this['replacements'].withRender(userId, options.replacementId, renderArgs, options,
-                    () => this.generateContentListSiteRevision(userId, renderArgs, options));
+                    () => this.generateContentListSiteRevision(userId, renderArgs, options, queue));
             }
-            return this.generateContentListSiteRevision(userId, renderArgs, options);
+            return this.generateContentListSiteRevision(userId, renderArgs, options, queue);
         }
 
-        async generateContentListSiteRevision(userId, renderArgs, options) {
+        async generateContentListSiteRevision(userId, renderArgs, options, queue) {
             const {entityType} = renderArgs;
             const entityIds = options.replacementId
                 ? await this['replacements'].renderIds(userId, options.replacementId, renderArgs.entityIds)
                 : renderArgs.entityIds;
-            const {
-                staticSite,
-                siteStorageDir,
-                renderData,
-            } = await this.prepareContentListForRender(userId, entityType, entityIds, options);
+            const prepared = await this.prepareContentListForRender(userId, entityType, entityIds, options);
+            try {
+                return await this.saveContentListRevision(prepared, options, queue);
+            } catch (error) {
+                if (!options.replacementId) {
+                    await this['replacements'].discardScratch(userId, null, prepared.siteStorageDir.split('/').pop());
+                }
+                throw error;
+            }
+        }
 
+        private async saveContentListRevision({paths, staticSite, siteStorageDir, renderData}, options, queue) {
+            for (const [path, cid] of paths) {
+                await app.ms.storage.copyFileFromId(cid, siteStorageDir + '/' + path);
+            }
             const {renderPage, css} = await prepareRender(renderData);
             const {id: cssStorageId} = await app.ms.storage.saveFileByData(css + (options.stylesCss || ''));
             await app.ms.storage.copyFileFromId(cssStorageId, `${siteStorageDir}/style.css`);
@@ -1029,15 +1070,15 @@ export async function getModule(app: IGeesomeApp, models) {
             const {id: clientDataStorageId} = await app.ms.storage.saveFileByData('export default ' + JSON.stringify(renderData));
             await app.ms.storage.copyFileFromId(clientDataStorageId, `${siteStorageDir}/clientData.js`);
 
-            await this.renderAndSave(renderPage, options, siteStorageDir, `/${renderData.defaultRoute}`, 'simple');
+            const indexId = await this.renderAndSave(renderPage, options, siteStorageDir, `/${renderData.defaultRoute}`, 'simple');
             log('renderAndSave done');
             const storageId = await app.ms.storage.getDirectoryId(siteStorageDir);
-            if (options.replacementId) {
-                await this['replacements'].finishRevision(siteStorageDir, storageId);
-            }
-            log('getDirectoryId storageId', storageId);
-            const baseData = {storageId, options: JSON.stringify(options)};
-            await this.updateDbStaticSite(staticSite.id, baseData);
+            await verifyTree(app.ms.storage, storageId, renderData.contents,
+                {'clientData.js': clientDataStorageId, 'index.html': indexId, 'style.css': cssStorageId,
+                    'public/client.js': clientScriptStorageId});
+            const checkpoint = queue ? transaction => renderRecovery.checkpoint(queue, {id: options.asyncOperationId},
+                {storageId, staticSiteId: staticSite.id}, transaction) : null;
+            await this['replacements'].finishRevision(siteStorageDir, storageId, staticSite, options, false, checkpoint);
             return {storageId, staticSiteId: staticSite.id};
         }
 
@@ -1133,7 +1174,8 @@ export async function getModule(app: IGeesomeApp, models) {
             if (type !== 'simple') {
                 storageDir += path;
             }
-            return app.ms.storage.copyFileFromId(storageId, `${storageDir}/index.html`);
+            await app.ms.storage.copyFileFromId(storageId, `${storageDir}/index.html`);
+            return storageId;
         }
 
         async updateDbStaticSite(id, data) {
@@ -1172,7 +1214,7 @@ export async function getModule(app: IGeesomeApp, models) {
                     await app.ms.staticId.bindToStaticId(userId, staticSite.storageId, staticId);
                 }
             }
-            return this.updateDbStaticSite(staticSite.id, {staticId, storageId: staticSite.storageId, name});
+            return this.updateDbStaticSite(staticSite.id, {staticId, name});
         }
 
         async getStaticSiteInfo(userId, renderArgs: IStaticSiteRenderArgs) {
@@ -1249,7 +1291,7 @@ export async function getModule(app: IGeesomeApp, models) {
         }
 
         async flushDatabase() {
-            await pIteration.forEachSeries(['EditorDraft', 'RenderReceipt', 'RenderRecovery', 'Revision', 'StaticSite'], (modelName) => {
+            await pIteration.forEachSeries(['EditorDraft', 'RenderReceipt', 'RenderRecovery', 'Publication', 'Revision', 'StaticSite'], (modelName) => {
                 return models[modelName].destroy({where: {}});
             });
         }

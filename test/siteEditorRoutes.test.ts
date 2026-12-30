@@ -1,6 +1,7 @@
 import ipfsHelper from 'geesome-libs/src/ipfsHelper.js';
 import {callHook, callHookCheckAllowed} from '../app/runtime/hooks.js';
 import assert from 'node:assert/strict';
+import {Op} from 'sequelize';
 import {directoryPages, managedRoute, readRoutes} from '../app/modules/staticSiteGenerator/editorRoutes.js';
 import {getModule} from '../app/modules/staticSiteGenerator/index.js';
 import contentModule from '../app/modules/content/index.js';
@@ -112,7 +113,7 @@ describe('managed directory delivery', () => {
                 reads++;
                 return active ? {id:5, entityType:'group', options:JSON.stringify({composition:{feedPath:'feed',directoryContentId:7}})} : null;
             }},
-            Revision:{findOne:async()=>null}
+            Revision:{findAll:async()=>[]}
         });
         const ssg = app.ms.staticSiteGenerator;
         const headers = ssg.getStorageResponseHeaders.bind(ssg);
@@ -136,6 +137,24 @@ describe('managed directory delivery', () => {
         assert.equal((await head()).status, 423);
         assert.equal(reads, 2);
         assert.equal(stats, 1);
+    });
+
+    it('limits alternate live CID encodings to content lists in the same lookup', async () => {
+        const v0 = ipfsHelper.ipfsHashToCid(cid).toV0().toString();
+        let reads = 0;
+        const app: any = {checkModules() {}, ms: {api: new Proxy({}, {get: () => () => null})}};
+        const ssg = await getModule(app, {
+            StaticSite: {findOne: async ({where}) => {
+                const [exact, alternate] = where[Op.or];
+                assert.deepEqual(exact, {storageId: reads++ ? v0 : cid});
+                assert.equal(alternate.entityType, 'content-list');
+                assert.deepEqual(new Set(alternate.storageId[Op.in]), new Set([cid, v0]));
+                return {entityType: 'content-list', storageId: exact.storageId === cid ? v0 : cid};
+            }}
+        });
+        assert.equal((await ssg.getStaticSiteByStorageId(cid)).storageId, v0);
+        assert.equal((await ssg.getStaticSiteByStorageId(v0)).storageId, cid);
+        assert.equal(reads, 2);
     });
 
     it('restricts generated policies to renderer paths and leaves media off the publication lookup path', async () => {

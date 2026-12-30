@@ -11,6 +11,31 @@ export default (app: IGeesomeApp, ssgModule: IGeesomeStaticSiteGeneratorModule) 
 	const api = app.ms.api.prefix('render/static-site-generator/');
 
     /**
+     * @api {post} /v1/render/static-site-generator/content-list-proof Verify an owned live content list
+     * @apiName ContentListProof
+     * @apiGroup StaticSiteGenerator
+     * @apiUse ApiKey
+     * @apiUse AuthErrors
+     * @apiDescription Requires save permission and content:write. Read-only check of live registration, manifest paths and recursive pin.
+     * @apiBody {String} storageId Exact UnixFS root CID.
+     * @apiBody {String} nonce Fresh 32-character lowercase hex challenge.
+     * @apiSuccess {Number} contract Version 1.
+     * @apiSuccess {String} nonce Unchanged challenge.
+     * @apiSuccess {String} storageId CIDv1 of the root.
+     * @apiSuccess {Number} staticSiteId Owned site.
+     * @apiSuccess {String} pin Recursive coverage ("recursive").
+     * @apiSuccess {String} clientDataSha256 SHA-256 of clientData.js in lowercase hex.
+     * @apiSuccess {String} htmlSha256 SHA-256 of index.html in lowercase hex.
+     * @apiError static_site_not_found No live owned publication.
+     * @apiError static_site_pin_proof_unsupported Storage cannot confirm recursive pins.
+     */
+    api.onAuthorizedPost('content-list-proof', async (req, res) => {
+        await app.checkUserCan(req.user.id, CorePermissionName.UserSaveData, req.apiKey);
+        requireIntegrationScopes(req.apiKey, ['content:write']);
+        return res.send(await ssgModule.contentListProof(req.user.id, req.body.storageId, req.body.nonce), 200);
+    }, {storageReadOnly: true});
+
+    /**
      * @api {post} /v1/render/static-site-generator/editor/:id/load Read private site draft
      * @apiName StaticSiteEditorLoad
      * @apiGroup StaticSiteGenerator

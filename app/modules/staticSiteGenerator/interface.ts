@@ -22,6 +22,7 @@ export interface IStaticSiteOptions {
 
 export default interface IGeesomeStaticSiteGeneratorModule {
 	moduleName: string;
+    contentListProof(userId: number, storageId: string, nonce: string): Promise<any>;
     editor: import('./editor.js').SiteEditor;
 
 	getDefaultOptionsByGroupId(userId: number, groupId: number): Promise<IStaticSiteOptions>;

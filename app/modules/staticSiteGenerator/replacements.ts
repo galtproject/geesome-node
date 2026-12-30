@@ -1,11 +1,11 @@
 import {postIpfsLinks} from './publicationLinks.js';
 import {imageSourceSnapshot} from '../content/resave.js';
 import {randomUUID} from 'node:crypto';
-import {Op} from 'sequelize';
+import {promote, provePin, publishedSite, verifyTree} from './contentListPublication.js';
 import {imagePolicy, optimizationRequest} from '../drivers/convert/imageOptimize.js';
 import {contentIds, problem, requestKey} from '../content/publicationInput.js';
 import {storageAdmissionFenceOptions, withStorageFence, withStorageTaskLock, withStorageControlTaskLock} from '../../storageLifecycle.js';
-import {digest, normalizeStorageId, variants, sameCid} from '../../storageIdentity.js';
+import {digest, normalizeStorageId, sameCid} from '../../storageIdentity.js';
 import {pageCid, readSiteData} from './siteData.js';
 import {finalizeReplacement, assertCurrentPublication} from './replacementFinalization.js';
 import {SiteReplacementJobs} from './replacementJobs.js';
@@ -74,8 +74,7 @@ export class SiteReplacements {
             }
             let previous = null;
             if (request.previousSiteStorageId) {
-                const site = await this.app.ms.database.sequelize.model('staticSite').findOne({where: {
-                    userId, storageId: {[Op.in]: variants(request.previousSiteStorageId)}}});
+                const site = await publishedSite(this.models, request.previousSiteStorageId, {userId});
                 if (!site) {
                     problem('image_replacement_site_not_owned', 403);
                 }
@@ -99,6 +98,9 @@ export class SiteReplacements {
                 const archive = await this.app.ms.archive.getArchive(request.previousSiteStorageId);
                 const paths = (await this.models.Revision.findAll({where: {userId, staticSiteId: site.id, storageId: request.previousSiteStorageId, retiredAt: null}}))
                     .map(row => ({path: row.workPath, cid: request.previousSiteStorageId}));
+                if (request.deleteReplacedFiles && paths.some(item => item.path.startsWith('/ssg-retained/'))) {
+                    problem('image_replacement_external_retention_active');
+                }
                 if (!paths.length) {
                     paths.push({path: `/${site.staticId}-site`, cid: request.previousSiteStorageId});
                 }
@@ -136,34 +138,15 @@ export class SiteReplacements {
             if (row.result?.renderHash && row.result.renderHash !== renderHash) {
                 problem('image_replacement_render_conflict');
             }
-            if (!row.result?.storageId && row.result?.renderRevisionId && row.result?.renderHash === renderHash) {
-                const revision = await this.models.Revision.findOne({where: {id: row.result.renderRevisionId,
+            if (row.result?.storageId || row.result?.renderRevisionId) {
+                const revision = await this.models.Revision.findOne({where: {id: row.result.revisionId || row.result.renderRevisionId,
                     userId, replacementId, retiredAt: null}});
-                if (revision?.storageId) {
-                    if (row.status !== 'preparing') {
-                        problem('image_replacement_render_conflict');
-                    }
-                    await row.update({status: 'rendered', result: {...row.result, storageId: revision.storageId,
-                        staticSiteId: revision.staticSiteId, revisionId: revision.id}});
+                if (revision?.storageId && row.result.renderHash === renderHash) {
+                    return this.replay(row, revision, options);
                 }
-            }
-            if (row.result?.storageId) {
-                const Site = this.app.ms.database.sequelize.model('staticSite');
-                const site = await Site.findOne({where: {id: row.result.staticSiteId, userId}});
-                if (!site) {
+                if (row.result.storageId) {
                     problem('image_replacement_render_conflict');
                 }
-                if (!sameCid(site.storageId, row.result.storageId)) {
-                    if (site.storageId && !sameCid(site.storageId, row.input.previous?.storageId)) {
-                        problem('image_replacement_render_conflict');
-                    }
-                    const [updated] = await Site.update({storageId: row.result.storageId, options: JSON.stringify(options)},
-                        {where: {id: site.id, userId, storageId: site.storageId}});
-                    if (updated !== 1) {
-                        problem('image_replacement_render_conflict');
-                    }
-                }
-                return {storageId: row.result.storageId, staticSiteId: row.result.staticSiteId};
             }
             if (row.status !== 'preparing') {
                 problem('image_replacement_render_conflict');
@@ -204,6 +187,10 @@ export class SiteReplacements {
         if (!id) {
             return;
         }
+        await this.discardScratch(userId, replacementId, id);
+    }
+
+    async discardScratch(userId, replacementId, id) {
         const revision = await this.models.Revision.findOne({where: {id, userId, replacementId, storageId: null}});
         if (!revision) {
             return; // A published immutable root must never be discarded as scratch.
@@ -223,7 +210,9 @@ export class SiteReplacements {
     }
 
     async beginRevision(userId, staticSiteId, replacementId = null) {
-        await this.discardUnfinishedRevision(userId, replacementId);
+        if (replacementId) {
+            await this.discardUnfinishedRevision(userId, replacementId);
+        }
         const id = randomUUID();
         const workPath = `/ssg-revisions/${id}`;
         await this.models.Revision.create({id, userId, staticSiteId, replacementId, workPath});
@@ -238,26 +227,56 @@ export class SiteReplacements {
         return workPath;
     }
 
-    async finishRevision(workPath, storageId) {
-        const revision = await this.models.Revision.findOne({where: {workPath}});
-        if (!revision || revision.retiredAt) {
+    async replay(row, revision, options) {
+        const {userId, result} = row;
+        const id = revision.staticSiteId;
+        const storageId = result.storageId || revision.storageId;
+        if (!sameCid(revision.storageId, storageId) || result.storageId && result.staticSiteId !== id
+            || revision.workPath !== '/ssg-revisions/' + revision.id) {
             problem('image_replacement_render_conflict');
         }
-        if (revision.replacementId) {
-            const row = await this.replacement(revision.userId, revision.replacementId);
-            if (row.status !== 'preparing' || row.result?.renderRevisionId !== revision.id) {
-                problem('image_replacement_render_conflict');
+        return withStorageFence(this.app, 'shared', async assertHeld => {
+            const {contents} = await verifyTree(this.app.ms.storage, storageId);
+            if (contents.length !== result.images?.length || contents.some((item, index) =>
+                Number(item.id) !== Number(result.images[index].content.id)
+                || !sameCid(item.storageId, result.images[index].content.storageId))) {
+                problem('image_replacement_render_mismatch');
             }
-        }
-        await this.app.ms.storage.addPin(storageId);
-        await this.models.Revision.update({storageId: normalizeStorageId(storageId)}, {where: {workPath, retiredAt: null}});
-        if (revision.replacementId) {
-            const replacement = await this.replacement(revision.userId, revision.replacementId);
-            if (replacement.status !== 'preparing' || replacement.result.renderRevisionId !== revision.id) {
-                problem('image_replacement_render_conflict');
+            if (result.storageId && await publishedSite(this.models, storageId, {userId, id})) {
+                await provePin(this.app.ms.storage, storageId, true);
+                await assertHeld();
+            } else {
+                // Older workers could persist the revision before switching the site.
+                const site = await this.models.StaticSite.findOne({where: {userId, id, entityType: 'content-list'}});
+                if (!site || !['preparing', 'rendered'].includes(row.status)
+                    || site.storageId && !sameCid(site.storageId, row.input.previous?.storageId)
+                    && !sameCid(site.storageId, storageId)) {
+                    problem('image_replacement_render_conflict');
+                }
+                await this.finishRevision(revision.workPath, storageId, site, options, true);
             }
-            await replacement.update({status: 'rendered', result: {...replacement.result,
-                storageId: normalizeStorageId(storageId), staticSiteId: revision.staticSiteId, revisionId: revision.id}});
+            return {storageId, staticSiteId: id};
+        });
+    }
+
+    async finishRevision(workPath, storageId, site, options, recovery = false, checkpoint = null) {
+        const revision = await this.models.Revision.findOne({where: {workPath, retiredAt: null,
+            userId: site.userId, staticSiteId: site.id, replacementId: options.replacementId || null}});
+        if (!revision || revision.storageId && (!recovery || !sameCid(revision.storageId, storageId))) {
+            problem('image_replacement_render_conflict');
         }
+        const row = revision.replacementId ? await this.replacement(revision.userId, revision.replacementId) : null;
+        if (row && (row.status !== 'preparing' && !(recovery && row.status === 'rendered')
+            || row.result?.renderRevisionId !== revision.id)) {
+            problem('image_replacement_render_conflict');
+        }
+        await withStorageFence(this.app, 'shared', assertHeld => promote(this.app, this.models,
+            site, revision, storageId, options, assertHeld, async transaction => {
+                await checkpoint?.(transaction);
+                if (row) {
+                    await row.update({status: 'rendered', result: {...row.result, storageId: normalizeStorageId(storageId),
+                        staticSiteId: revision.staticSiteId, revisionId: revision.id}}, transaction);
+                }
+            }));
     }
 }

@@ -21,10 +21,11 @@ function fixture(rows) {
         findAll: async options => {
             lastQuery = options;
             const clauses = options.where[Op.or];
-            assert.deepEqual(clauses[0], {isWaiting: true});
-            assert.equal(clauses[1].module, 'site-replacement');
-            assert.equal(clauses[1]['$asyncOperation.output$'][Op.like], '%"externalLinksRetention"%');
-            return rows.filter(row => row.isWaiting === true || row.module === 'site-replacement'
+            assert.deepEqual(clauses.find(clause => clause.isWaiting === true), {isWaiting: true});
+            const replacement = clauses.find(clause => clause.module === 'site-replacement');
+            assert.ok(replacement, 'terminal replacement receipts must be selected');
+            assert.equal(replacement['$asyncOperation.output$'][Op.like], '%"externalLinksRetention"%');
+            return rows.filter(row => row.isWaiting === true || row.module === replacement.module
                 && row.asyncOperation?.output?.includes('"externalLinksRetention"')).slice(0, options.limit);
         },
     })}}}};

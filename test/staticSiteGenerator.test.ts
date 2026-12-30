@@ -408,6 +408,76 @@ describe("staticSiteGenerator", function () {
         }
     });
 
+    it('protects prior content lists across failed, repeated and legacy promotions', async () => {
+        const image = await sharp({create: {width: 80, height: 110, channels: 3, background: '#7faaba'}}).png().toBuffer();
+        const item = await app.ms.content.saveData(testUser.id, image, 'preview.png', {waitForPin: true});
+        const args = {entityType: 'content-list', entityIds: [item.id, item.id]};
+        const render = title => staticSiteGenerator.generateContentListSite(testUser.id, args,
+            {site: {name: 'content_history', title}, allowSearchIndexing: title !== 'Legacy'});
+        const storage: any = app.ms.storage;
+        const db = app.ms.database.sequelize;
+        const revisions = db.model('staticSiteRevision');
+        const publications = db.model('staticSitePublication');
+        const legacy = await render('Legacy');
+        const staticSiteId = legacy.staticSiteId;
+        await publications.destroy({where: {staticSiteId}});
+        await revisions.destroy({where: {staticSiteId}});
+        const copy = storage.copyFileFromId;
+        const prove = storage.assertKuboRecursivePin;
+        try {
+            storage.copyFileFromId = (id, path) => path.includes('/content/2_') ? undefined : copy.call(storage, id, path);
+            await assert.rejects(() => render('Incomplete'), {code: 'static_site_asset_mismatch'});
+            storage.copyFileFromId = (id, path) => path.endsWith('/public/client.js') ? undefined : copy.call(storage, id, path);
+            await assert.rejects(() => render('Missing script'), {code: 'static_site_asset_mismatch'});
+            storage.copyFileFromId = copy;
+            storage.assertKuboRecursivePin = async cid => {
+                if (typeof cid === 'string' && normalizeStorageId(cid) !== normalizeStorageId(legacy.storageId)) {
+                    throw Error('pin_unconfirmed');
+                }
+                return prove.call(storage, cid);
+            };
+            await assert.rejects(() => render('Unconfirmed'), /pin_unconfirmed/);
+        } finally {
+            storage.copyFileFromId = copy;
+            storage.assertKuboRecursivePin = prove;
+        }
+        assert.equal((await staticSiteGenerator.getStaticSiteInfo(testUser.id, args)).storageId, legacy.storageId);
+        assert.equal(await publications.count({where: {staticSiteId}}), 0);
+        const first = await render('First');
+        const scratchId = randomUUID();
+        const cid = normalizeStorageId(first.storageId);
+        await revisions.create({id: scratchId, userId: testUser.id, staticSiteId, storageId: cid,
+            workPath: '/ssg-revisions/' + scratchId});
+        await staticSiteGenerator.updateStaticSiteInfo(testUser.id, staticSiteId, {options: {allowSearchIndexing: false}});
+        const second = await render('Second');
+        assert.equal(second.staticSiteId, staticSiteId);
+        assert.notEqual(first.storageId, second.storageId);
+        const origin = 'http://127.0.0.1:' + (process.env.PORT || 7771);
+        const token = await app.generateUserApiKey(testUser.id, {});
+        const nonce = randomUUID().replaceAll('-', '');
+        for (const root of [legacy.storageId, first.storageId, second.storageId]) {
+            const response = await fetch(origin + '/ipfs/' + root + '/');
+            assert.equal(response.status, 200);
+            assert.equal(response.headers.has('x-robots-tag'), root !== second.storageId);
+            await response.arrayBuffer();
+            const check = await fetch(origin + '/v1/render/static-site-generator/content-list-proof', {
+                method: 'POST', headers: {authorization: 'Bearer ' + token, 'content-type': 'application/json'},
+                body: JSON.stringify({storageId: root, nonce})
+            });
+            assert.equal(check.status, 200);
+            const proof = await check.json();
+            assert.equal(proof.storageId, normalizeStorageId(root));
+            assert.equal(proof.nonce, nonce);
+            assert.equal(proof.pin, 'recursive');
+            await assert.rejects(() => staticSiteGenerator.contentListProof(testUser.id + 100, root, nonce));
+        }
+        const record: any = await publications.findOne({where: {storageId: cid, staticSiteId}});
+        assert.notEqual(record.revisionId, scratchId);
+        await revisions.update({retiredAt: new Date()}, {where: {id: record.revisionId}});
+        assert.equal(await staticSiteGenerator.getStaticSiteByStorageId(cid), null);
+        assert.equal((await fetch(origin + '/ipfs/' + first.storageId + '/')).status, 423);
+    });
+
     it('revalidates generated documents through registration, indexing, retention and retirement', async () => {
         const image = await sharp({create: {width: 120, height: 160, channels: 3, background: '#448899'}}).png().toBuffer();
         const item = await app.ms.content.saveData(testUser.id, image, 'preview.png', {waitForPin: true});
@@ -446,6 +516,7 @@ describe("staticSiteGenerator", function () {
         assert.equal(indexed.headers.get('x-robots-tag'), null);
         assert.notEqual(indexed.headers.get('etag'), etag);
         await db.model('staticSite').update({storageId: null}, {where: {id: staticSiteId}});
+        await db.model('staticSiteRevision').update({retiredAt: new Date()}, {where: {staticSiteId}});
         const revision = await db.model('staticSiteRevision').create({id: randomUUID(), userId: testUser.id,
             staticSiteId, storageId: normalizeStorageId(storageId), replacementId: 7, workPath: '/ssg-retained/7'});
         const head = (validator = etag) => fetch(url, {method: 'HEAD', headers: {'if-none-match': validator}});

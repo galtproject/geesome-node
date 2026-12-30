@@ -118,17 +118,17 @@ export class StaticSiteRenderRecovery {
         return null;
     }
 
-    async checkpoint(queue, operation, result) {
-        const receipt = await this.savedReceipt(queue);
+    async checkpoint(queue, operation, result, transaction = undefined) {
+        const receipt = await this.savedReceipt(queue, transaction);
         if (receipt) {
-            await this.checkSources(queue, receipt);
+            await this.checkSources(queue, receipt, transaction);
             if (receipt.result && !matchingResult(JSON.parse(receipt.result), result)) {
                 problem('static_site_recovery_output_conflict');
             }
             if (receipt.result) {
                 return;
             }
-            await receipt.update({renderOperationId: operation.id, result: JSON.stringify(result)});
+            await receipt.update({renderOperationId: operation.id, result: JSON.stringify(result)}, {transaction});
         }
     }
 
