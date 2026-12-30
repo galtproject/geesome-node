@@ -858,8 +858,12 @@ export async function getModule(app: IGeesomeApp, models) {
 
         // Old manager tabs and saved import actions may omit composition or still
         // point at an earlier publication. Never render from an unpublished draft.
-        private async publishedComposition(site: IStaticSite, requested?: SiteComposition) {
+        private async publishedComposition(site: IStaticSite, requested?: SiteComposition, preserveDirectImport = false) {
             const draft = await models.EditorDraft.findByPk(site.id, {attributes: ['directoryContentId']});
+            // A draft without a published directory must not revive stale options.
+            if (preserveDirectImport && !draft && site.storageId && !requested) {
+                return parseStoredStaticSiteOptions(site).composition;
+            }
             if (!draft?.directoryContentId) {
                 return;
             }
@@ -1303,8 +1307,7 @@ export async function getModule(app: IGeesomeApp, models) {
             if (entityType === 'group' && updateData.options !== undefined) {
                 const options = JSON.parse(updateData.options);
                 // Editing metadata alone cannot turn the published DAG into a legacy MFS site.
-                const composition = await this.publishedComposition(staticSiteInfo, options.composition)
-                    || (staticSiteInfo.storageId && !options.composition && parseStoredStaticSiteOptions(staticSiteInfo).composition);
+                const composition = await this.publishedComposition(staticSiteInfo, options.composition, true);
                 if (composition) {
                     updateData.options = JSON.stringify({...options, composition});
                 }
