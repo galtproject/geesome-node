@@ -102,17 +102,21 @@ Do not upload sensitive images as draft protection. The owner API uses
 POST requests under `/v1/render/static-site-generator/editor/:id/`, where
 `:id` is the numeric site ID from `get-list`.
 
-- `load` returns the document and revision, starting at zero. The separate
+- `load` returns the document and revision, starting at zero. It also returns
+  `maxPages`. Clients should use 100 when an older node omits the field. The separate
   `allowSearchIndexing` boolean reflects the published site. Only a stored
   boolean `true` enables indexing.
 - `save` accepts that pair and checks ownership and revision. A stale write
   returns 409. Reopen the site before retrying and keep a copy of local edits.
-- `publish` takes the saved revision. It prepares the selected pages and
-  copies original images including their metadata to a directory, then returns
-  a queue ID. Poll `/v1/user/get-operation-queue/:id`. A successful render
+- `publish` takes the saved revision. It returns a queue ID. The worker prepares
+  the selected pages and copies original images including their metadata
+  to a directory. Poll `/v1/user/get-operation-queue/:id`. A successful render
   switches the existing stable site ID to the new tree. An optional boolean
   `allowSearchIndexing` applies in that same transaction. Omission preserves
   the policy at render time. Strings, numbers and null return HTTP 400.
+  Repeating an active request with the same API key, revision and indexing
+  choice returns the same ID. A conflicting request receives HTTP 409.
+  After a failed job, reload the current revision and publish again.
   Saving a draft never changes this setting. Disabling indexing requests
   `noindex, nofollow` and leaves the public link accessible.
 
@@ -122,11 +126,17 @@ posts under `blog/`. Moving a page preserves its slug. Publishing with no
 selected pages removes managed pages from the next build. Older CIDs may
 remain accessible. Changes to ordinary blog posts still use group tooling.
 
-The prototype allows up to 30 sections and 100 pages in a 2 MiB document.
+A draft can contain up to 30 sections and 10,000 pages within 16 MiB of JSON.
+Draft pages count toward both limits even when excluded from publication.
 Each page supports 100 ordered text or picture blocks and 100 gallery items.
 Use up to 1,000 distinct JPEG, PNG, GIF, WebP or AVIF images per site, at
-most 32 MiB each and 1 GiB total. Publishing prepares the media before
-returning the queue ID. Measure request time for large sites before rollout.
+most 32 MiB each and 1 GiB total. A site can reach these limits before it reaches
+the page limit. Reusing the same image counts only once per site.
+
+Long listings show up to 100 cards per page. Follow the previous and next
+links to browse the rest. The first page keeps its address. Each publication
+must fit both HTML budgets and the 1 MiB home page limit. See the
+[scale plan](../../../../docs/managed-sites-10k.md) for rollout checks.
 
 ### Optional managed theme
 
@@ -170,7 +180,7 @@ themed pages have a `page-<slug>` body class and the index keeps `site-home`.
 Add local PNG, JPEG, WebP, TTF and WOFF2 assets with lowercase alphanumeric
 or hyphenated base names up to 64 characters. Limit the directory to 48 ordinary files (see social images below)
 and 8 MiB, each fragment to 32 KiB and CSS to 128 KiB. HTML output is limited
-to 32 MiB total. Cards use optional page.coverContentId, then the first
+to 128 MiB total. Cards use optional page.coverContentId, then the first
 gallery image. Page order follows the document array within each section.
 Set optional page.article to `{date, summary, tags}` for article cards with a
 display date (32 characters), a summary (1,000 characters) and up to 20 text
@@ -204,7 +214,7 @@ With `inlineCss`, each page embeds the validated stylesheet including
 eligible menu fonts. Each directory alias resolves local URLs at its own
 depth and authorizes the resulting LF-normalized style by SHA-256. The
 external stylesheet stays in the tree. Repeated CSS counts toward both
-32 MiB HTML limits (flat pages and expanded aliases). Disable this option
+128 MiB HTML limits (flat pages and expanded aliases). Disable this option
 for large themes if duplication costs more than a revalidated CSS request.
 
 With `previews`, cards and galleries use WebP previews up to 400 px on the
@@ -215,7 +225,7 @@ widths so intrinsic width and height attributes preserve proportions.
 Check custom selectors against `media/ID.400.webp` and `media/ID.1024.webp`.
 Viewer links still open the original files.
 
-Preview encoding runs before queue submission, one requested size per
+Preview encoding runs in the worker, one requested size per
 image and role size, sharing the bounded Sharp worker pool. Small images,
 GIFs, detected animation, inputs above 40 megapixels and failed encodes
 keep their original URLs. Previews must save bytes, fit 512 KiB each
