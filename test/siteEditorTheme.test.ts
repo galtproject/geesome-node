@@ -1,3 +1,5 @@
+import {CID} from 'multiformats/cid';
+import {sha256} from 'multiformats/hashes/sha2';
 import {SiteEditor} from '../app/modules/staticSiteGenerator/editor.js';
 import {mkdir, mkdtemp, readFile, readdir, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -69,7 +71,18 @@ describe('managed page themes', () => {
                         assert.deepEqual(data, bytes);
                     }
                 }
-                return {id: 20};
+                const dirs = new Map([[storageId, directory]]);
+                Object.assign(app.ms.storage, {node: {async *ls(cid, options) {
+                    assert.equal(options.offline, true);
+                    for (const entry of await readdir(dirs.get(cid), {withFileTypes: true})) {
+                        const path = join(dirs.get(cid), entry.name);
+                        const data = entry.isDirectory() ? Buffer.from(path) : await readFile(path);
+                        const id = CID.createV1(0x55, await sha256.digest(data)).toString();
+                        dirs.set(id, path);
+                        yield {name: entry.name, cid: id, size: data.length, type: entry.isDirectory() ? 'dir' : 'file'};
+                    }
+                }}});
+                return {id: 20, storageId};
             }}
         });
         const editor = new SiteEditor(app as any, {

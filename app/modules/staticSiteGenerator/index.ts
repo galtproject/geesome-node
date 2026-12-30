@@ -1,3 +1,4 @@
+import {originalPath, proveLocalDag, readCompositionSource, verifyComposition} from './composedProof.js';
 import {feedDirectoryRoot, isPagePath} from './editorRoutes.js';
 import fs from 'fs';
 import {randomUUID} from 'node:crypto';
@@ -186,6 +187,17 @@ function getNonNegativeCount(value) {
         return null;
     }
     return Math.max(0, Math.floor(count));
+}
+
+function composedPageOptions(renderData, options, root: string) {
+    renderData.blogRoot = root;
+    renderData.relativeRoot = root;
+    if (options.site.avatarStorageId) {
+        const site = {...options.site, avatarUrl: root + 'favicon.ico'};
+        renderData.options.site = site;
+        return {...options, site};
+    }
+    return options;
 }
 
 function getGroupSitePostsCount(group) {
@@ -653,7 +665,9 @@ export async function getModule(app: IGeesomeApp, models) {
             }
             const normalized = normalizeStaticSiteOptions(merged);
             normalized.archiveApiBase = normalized.archive ? '/api/v1' : undefined;
-            if (!normalized.site.avatarUrl && normalized.site.avatarStorageId) {
+            if (normalized.composition && normalized.site.avatarStorageId) {
+                delete normalized.site.avatarUrl;
+            } else if (!normalized.site.avatarUrl && normalized.site.avatarStorageId) {
                 normalized.site.avatarUrl = options.baseStorageUri + normalized.site.avatarStorageId;
             }
             return normalized;
@@ -742,8 +756,7 @@ export async function getModule(app: IGeesomeApp, models) {
                 const page = pageIndex + 1;
                 const outputPath = pageIndex === 0 ? '' : `/${page}`;
                 renderData.currentPage = page;
-                renderData.blogRoot = pageIndex === 0 ? './' : '../';
-                renderData.relativeRoot = renderData.blogRoot;
+                renderOptions = composedPageOptions(renderData, renderOptions, pageIndex === 0 ? './' : '../');
                 const route = pageIndex === 0 ? '/' : `/page/${page}`;
                 return this.renderAndSave(renderPage, renderOptions, siteStorageDir, outputPath, pageIndex === 0 ? 'main' : 'page', null, route);
             }
@@ -757,15 +770,15 @@ export async function getModule(app: IGeesomeApp, models) {
             renderData.currentPosts = [];
             renderData.currentPost = postObject;
             if (renderOptions.composition) {
-                renderData.blogRoot = '../../';
-                renderData.relativeRoot = renderData.blogRoot;
+                renderOptions = composedPageOptions(renderData, renderOptions, '../../');
             }
-            await this.renderAndSave(renderPage, renderOptions, siteStorageDir, `/post/${postObject.id}`, 'post', postObject);
+            return this.renderAndSave(renderPage, renderOptions, siteStorageDir, `/post/${postObject.id}`, 'post', postObject);
         }
 
-        async renderGroupPostBatchPages(userId, entityId, renderPage, renderOptions, siteStorageDir, renderData, renderPostCount) {
+        async renderGroupPostBatchPages(userId, entityId, renderPage, renderOptions, siteStorageDir, renderData, renderPostCount, files?: Map<string, string>) {
             if (renderPostCount === 0) {
-                await this.renderGroupPostListPage(renderPage, renderOptions, siteStorageDir, renderData, [], 0);
+                const id = await this.renderGroupPostListPage(renderPage, renderOptions, siteStorageDir, renderData, [], 0);
+                files?.set('index.html', id);
                 return [];
             }
 
@@ -780,7 +793,8 @@ export async function getModule(app: IGeesomeApp, models) {
                 if (pageIndex === 0 && renderOptions.composition?.latestPosts) {
                     latest = pagePosts.slice(0, renderOptions.composition.latestPosts.limit);
                 }
-                await this.renderGroupPostListPage(renderPage, renderOptions, siteStorageDir, renderData, pagePosts, pageIndex);
+                const id = await this.renderGroupPostListPage(renderPage, renderOptions, siteStorageDir, renderData, pagePosts, pageIndex);
+                files?.set(pageIndex ? `${pageIndex + 1}/index.html` : 'index.html', id);
                 pagePosts = [];
                 pageIndex += 1;
             };
@@ -803,7 +817,15 @@ export async function getModule(app: IGeesomeApp, models) {
                 }
                 const postObjects = await this.preparePostObjectsForRender(userId, renderOptions, siteStorageDir, groupPosts, renderedCount, renderProgressTotal, renderCache);
                 await pIteration.forEachSeries(postObjects, async (postObject) => {
-                    await this.renderGroupPostPage(renderPage, renderOptions, siteStorageDir, renderData, postObject);
+                    const id = await this.renderGroupPostPage(renderPage, renderOptions, siteStorageDir, renderData, postObject);
+                    if (files) {
+                        files.set(`post/${postObject.id}/index.html`, id);
+                        for (const content of postObject.contents) {
+                            if (content.type !== 'text') {
+                                files.set(originalPath(content), content.storageId);
+                            }
+                        }
+                    }
                     pagePosts.push(postObject);
                     if (pagePosts.length >= renderData.postsPerPage) {
                         await flushPage();
@@ -836,8 +858,12 @@ export async function getModule(app: IGeesomeApp, models) {
 
         // Old manager tabs and saved import actions may omit composition or still
         // point at an earlier publication. Never render from an unpublished draft.
-        private async publishedComposition(site: IStaticSite, requested?: SiteComposition) {
+        private async publishedComposition(site: IStaticSite, requested?: SiteComposition, preserveDirectImport = false) {
             const draft = await models.EditorDraft.findByPk(site.id, {attributes: ['directoryContentId']});
+            // A draft without a published directory must not revive stale options.
+            if (preserveDirectImport && !draft && site.storageId && !requested) {
+                return parseStoredStaticSiteOptions(site).composition;
+            }
             if (!draft?.directoryContentId) {
                 return;
             }
@@ -910,6 +936,11 @@ export async function getModule(app: IGeesomeApp, models) {
         }
 
         async generateComposedGroupSite(userId: number, renderArgs: IStaticSiteRenderArgs, options: any) {
+            return withStorageFence(app, 'shared', assertHeld =>
+                this.publishComposedGroupSite(userId, renderArgs, options, assertHeld));
+        }
+
+        private async publishComposedGroupSite(userId, renderArgs: IStaticSiteRenderArgs, options, assertHeld) {
             const composition = normalizeSiteComposition(options.composition);
             const {entityType, entityId} = renderArgs;
             if (entityType !== 'group' || !await app.ms.group.isAdminInGroup(userId, entityId)
@@ -921,22 +952,12 @@ export async function getModule(app: IGeesomeApp, models) {
             if (options.compositionSourceCid && options.compositionSourceCid !== source.storageId) {
                 throw new Error('site_composition_source_changed');
             }
-            const sourceEntries = await storage.nodeLs(source.storageId);
-            if (sourceEntries.some(entry => entry.name === composition.feedPath)) {
-                throw new Error('site_composition_mount_exists');
-            }
-            const indexPath = `${source.storageId}/index.html`;
-            const indexStat = await storage.getFileStat(indexPath);
-            if (!indexStat || indexStat.size > 1024 * 1024) {
-                throw new Error('incorrect_site_composition_index');
-            }
-            const indexBody = await storage.getFileData(indexPath);
-            const html = Buffer.from(indexBody.slice()).toString('utf8');
+            const {entries, html} = await readCompositionSource(storage.node, source.storageId, composition.feedPath);
             const slot = composition.latestPosts && findPostsSlot(html);
             const directory = `/ssg-composed-${randomUUID()}`;
             const blog = `${directory}/${composition.feedPath}`;
-            await storage.copyFileFromId(source.storageId, directory);
             try {
+                await storage.copyFileFromId(source.storageId, directory);
                 const {staticSite, renderData, manifestStorageId, renderPostCount} =
                     await this.prepareGroupSiteRenderContext(userId, entityType, entityId, options, blog);
                 if (!renderArgs.editor) {
@@ -954,21 +975,29 @@ export async function getModule(app: IGeesomeApp, models) {
                 const {renderPage, css} = await prepareRender(renderData);
                 const cssFile = await storage.saveFileByData(css + (renderOptions.stylesCss || ''));
                 await storage.copyFileFromId(cssFile.id, `${blog}/style.css`);
-                await this.copySiteAssets(blog, renderOptions.site.avatarStorageId);
-                const latest = await this.renderGroupPostBatchPages(userId, entityId, renderPage, renderOptions, blog, renderData, renderPostCount);
+                const favicon = await this.copySiteAssets(blog, renderOptions.site.avatarStorageId);
+                const files = new Map<string, string>([
+                    ['style.css', cssFile.id], ['public/client.js', clientScriptStorageId], ['favicon.ico', favicon]
+                ]);
+                const latest = await this.renderGroupPostBatchPages(userId, entityId, renderPage, renderOptions, blog, renderData, renderPostCount, files);
                 if (slot) {
                     const index = html.slice(0, slot.start) + renderLatestPosts(latest, composition.feedPath) + html.slice(slot.end);
                     const file = await storage.saveFileByData(index);
                     await storage.copyFileFromId(file.id, `${directory}/index.html`);
+                    entries.set('index.html', file.id);
                     if (latest.length) {
                         for (const name of ['latest-posts.css', 'latest-posts.js']) {
                             const asset = await storage.saveFileByData(fs.readFileSync(new URL(`./site/${name}`, import.meta.url)));
                             await storage.copyFileFromId(asset.id, `${blog}/${name}`);
+                            files.set(name, asset.id);
                         }
                     }
                 }
                 const storageId = await storage.getDirectoryId(directory);
-                await storage.addPin(storageId);
+                await proveLocalDag(app, storageId);
+                await verifyComposition(storage.node, storageId, entries, composition.feedPath, files, publicDirStorageId);
+                await provePin(storage, storageId, true);
+                await assertHeld();
                 const group = await app.ms.group.getLocalGroup(userId, entityId);
                 if (group.isPublic !== true || group.isEncrypted || group.isRemote) {
                     throw new Error('incorrect_site_composition_group');
@@ -979,11 +1008,13 @@ export async function getModule(app: IGeesomeApp, models) {
                         || current.options !== staticSite.options) {
                         throw new Error('site_composition_publication_changed');
                     }
+                    await assertHeld();
                     if (renderArgs.editor) {
                         await this.editor.markPublished(userId, current, renderArgs.editor, composition.directoryContentId, transaction);
                     }
                     await app.ms.staticId.bindToStaticIdByGroup(userId, entityId, storageId, current.staticId, transaction);
                     await current.update({storageId, lastEntityManifestStorageId: manifestStorageId, options: JSON.stringify(renderOptions)}, {transaction});
+                    await assertHeld();
                 });
                 await app.ms.staticId.compactStaticIdHistory({staticId: staticSite.staticId}).catch(error => log('static ID history compaction failed', error));
                 return {storageId, staticSiteId: staticSite.id};
@@ -1027,6 +1058,7 @@ export async function getModule(app: IGeesomeApp, models) {
             if (faviconId) {
                 await app.ms.storage.copyFileFromId(faviconId, `${siteStorageDir}/favicon.ico`);
             }
+            return faviconId;
         }
 
         async generateContentListSite(userId, renderArgs: IStaticSiteRenderArgs, options: any = {}, queue = null): Promise<{storageId, staticSiteId}> {
@@ -1104,8 +1136,7 @@ export async function getModule(app: IGeesomeApp, models) {
             if (options.composition) {
                 for (const content of contents) {
                     if (content.type !== 'text') {
-                        const extension = content.extension ? `.${content.extension}` : '';
-                        await app.ms.storage.copyFileFromId(content.storageId, `${siteStorageDir}/content/${content.storageId}${extension}`);
+                        await app.ms.storage.copyFileFromId(content.storageId, `${siteStorageDir}/${originalPath(content)}`);
                     }
                 }
             } else {
@@ -1275,7 +1306,8 @@ export async function getModule(app: IGeesomeApp, models) {
             const {entityType, entityId, name} = staticSiteInfo;
             if (entityType === 'group' && updateData.options !== undefined) {
                 const options = JSON.parse(updateData.options);
-                const composition = await this.publishedComposition(staticSiteInfo, options.composition);
+                // Editing metadata alone cannot turn the published DAG into a legacy MFS site.
+                const composition = await this.publishedComposition(staticSiteInfo, options.composition, true);
                 if (composition) {
                     updateData.options = JSON.stringify({...options, composition});
                 }

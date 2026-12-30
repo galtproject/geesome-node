@@ -13,7 +13,7 @@ export function mediaSuffix(bytes: Buffer, extension: string, versioned: boolean
 }
 
 // Plan only the sizes used by visible slots. Keep encoded buffers local to one iteration.
-export function editorPreviews(document: EditorDocument, directory: string, versioned = false) {
+export function editorPreviews(document: EditorDocument, directory: string, versioned = false, expect?: (path: string, bytes: Buffer) => void) {
     const edges = new Map<number, Set<number>>();
     const files: EditorPreviews = new Map();
     let remaining = 128 * 1024 * 1024;
@@ -61,6 +61,7 @@ export function editorPreviews(document: EditorDocument, directory: string, vers
             remaining -= result.data.length;
             const key = id + '.' + edge;
             const src = 'media/' + key + '.' + mediaSuffix(result.data, 'webp', versioned);
+            expect?.(src, result.data);
             await writeFile(join(directory, src), result.data);
             files.set(key, {src, width: result.info.width, height: result.info.height});
         }

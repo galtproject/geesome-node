@@ -1,8 +1,10 @@
+import {bounded, provePin} from '../staticSiteGenerator/contentListPublication.js';
+import {proveLocalDag} from '../staticSiteGenerator/composedProof.js';
 import {countStorageHolds, releaseStorageJobHolds, hasActiveSourceWork} from '../asyncOperation/storageHolds.js';
 import {properties} from '../content/resave.js';
 import {storageRpc, gcTimeoutMs} from '../storage/rpcDeadline.js';
 import {Op} from 'sequelize';
-import {imageFiles, plain, sameCid, variants} from '../../storageIdentity.js';
+import {imageFiles, normalizeStorageId, plain, sameCid, variants} from '../../storageIdentity.js';
 import {problem} from '../content/publicationInput.js';
 import {cleanupPhase} from '../staticSiteGenerator/cleanupTiming.js';
 
@@ -229,6 +231,45 @@ function normalize(cid) {
     return variants(cid).find(value => value.startsWith('b')) || cid;
 }
 
+// The exclusive fence keeps current compositions stable across pages. Share
+// one deadline across the scan and all proofs before starting global GC.
+async function checkComposedRoots(service, assertHeld) {
+    await bounded(async ({signal}) => {
+        const seen = new Set<string>();
+        const limit = 100;
+        let after = 0;
+        while (true) {
+            signal.throwIfAborted();
+            const sites = await service.models.StaticSite.findAll({
+                attributes: ['id', 'storageId', 'options'], raw: true,
+                where: {entityType: 'group', storageId: {[Op.ne]: null}, id: {[Op.gt]: after}},
+                order: [['id', 'ASC']], limit
+            });
+            signal.throwIfAborted();
+            for (const site of sites) {
+                const options = JSON.parse(site.options || '{}') ?? {};
+                if (typeof options !== 'object') {
+                    throw Error('composed_site_options_invalid');
+                }
+                if (options.composition == null) {
+                    continue;
+                }
+                const root = normalizeStorageId(site.storageId);
+                if (!seen.has(root)) {
+                    await assertHeld();
+                    await provePin(service.app.ms.storage, root, false, {signal});
+                    await proveLocalDag(service.app, root, {signal});
+                    seen.add(root);
+                }
+            }
+            if (sites.length < limit) {
+                return;
+            }
+            after = sites[sites.length - 1].id;
+        }
+    });
+}
+
 export async function collectRetiredBlocks(service, rows, assertHeld) {
     const node = service.app.ms.storage.node;
     await assertHeld();
@@ -258,10 +299,19 @@ export async function collectRetiredBlocks(service, rows, assertHeld) {
         }
         return;
     }
+    // Cleanup errors are visible to the replacement owner. A global check
+    // must not expose another site's options, CIDs or transport details.
+    try {
+        await checkComposedRoots(service, assertHeld);
+    } catch {
+        problem('composed_site_gc_check_failed');
+    }
+    await assertHeld();
     let collectedBlocks = 0;
     const {before, after} = await storageRpc('gc', {}, async options => {
         const before = await node.repo.stat(options);
         await cleanupPhase(rows, 'gc', async () => {
+            await assertHeld();
             for await (const item of node.repo.gc(options)) {
                 if (item.err) {
                     throw new Error(String(item.err));
