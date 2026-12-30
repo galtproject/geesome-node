@@ -101,6 +101,30 @@ describe('composed publication proof', () => {
 });
 
 describe('editor import integrity', () => {
+    it('isolates Kubo cancellation listeners across directory reads', async () => {
+        const requests = new Set<AbortSignal>();
+        const proof = editorImportProof();
+        proof.expect('nested/index.html', 'abc');
+        function record({signal, offline}) {
+            assert.equal(offline, true);
+            assert.equal(signal.aborted, false);
+            assert.ok(!requests.has(signal));
+            requests.add(signal);
+        }
+        await proof.verify({
+            async *ls(cid, options) {
+                record(options);
+                yield cid === root ? {name: 'nested', cid: feed, type: 'dir'}
+                    : {name: 'index.html', cid: file, type: 'file', size: 3};
+            },
+            async *cat(cid, options) {
+                record(options);
+                yield Buffer.from('abc');
+            }
+        }, root);
+        assert.equal(requests.size, 3);
+    });
+
     it('rejects empty indexes, same-size raw substitutions and incomplete or corrupt UnixFS streams', async () => {
         const {CID} = await import('multiformats/cid');
         const {sha256} = await import('multiformats/hashes/sha2');
