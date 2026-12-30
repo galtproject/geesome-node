@@ -22,3 +22,24 @@ Record tests, deviations and review resolutions here. No private fixtures in Git
 ## Reviewed contract
 
 After independent review, retain 30 sections. UI consumes optional top-level maxPages on editor load, default 100. Keep independent media, alias and SEO override quotas. No public ability to assert an editor job. Use the existing private queue path with controlled explicit retry, without extending content-list recovery. Measure directory proof work separately. P1 and P3 share a renderer owner. P4 and P5 share a publication owner. UI and local test fixtures proceed independently. Coordinator owns this plan, integration and final delivery.
+
+## Integrated results
+
+Completed P1–P6 locally. The UI change is galtproject/geesome-ui#53. Review caught a mobile theme hiding navigation, queue draining after editor jobs, localized conflict feedback and excessive cancellation listeners during Kubo reads. The final implementation uses a navigation role on the pager, drains the existing FIFO and isolates each proof read under the original deadline.
+
+The isolated test used PostgreSQL 16, offline Kubo 0.42.0 and a local portfolio export. We repeated page content with unique slugs and reused 795 original assets. Each size was published twice with the same resulting CID within each pair. The baseline uses 17ff0e08, intermediate runs 507be419 and the largest run 7ca03909. This was a capacity check. Host contention affected the first 1,000-page run, so timings do not establish throughput.
+
+| Records | Managed paths | HTML bytes including feed | Root HTML bytes |
+| --- | --- | --- | --- |
+| 91 | 102 | 9,164,301 | 84,330 |
+| 100 | 111 | 9,949,866 | 84,330 |
+| 1,000 | 1,018 | 7,566,315 | 3,421 |
+| 10,000 | 10,100 | 71,924,919 | 3,421 |
+
+The largest document was 11,031,345 bytes. Queue submission took 182 and 18 ms, publication took 52.9 and 58.0 seconds including directory proofs of 9.49 and 14.67 seconds. Peak process RSS was about 1.46 GiB. A failed theme build preserved the prior publication. After GC on the disposable repository all four recursive roots retained identical paths, lengths and SHA-256 digests. The largest tree contained 11,857 files. The gateway served all 10,100 managed paths. After the final listener fix (2f753673) we reran the proof separately on 11,803 non-feed files from the same post-GC tree in 7.97 seconds with zero listener warnings.
+
+Browser checks covered previous and next links at 390 and 1440 px, and login, search, last-page edits and undo at 375 and 1280 px against the loopback API with browser IPFS and peer discovery stubbed. Save and publication were exercised separately in editor fixtures and the local service. Targeted Node tests passed (77), as did UI editor scenarios (14). Repository-wide TypeScript checks still report baseline errors.
+
+## Rollout
+
+Merge UI first and retain the referenced UI commit. Deploy updated sites-nginx rules before republishing large sites so versioned theme files resolve. Verify a cold visit, cached navigation and publication status on the target environment. Existing sites need no bulk migration. The 10,000 record ceiling includes drafts. Check document size and media quotas separately before importing a large catalog. The experiment did not cover 10,000 distinct media sets or concurrent large builds.
