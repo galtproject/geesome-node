@@ -47,15 +47,15 @@ export async function bounded<T>(run: (options: any) => Promise<T>, limits = {})
     }
 }
 
-export async function provePin(storage, cid, pin = false) {
+export async function provePin(storage, cid, pin = false, limits = {}) {
     const root = normalizeStorageId(cid);
     if (!storage.node?.pin?.ls || typeof storage.assertKuboRecursivePin !== 'function') {
         problem('static_site_pin_proof_unsupported');
     }
     if (pin) {
-        await bounded(options => storage.addPin(root, {...options, recursive: true}));
+        await bounded(options => storage.addPin(root, {...options, recursive: true}), limits);
     }
-    await bounded(options => storage.assertKuboRecursivePin(root, options));
+    await bounded(options => storage.assertKuboRecursivePin(root, options), limits);
 }
 
 export async function verifyTree(storage, cid, expected?, files = {}) {

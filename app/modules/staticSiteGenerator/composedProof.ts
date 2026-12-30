@@ -1,4 +1,4 @@
-import {request} from 'undici';
+import {Headers, request} from 'undici';
 import {createHash} from 'node:crypto';
 import {CID} from 'multiformats/cid';
 import {normalizeStorageId, sameCid} from '../../storageIdentity.js';
