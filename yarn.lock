@@ -1266,9 +1266,9 @@
     "@ethersproject/properties" "^5.7.0"
     "@ethersproject/strings" "^5.7.0"
 
-"@geesome/ui@https://github.com/galtproject/geesome-ui#6f813f451b95c0f1dfa14784ce14dca74aa23ac3":
+"@geesome/ui@https://github.com/galtproject/geesome-ui#a63b1d433529d038f2cf328039128b11b76b1d99":
   version "0.1.0"
-  resolved "https://github.com/galtproject/geesome-ui#6f813f451b95c0f1dfa14784ce14dca74aa23ac3"
+  resolved "https://github.com/galtproject/geesome-ui#a63b1d433529d038f2cf328039128b11b76b1d99"
 
 "@helia/bitswap@^3.2.3":
   version "3.2.3"
