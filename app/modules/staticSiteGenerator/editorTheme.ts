@@ -1,3 +1,5 @@
+import {createHash} from 'node:crypto';
+import {listingSize} from './editorListings.js';
 import {editorLinks} from './editorLinks.js';
 import {editorSeo, checkIcon, maxSeoPages} from './editorSeo.js';
 import {pageAssets} from './editorAssets.js';
@@ -82,6 +84,28 @@ async function checkAsset(name: string, bytes: Buffer, metadata: Map<string, Met
     check(meta.format === name.split('.').pop().replace(/^jpg$/, 'jpeg'));
 }
 
+// Only run on validated, bundled CSS. A font change also changes the
+// stylesheet URL. Relative URLs resolve beside the CSS even under a CID.
+function sharedStylesheet(files: Map<string, Buffer>) {
+    const names = new Map<string, string>();
+    function add(prefix: string, bytes: Buffer, extension: string) {
+        const name = prefix + '.' + createHash('sha256').update(bytes).digest('hex') + '.' + extension;
+        files.set(name, bytes);
+        return name;
+    }
+    const css = files.get('style.css').toString().replace(localUrl, (url, quote, name) => {
+        if (!/\.(?:woff2|ttf)$/.test(name)) {
+            return url;
+        }
+        if (!names.has(name)) {
+            names.set(name, add('font', files.get(name), name.split('.').pop()));
+        }
+        return `url("${names.get(name)}")`;
+    });
+    const pager = '\n.pagination[role=navigation]{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:1rem;grid-column:1/-1;width:100%;padding-block:1rem}';
+    return add('style', Buffer.from(css + pager), 'css');
+}
+
 export async function loadEditorTheme(app: IGeesomeApp, userId: number, doc: EditorDocument, draft = false) {
     if (!doc.theme) return;
     await checkThemeOwner(app, userId, doc.theme);
@@ -120,7 +144,7 @@ export async function loadEditorTheme(app: IGeesomeApp, userId: number, doc: Edi
         const fonts = checkCss(css, files);
         const shells = parsePageShells(doc, files, draft);
         const routes = files.has('routes.json') ? readRoutes(files.get('routes.json')) : undefined;
-        if (seo) shells.seo = editorSeo(doc, files, routes);
+        if (seo) shells.seo = editorSeo(doc, files, routes, shells.homeCards);
         if (files.has('links.json')) shells.links = editorLinks(files.get('links.json'), doc);
         files.delete('links.json');
         files.delete('seo.json');
@@ -138,7 +162,12 @@ export async function loadEditorTheme(app: IGeesomeApp, userId: number, doc: Edi
             shells.assets = pageAssets(options.pageAssets, doc, shells.page, css, files, metadata);
             shells.assetCss = files.get('style.css').toString().replace(/\r\n?/g, '\n');
         }
-        if (options.inlineCss) {
+        // Keep explicit page-specific font bundles, but never multiply a
+        // site-wide inline stylesheet across thousands of pages.
+        const large = doc.pages.filter(page => page.include).length > listingSize;
+        if ((routes && options.inlineCss === false) || large) {
+            shells.stylesheet = sharedStylesheet(files);
+        } else if (options.inlineCss) {
             shells.css = files.get('style.css').toString().replace(/\r\n?/g, '\n');
         }
         return {shells, files, routes, previews: options.previews};

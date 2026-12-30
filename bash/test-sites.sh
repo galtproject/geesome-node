@@ -63,6 +63,13 @@ console.log(hash);
 JS
 )
 media="/media/1.$image.png"
+asset_hash() {
+    node -e 'console.log(require("crypto").createHash("sha256").update(require("fs").readFileSync(process.argv[1])).digest("hex"))' "$directory/tree/one/$1"
+}
+style="/style.$(asset_hash style.css).css"
+font="/font.$(asset_hash site.woff2).woff2"
+cp "$directory/tree/one/style.css" "$directory/tree/one$style"
+cp "$directory/tree/one/site.woff2" "$directory/tree/one$font"
 cp -R "$directory/tree/one" "$directory/tree/changed"
 echo changed > "$directory/tree/changed/index.html"
 mv "$directory/tree/changed/Tag" "$directory/tree/changed/New"
@@ -224,9 +231,28 @@ for mode in manage-origin disable-origin enable-origin disable-origin; do
         header 'sandbox allow-scripts allow-popups'
         header "ETag: $etag"
     fi
+    request 200 "$style" -H 'X-Geesome-Site-Kind: editor-style'
+    header 'Cache-Control: private, no-cache'
     request 200 "$media" -H 'X-Geesome-Site-Kind: independent-image'
     header 'Cache-Control: private, no-cache'
     sql -c 'UPDATE "staticSiteEditorDrafts" SET "directoryContentId" = 9 WHERE "staticSiteId" = 1'
+    for asset in "$style" "$font"; do
+        for method in --get --head; do
+            request 200 "$asset" "$method"
+            if [[ $mode != disable-origin ]]; then
+                header 'Cache-Control: private, max-age=3600'
+                header 'Content-Digest: sha-256='
+            else
+                header 'Cache-Control: private, no-cache'
+            fi
+            if [[ $asset == "$font" ]]; then
+                header 'Access-Control-Allow-Origin: *'
+            fi
+        done
+        request 304 "$asset" -H "If-None-Match: $(header 'ETag:' | cut -d' ' -f2)"
+        request 206 "$asset" -H 'Range: bytes=0-1'
+        header 'Cache-Control: private, no-cache'
+    done
     for method in --get --head; do
         request 200 "$media" "$method"
         if [[ $mode != disable-origin ]]; then
