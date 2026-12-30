@@ -210,12 +210,22 @@ keys are rejected. The file stays in the theme input.
 {"inlineCss": true, "previews": true}
 ```
 
-With `inlineCss`, each page embeds the validated stylesheet including
-eligible menu fonts. Each directory alias resolves local URLs at its own
-depth and authorizes the resulting LF-normalized style by SHA-256. The
-external stylesheet stays in the tree. Repeated CSS counts toward both
-128 MiB HTML limits (flat pages and expanded aliases). Disable this option
-for large themes if duplication costs more than a revalidated CSS request.
+For up to 100 included pages, `inlineCss: true` embeds the validated
+stylesheet, including eligible menu fonts. Each directory alias resolves
+local URLs at its own depth and authorizes the resulting LF-normalized
+style by SHA-256. Repeated CSS counts toward both 128 MiB HTML limits
+(flat pages and expanded aliases).
+
+Above 100 included pages the generator automatically shares one stylesheet.
+A smaller theme using `routes.json` can opt in with `inlineCss: false`.
+Explicit per-page font bundles can still embed styles on selected pages.
+Critical fonts travel inside the CSS. Other referenced fonts get
+`font.<sha256>.woff2` or `font.<sha256>.ttf` names. The stylesheet uses
+`style.<sha256>.css` calculated after rewriting font references. Existing
+asset names remain available. On a verified editor publication with a
+managed or independent origin, sites nginx permits one hour of private
+caching for the new CSS and fonts. Update the deployed sites nginx config
+or standalone isolated gateway before publishing new paths.
 
 With `previews`, cards and galleries use WebP previews up to 400 px on the
 long edge and image blocks up to 1024 px. The first generated content
