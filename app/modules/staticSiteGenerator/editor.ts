@@ -1,3 +1,4 @@
+import {editorImportProof} from './composedProof.js';
 import type {pageAssets} from './editorAssets.js';
 import {editorPreviews, mediaSuffix} from './editorPreviews.js';
 import {directoryPages} from './editorRoutes.js';
@@ -32,7 +33,8 @@ function checkComposition(site, draft) {
 }
 
 // Read one bounded original at a time. Never use a supplied filename or trust MIME alone.
-async function copyImage(storage, image, directory: string, versioned: boolean, previews?: ReturnType<typeof editorPreviews>,
+async function copyImage(storage, image, directory: string, versioned: boolean, expect: ReturnType<typeof editorImportProof>['expect'],
+    previews?: ReturnType<typeof editorPreviews>,
     addAsset?: ReturnType<typeof pageAssets>['add']) {
     const bytes = await readEditorFile(storage, image.storageId, Number(image.size));
     const metadata = await sharp(bytes).metadata().catch(() => null);
@@ -41,7 +43,9 @@ async function copyImage(storage, image, directory: string, versioned: boolean, 
         problem('site_editor_image_unavailable', 400);
     }
     const suffix = mediaSuffix(bytes, formats.get(image.mimeType), versioned);
-    await writeFile(join(directory, 'media', image.id + '.' + suffix), bytes);
+    const path = `media/${image.id}.${suffix}`;
+    expect(path, bytes, image.storageId);
+    await writeFile(join(directory, path), bytes);
     addAsset?.(image.id, bytes, metadata);
     await previews?.add(image.id, bytes, metadata);
     return suffix;
@@ -154,25 +158,31 @@ export class SiteEditor {
         const images = await this.images(userId, document, true);
         const directory = await mkdtemp(join(tmpdir(), 'geesome-editor-'));
         try {
+            const proof = editorImportProof();
             const suffixes = {};
             const versioned = !!theme?.routes;
-            const previews = theme?.previews ? editorPreviews(document, directory, versioned) : undefined;
+            const previews = theme?.previews ? editorPreviews(document, directory, versioned, proof.expect) : undefined;
             if (images.length) {
                 await mkdir(join(directory, 'media'));
             }
             for (const image of images) {
-                suffixes[image.id] = await copyImage(this.app.ms.storage, image, directory, versioned, previews, theme?.shells.assets?.add);
+                suffixes[image.id] = await copyImage(this.app.ms.storage, image, directory, versioned, proof.expect, previews, theme?.shells.assets?.add);
             }
             const flat = renderEditorPages(document, site.title || site.name, suffixes, theme?.shells, previews?.files);
             const files = theme?.routes ? directoryPages(flat, theme.routes) : flat;
             if (theme) {
-                for (const [name, bytes] of theme.files) await writeFile(join(directory, name), bytes);
+                for (const [name, bytes] of theme.files) {
+                    proof.expect(name, bytes);
+                    await writeFile(join(directory, name), bytes);
+                }
             }
             for (const [name, html] of Object.entries(files)) {
                 if (theme?.routes) await mkdir(dirname(join(directory, name)), {recursive: true});
+                proof.expect(name, html);
                 await writeFile(join(directory, name), html);
             }
             const source = await this.app.ms.content.saveDirectoryToStorage(userId, directory, {userApiKeyId: apiKeyId});
+            await proof.verify(this.app.ms.storage.node, source.storageId);
             const options = JSON.parse(site.options || '{}');
             const job = await this.generator.addRenderToQueueAndProcess(userId, apiKeyId, {
                 entityType: 'group', entityId: groupId, editor: {siteId, revision: draft.revision, preserveSearchIndexing}

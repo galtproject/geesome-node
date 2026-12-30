@@ -75,15 +75,22 @@ describe('managed site retention', function () {
     });
 
     it('refuses a stale explicit composition selected by an older automatic action', async () => {
+        const cid = 'QmYWQu4zcgiBCR5ztA4PYwMyCYXLRuWngxuwnjJVH929mE';
+        let cleaned = false;
         const storage = {
-            node: {files: {rm: async () => {}}}, nodeLs: async () => [], getFileStat: async () => ({size: 5}),
-            getFileData: async () => Buffer.from('stale'), copyFileFromId: async () => {},
+            node: {
+                files: {rm: async () => { cleaned = true; }},
+                async *ls() { yield {name: 'index.html', cid}; },
+                async *cat() { yield Buffer.from('stale'); }
+            },
+            copyFileFromId: async () => {},
         };
         generator = await getModule({ms: {storage, group: {isAdminInGroup: async () => true}}} as any, models);
-        generator.getCompositionSource = async () => ({storageId: 'stale'});
+        generator.getCompositionSource = async () => ({storageId: cid});
         generator.prepareGroupSiteRenderContext = async () => ({staticSite: site});
         await assert.rejects(generator.generateGroupSite(1, args, {composition: {...published, directoryContentId: 8}}),
             /site_composition_publication_changed/);
+        assert.equal(cleaned, true);
         assert.equal((await site.reload()).storageId, 'original');
     });
 

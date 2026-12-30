@@ -312,6 +312,21 @@ describe("staticSiteGenerator", function () {
         assert.equal(await app.ms.staticId.resolveStaticId(site.staticId), cid);
         assert.equal(await staticSiteGenerator.isStorageIdAllowed(cid), true);
         await app.ms.group.deletePosts(testUser.id, [posts[0].id]);
+        const storage = app.ms.storage as any;
+        const proof = storage.assertKuboRecursivePin;
+        storage.assertKuboRecursivePin = async function (root, options) {
+            if (options.recursive || typeof root !== 'string') {
+                return proof.call(this, root, options);
+            }
+            throw new Error('composed pin missing');
+        };
+        try {
+            await assert.rejects(() => staticSiteGenerator.generateGroupSite(testUser.id, renderArgs, options), /composed pin missing/);
+            assert.equal(await app.ms.staticId.resolveStaticId(site.staticId), cid);
+            assert.equal((await staticSiteGenerator.getStaticSiteInfo(testUser.id, renderArgs)).storageId, cid);
+        } finally {
+            storage.assertKuboRecursivePin = proof;
+        }
         const bind = app.ms.staticId.bindToStaticIdByGroup;
         app.ms.staticId.bindToStaticIdByGroup = async (...args) => {
             await bind.apply(app.ms.staticId, args);
