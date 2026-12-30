@@ -29,12 +29,12 @@ export function contentPaths(contents) {
 }
 
 // Race even adapters that fail to settle an iterator on abort.
-async function bounded(run) {
-    const options = storageRpcOptions();
+export async function bounded<T>(run: (options: any) => Promise<T>, limits = {}) {
+    const options = storageRpcOptions(limits);
     const {signal} = options;
     signal.throwIfAborted();
     let abort;
-    const stopped = new Promise((_, reject) => {
+    const stopped = new Promise<never>((_, reject) => {
         abort = () => reject(signal.reason);
         signal.addEventListener('abort', abort, {once: true});
     });

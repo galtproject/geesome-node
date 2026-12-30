@@ -1,3 +1,4 @@
+import {originalPath, proveLocalDag, readCompositionSource, verifyComposition} from './composedProof.js';
 import {feedDirectoryRoot, isPagePath} from './editorRoutes.js';
 import fs from 'fs';
 import {randomUUID} from 'node:crypto';
@@ -760,12 +761,13 @@ export async function getModule(app: IGeesomeApp, models) {
                 renderData.blogRoot = '../../';
                 renderData.relativeRoot = renderData.blogRoot;
             }
-            await this.renderAndSave(renderPage, renderOptions, siteStorageDir, `/post/${postObject.id}`, 'post', postObject);
+            return this.renderAndSave(renderPage, renderOptions, siteStorageDir, `/post/${postObject.id}`, 'post', postObject);
         }
 
-        async renderGroupPostBatchPages(userId, entityId, renderPage, renderOptions, siteStorageDir, renderData, renderPostCount) {
+        async renderGroupPostBatchPages(userId, entityId, renderPage, renderOptions, siteStorageDir, renderData, renderPostCount, files?: Map<string, string>) {
             if (renderPostCount === 0) {
-                await this.renderGroupPostListPage(renderPage, renderOptions, siteStorageDir, renderData, [], 0);
+                const id = await this.renderGroupPostListPage(renderPage, renderOptions, siteStorageDir, renderData, [], 0);
+                files?.set('index.html', id);
                 return [];
             }
 
@@ -780,7 +782,8 @@ export async function getModule(app: IGeesomeApp, models) {
                 if (pageIndex === 0 && renderOptions.composition?.latestPosts) {
                     latest = pagePosts.slice(0, renderOptions.composition.latestPosts.limit);
                 }
-                await this.renderGroupPostListPage(renderPage, renderOptions, siteStorageDir, renderData, pagePosts, pageIndex);
+                const id = await this.renderGroupPostListPage(renderPage, renderOptions, siteStorageDir, renderData, pagePosts, pageIndex);
+                files?.set(pageIndex ? `${pageIndex + 1}/index.html` : 'index.html', id);
                 pagePosts = [];
                 pageIndex += 1;
             };
@@ -803,7 +806,15 @@ export async function getModule(app: IGeesomeApp, models) {
                 }
                 const postObjects = await this.preparePostObjectsForRender(userId, renderOptions, siteStorageDir, groupPosts, renderedCount, renderProgressTotal, renderCache);
                 await pIteration.forEachSeries(postObjects, async (postObject) => {
-                    await this.renderGroupPostPage(renderPage, renderOptions, siteStorageDir, renderData, postObject);
+                    const id = await this.renderGroupPostPage(renderPage, renderOptions, siteStorageDir, renderData, postObject);
+                    if (files) {
+                        files.set(`post/${postObject.id}/index.html`, id);
+                        for (const content of postObject.contents) {
+                            if (content.type !== 'text') {
+                                files.set(originalPath(content), content.storageId);
+                            }
+                        }
+                    }
                     pagePosts.push(postObject);
                     if (pagePosts.length >= renderData.postsPerPage) {
                         await flushPage();
@@ -926,17 +937,7 @@ export async function getModule(app: IGeesomeApp, models) {
             if (options.compositionSourceCid && options.compositionSourceCid !== source.storageId) {
                 throw new Error('site_composition_source_changed');
             }
-            const sourceEntries = await storage.nodeLs(source.storageId);
-            if (sourceEntries.some(entry => entry.name === composition.feedPath)) {
-                throw new Error('site_composition_mount_exists');
-            }
-            const indexPath = `${source.storageId}/index.html`;
-            const indexStat = await storage.getFileStat(indexPath);
-            if (!indexStat || indexStat.size > 1024 * 1024) {
-                throw new Error('incorrect_site_composition_index');
-            }
-            const indexBody = await storage.getFileData(indexPath);
-            const html = Buffer.from(indexBody.slice()).toString('utf8');
+            const {entries, html} = await readCompositionSource(storage.node, source.storageId, composition.feedPath);
             const slot = composition.latestPosts && findPostsSlot(html);
             const directory = `/ssg-composed-${randomUUID()}`;
             const blog = `${directory}/${composition.feedPath}`;
@@ -959,20 +960,27 @@ export async function getModule(app: IGeesomeApp, models) {
                 const {renderPage, css} = await prepareRender(renderData);
                 const cssFile = await storage.saveFileByData(css + (renderOptions.stylesCss || ''));
                 await storage.copyFileFromId(cssFile.id, `${blog}/style.css`);
-                await this.copySiteAssets(blog, renderOptions.site.avatarStorageId);
-                const latest = await this.renderGroupPostBatchPages(userId, entityId, renderPage, renderOptions, blog, renderData, renderPostCount);
+                const favicon = await this.copySiteAssets(blog, renderOptions.site.avatarStorageId);
+                const files = new Map<string, string>([
+                    ['style.css', cssFile.id], ['public/client.js', clientScriptStorageId], ['favicon.ico', favicon]
+                ]);
+                const latest = await this.renderGroupPostBatchPages(userId, entityId, renderPage, renderOptions, blog, renderData, renderPostCount, files);
                 if (slot) {
                     const index = html.slice(0, slot.start) + renderLatestPosts(latest, composition.feedPath) + html.slice(slot.end);
                     const file = await storage.saveFileByData(index);
                     await storage.copyFileFromId(file.id, `${directory}/index.html`);
+                    entries.set('index.html', file.id);
                     if (latest.length) {
                         for (const name of ['latest-posts.css', 'latest-posts.js']) {
                             const asset = await storage.saveFileByData(fs.readFileSync(new URL(`./site/${name}`, import.meta.url)));
                             await storage.copyFileFromId(asset.id, `${blog}/${name}`);
+                            files.set(name, asset.id);
                         }
                     }
                 }
                 const storageId = await storage.getDirectoryId(directory);
+                await proveLocalDag(app, storageId);
+                await verifyComposition(storage.node, storageId, entries, composition.feedPath, files, publicDirStorageId);
                 await provePin(storage, storageId, true);
                 await assertHeld();
                 const group = await app.ms.group.getLocalGroup(userId, entityId);
@@ -1035,6 +1043,7 @@ export async function getModule(app: IGeesomeApp, models) {
             if (faviconId) {
                 await app.ms.storage.copyFileFromId(faviconId, `${siteStorageDir}/favicon.ico`);
             }
+            return faviconId;
         }
 
         async generateContentListSite(userId, renderArgs: IStaticSiteRenderArgs, options: any = {}, queue = null): Promise<{storageId, staticSiteId}> {
@@ -1112,8 +1121,7 @@ export async function getModule(app: IGeesomeApp, models) {
             if (options.composition) {
                 for (const content of contents) {
                     if (content.type !== 'text') {
-                        const extension = content.extension ? `.${content.extension}` : '';
-                        await app.ms.storage.copyFileFromId(content.storageId, `${siteStorageDir}/content/${content.storageId}${extension}`);
+                        await app.ms.storage.copyFileFromId(content.storageId, `${siteStorageDir}/${originalPath(content)}`);
                     }
                 }
             } else {
