@@ -1,6 +1,6 @@
 import type {IGeesomeApp} from '../../interface.js';
 import {ownerRoute} from './ownerSite.js';
-import {managedRoute, versionedMedia} from './editorRoutes.js';
+import {managedRoute, versionedMedia, versionedTheme} from './editorRoutes.js';
 import {publishedSite, validDomain} from './domains.js';
 
 // Anonymous public read only. The literal path selects a registry entry. No
@@ -48,10 +48,14 @@ export async function serveDomain(app: IGeesomeApp, req, res) {
         }
         const editorOrigin = publication.editorPublication && (independent || publication.managedOrigin);
         const sameOrigin = independent || editorOrigin;
-        const imageSha256 = editorOrigin && !active
-            ? versionedMedia.exec(path)?.[1] : undefined;
+        const verified = editorOrigin && !active;
+        const theme = verified ? versionedTheme.exec(path) : undefined;
+        // The existing digest field selects path-based MIME and Content-Digest.
+        // Never trust a digest from an owner upload or an arbitrary directory.
+        const imageSha256 = theme?.[1] || theme?.[2] || (verified ? versionedMedia.exec(path)?.[1] : undefined);
         const context = {publication: {storageId, options, imageSha256,
-            kind: imageSha256 ? 'independent-image' as const : sameOrigin && kind === 'page' ? 'independent-page' as const : kind}};
+            kind: theme?.[1] ? 'editor-style' as const : theme?.[2] ? 'editor-font' as const
+                : imageSha256 ? 'independent-image' as const : sameOrigin && kind === 'page' ? 'independent-page' as const : kind}};
         const dataPath = storageId + path + (directory ? '/' : '');
         if (req.stream.method === 'HEAD') {
             return await app.ms.content.getContentHead(req, res, dataPath, context);

@@ -37,9 +37,16 @@ export function proveLocalDag(app, cid: string, limits = {}) {
 
 type Link = {cid: string; size: number; type: string};
 
+// Kubo's client can keep cancellation listeners until a request signal aborts.
+// Give each RPC its own signal while preserving the proof deadline and fence.
+function offlineRead(options) {
+    options.signal.throwIfAborted();
+    return {...options, offline: true, signal: AbortSignal.any([options.signal])};
+}
+
 async function links(node, cid, options, details = false) {
     const entries = new Map<string, Link>();
-    for await (const entry of node.ls(normalizeStorageId(cid), {...options, offline: true, resolveType: details, size: details})) {
+    for await (const entry of node.ls(normalizeStorageId(cid), {...offlineRead(options), resolveType: details, size: details})) {
         if (!entry.name || entries.has(entry.name)) {
             throw Error('composed_invalid_link');
         }
@@ -60,7 +67,7 @@ export function readCompositionSource(node, cid, feedPath) {
         }
         const chunks = [];
         let size = 0;
-        for await (const chunk of node.cat(index, {...options, offline: true})) {
+        for await (const chunk of node.cat(index, offlineRead(options))) {
             size += chunk.length;
             if (size > 1024 * 1024) {
                 throw Error('incorrect_site_composition_index');
@@ -153,7 +160,7 @@ export function editorImportProof() {
                 }
                 const hash = createHash('sha256');
                 let size = 0;
-                for await (const chunk of node.cat(link.cid, {...options, offline: true})) {
+                for await (const chunk of node.cat(link.cid, offlineRead(options))) {
                     size += chunk.length;
                     if (size > expected.size) {
                         throw Error('composed_editor_asset_mismatch');
