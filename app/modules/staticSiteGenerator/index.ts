@@ -1,8 +1,9 @@
 import {feedDirectoryRoot, isPagePath} from './editorRoutes.js';
 import fs from 'fs';
 import {randomUUID} from 'node:crypto';
-import {contentPaths, publishedSite, verifyTree, provePin} from './contentListPublication.js';
-import {normalizeStorageId, sameCid} from '../../storageIdentity.js';
+import {col, Op, where} from 'sequelize';
+import {contentPaths, historicalContentList, publishedSite, verifyTree, provePin} from './contentListPublication.js';
+import {normalizeStorageId, sameCid, variants} from '../../storageIdentity.js';
 import {normalizeSitePresentation} from './site/presentation.js';
 import {SiteEditor} from './editor.js';
 import {SiteReplacements} from './replacements.js';
@@ -426,17 +427,18 @@ export async function getModule(app: IGeesomeApp, models) {
         }
 
         async getStaticSiteByStorageId(storageId: string): Promise<IStaticSite> {
-            const current = await models.StaticSite.findOne({where: {storageId}});
-            if (current) {
-                return current;
-            }
             let cid;
             try {
                 cid = normalizeStorageId(storageId);
             } catch {
-                return null;
+                return models.StaticSite.findOne({where: {storageId}});
             }
-            return publishedSite(models, cid);
+            // Only content lists accept alternate CID encodings. Prefer the exact site's policy.
+            const current = await models.StaticSite.findOne({
+                where: {[Op.or]: [{storageId}, {entityType: 'content-list', storageId: {[Op.in]: variants(cid)}}]},
+                order: [[where(col('storageId'), storageId), 'DESC']]
+            });
+            return current ?? historicalContentList(models, cid);
         }
 
         async contentListProof(userId, storageId, nonce) {

@@ -135,6 +135,10 @@ export async function publishedSite(models, storageId, owner = {}) {
     if (current) {
         return current;
     }
+    return historicalContentList(models, cid, owner);
+}
+
+export async function historicalContentList(models, cid, owner = {}) {
     const revisions = await models.Revision.findAll({where: {storageId: cid, retiredAt: null,
         ...(owner['userId'] ? {userId: owner['userId']} : {}), ...(owner['id'] ? {staticSiteId: owner['id']} : {})}});
     for (const revision of revisions) {
