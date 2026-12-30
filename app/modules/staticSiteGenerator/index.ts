@@ -265,12 +265,13 @@ export async function getModule(app: IGeesomeApp, models) {
         // Never replay an interrupted operation. The owner submits a new publication.
         async processPendingEditorPublication() {
             const waiting = await app.ms.database.sequelize.model('userOperationQueue').findOne({
-                attributes: ['userId', 'id'], order: [['id', 'ASC']],
+                attributes: ['id'],
                 where: {module: this.moduleName, isWaiting: true, asyncOperationId: null,
                     inputJson: {[Op.like]: '{"editorSiteId":%'}}
             });
             if (waiting) {
-                await this.processQueue({userId: waiting.userId, queueId: waiting.id});
+                // Drain the shared FIFO, including other jobs submitted while this worker holds the lock.
+                await this.processQueue();
             }
         }
 

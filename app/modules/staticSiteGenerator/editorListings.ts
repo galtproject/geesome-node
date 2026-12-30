@@ -2,7 +2,7 @@ import {createHash} from 'node:crypto';
 import type {EditorDocument} from './editorPages.js';
 
 // Keep existing small lists intact. Double hyphens cannot occur in a user slug.
-const listingSize = 100;
+export const listingSize = 100;
 
 export function editorListings(doc: EditorDocument, homeCards = true) {
     const groups = new Map<string, EditorDocument['pages']>();

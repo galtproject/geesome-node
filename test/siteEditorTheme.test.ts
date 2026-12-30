@@ -347,6 +347,7 @@ describe('managed page themes', () => {
         assert.equal(style, explicit.shells.stylesheet);
         const css = theme.files.get(style);
         assert.equal(style, 'style.' + digest(css) + '.css');
+        assert.ok(css.toString().includes('.pagination[role=navigation]'));
         const font = 'font.' + digest(Buffer.from(files['body.woff2'])) + '.woff2';
         assert.match(css.toString(), /data:font\/woff2;base64,/);
         assert(css.toString().includes('url("' + font + '")'));

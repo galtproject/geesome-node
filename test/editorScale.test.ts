@@ -22,6 +22,7 @@ describe('large editor publications', () => {
             actual.update(path).update(html);
             count++;
             if (path === 'index.html') {
+                assert.match(html, /<div class="pagination" role="navigation"/);
                 assert.match(html, /rel="next" href="index--2\/"/);
                 assert.match(html, /href="index--100\/">Last/);
                 assert.doesNotMatch(html, /item-100\//);

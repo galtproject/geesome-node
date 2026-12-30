@@ -193,12 +193,12 @@ function* generatePages(doc: EditorDocument, title: string, suffixes: Record<num
 	).join('');
 	for (const {file, items, section, first, previous, next, last, number, total} of listings) {
 		const heading = section?.title || title;
-		const pager = total > 1 ? '<nav class="pagination" aria-label="Pagination">'
+		const pager = total > 1 ? '<div class="pagination" role="navigation" aria-label="Pagination">'
 			+ (first ? `<a href="${first}">First</a> ` : '')
 			+ (previous ? `<a rel="prev" href="${previous}">Previous</a> ` : '')
 			+ `<span aria-current="page">${number} / ${total}</span>`
 			+ (next ? ` <a rel="next" href="${next}">Next</a>` : '')
-			+ (last ? ` <a href="${last}">Last</a>` : '') + '</nav>' : '';
+			+ (last ? ` <a href="${last}">Last</a>` : '') + '</div>' : '';
 		if (shells) {
 			yield* output(file, renderShellPage(shells, section ? 'section' : 'index', title, heading,
 				{navigation, cards: cards(items) + pager}, section?.slug, '', !!previews, file));

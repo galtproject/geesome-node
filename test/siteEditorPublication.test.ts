@@ -92,6 +92,23 @@ describe('managed site publication queue', function () {
         assert.equal((await site.reload()).storageId, 'original');
     });
 
+    it('drains ordinary renders submitted while a pending editor publication runs', async () => {
+        const job = await publish();
+        let other;
+        generator.generateEditorSite = async () => {
+            other = await operations.addUserOperationQueue(1, generator.moduleName, 5, {
+                renderArgs: {entityType: 'group', entityId: 9}, options: {}
+            });
+            return {storageId: 'published', staticSiteId: site.id};
+        };
+        generator.generateGroupSite = async () => 'second';
+        generator.processQueue = processQueue;
+        await generator.processPendingEditorPublication();
+        assert.equal((await read(job)).isWaiting, false);
+        assert.equal((await read(other)).isWaiting, false);
+        assert.equal(JSON.parse((await read(other)).asyncOperation.output).storageId, 'second');
+    });
+
     it('requires explicit retry after interruption and rechecks key access in the worker', async () => {
         const job = await publish();
         const operation = await operations.addAsyncOperation(1, {module: generator.moduleName});

@@ -1,4 +1,5 @@
 import {createHash} from 'node:crypto';
+import {listingSize} from './editorListings.js';
 import {editorLinks} from './editorLinks.js';
 import {editorSeo, checkIcon, maxSeoPages} from './editorSeo.js';
 import {pageAssets} from './editorAssets.js';
@@ -101,7 +102,8 @@ function sharedStylesheet(files: Map<string, Buffer>) {
         }
         return `url("${names.get(name)}")`;
     });
-    return add('style', Buffer.from(css), 'css');
+    const pager = '\n.pagination[role=navigation]{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:1rem;grid-column:1/-1;width:100%;padding-block:1rem}';
+    return add('style', Buffer.from(css + pager), 'css');
 }
 
 export async function loadEditorTheme(app: IGeesomeApp, userId: number, doc: EditorDocument, draft = false) {
@@ -162,7 +164,8 @@ export async function loadEditorTheme(app: IGeesomeApp, userId: number, doc: Edi
         }
         // Keep explicit page-specific font bundles, but never multiply a
         // site-wide inline stylesheet across thousands of pages.
-        if ((routes && options.inlineCss === false) || doc.pages.filter(page => page.include).length > 100) {
+        const large = doc.pages.filter(page => page.include).length > listingSize;
+        if ((routes && options.inlineCss === false) || large) {
             shells.stylesheet = sharedStylesheet(files);
         } else if (options.inlineCss) {
             shells.css = files.get('style.css').toString().replace(/\r\n?/g, '\n');
