@@ -541,6 +541,11 @@ describe('persisted image saving and local site retirement', function () {
             contents: [{id: source.id, view: 'attachment', isPrivate:false}, ...(compact ? [{id:oldLink.id,view:'attachment',isPrivate:true}] : [])], propertiesJson: JSON.stringify({membership: {sourceKey,
                 ...(!compact ? {pageUrl: `https://eraofwave.com/ipfs/${old.storageId}/#/`} : {}), title: 'Original', free: false}})});
         const service = app.ms.staticSiteGenerator.replacements;
+        if (mode === 'keep') {
+            await app.ms.staticSiteGenerator.generateContentListSite(user.id,
+                {entityType: 'content-list', entityIds: [source.id, source.id]},
+                {archive: true, site: {name: 'old_optimized_site_keep', title: 'Later'}});
+        }
         const receipt = await service.requestReplacement(user.id, {requestKey: randomUUID(), driver: imageDriver(), contentIds: [source.id],
             previousSiteStorageId: old.storageId, postId: post.id, deleteReplacedFiles: mode !== 'keep'});
         const admissions = await Promise.all(Array.from({length: 3}, () => resave(user.id, source.id)));
@@ -637,7 +642,7 @@ describe('persisted image saving and local site retirement', function () {
         }
         assert.ok(['complete', 'complete_with_retained'].includes(finished.status), JSON.stringify(finished));
         const revision = await service.models.Revision.findOne({where: {id: finished.result.revisionId}});
-        await assert.rejects(() => service.finishRevision(revision.workPath, replacement.storageId), {code: 'image_replacement_render_conflict'});
+        await assert.rejects(() => service.finishRevision(revision.workPath, replacement.storageId, {id: revision.staticSiteId, userId: user.id}, {replacementId: receipt.id}), {code: 'image_replacement_render_conflict'});
         assert.equal((await service.status(user.id, receipt.id)).status, finished.status, 'late renderer cannot undo finalization');
         if (mode !== 'remove') {
             assert.ok(await app.ms.archive.getArchive(old.storageId), 'old archive retained');
@@ -648,7 +653,8 @@ describe('persisted image saving and local site retirement', function () {
             } else {
                 assert.equal(finished.status, 'complete_with_retained');
                 const site = await app.ms.database.sequelize.model('staticSite').findByPk(old.staticSiteId);
-                assert.ok(await app.ms.storage.node.files.stat(`/${site.staticId}-site`));
+                const previous = await service.models.Revision.findOne({where: {staticSiteId: site.id, replacementId: null}});
+                assert.ok(await app.ms.storage.node.files.stat(previous.workPath));
             }
             if (mode === 'external') {
                 assert.equal((await service.replacement(user.id, receipt.id)).input.deleteReplacedFiles, true);
@@ -669,7 +675,7 @@ describe('persisted image saving and local site retirement', function () {
                 await reloaded.retryCleanup(user.id, receipt.id, null);
                 assert.equal((await reloaded.status(user.id, receipt.id)).status, 'complete_with_retained');
                 const fresh = await staticSiteModule(app, {StaticSite: app.ms.database.sequelize.model('staticSite'),
-                    Revision: service.models.Revision});
+                    Revision: service.models.Revision, Publication: service.models.Publication});
                 assert.ok(await fresh.getStaticSiteByStorageId(old.storageId));
                 assert.ok(await app.ms.storage.node.files.stat(finished.result.cleanup.retention.workPath));
                 const oldArchiveResponse = await fetch(`http://127.0.0.1:${process.env.PORT || 7771}/v1/archive/${old.storageId}`);
@@ -1346,7 +1352,7 @@ describe('persisted image saving and local site retirement', function () {
         }
     });
 
-    it('cleans failed revision attempts and leaves ordinary generation outside durable revision history', async () => {
+    it('cleans failed revision attempts and keeps separate revisions even for equal ordinary roots', async () => {
         const service = app.ms.staticSiteGenerator.replacements;
         const content = await app.ms.content.saveData(user.id, await sharp({create: {width: 20, height: 30,
             channels: 3, background: '#ccddee'}}).png().toBuffer(), 'revision.png', {driver: imageDriver(), waitForPin: true});
@@ -1354,7 +1360,20 @@ describe('persisted image saving and local site retirement', function () {
         const renderArgs = {entityType: 'content-list', entityIds: [content.id]};
         await app.ms.staticSiteGenerator.generateContentListSite(user.id, renderArgs, {site: {name: 'ordinary_revision_test', title: 'Ordinary revision'}});
         await app.ms.staticSiteGenerator.generateContentListSite(user.id, renderArgs, {site: {name: 'ordinary_revision_test', title: 'Ordinary revision'}});
-        assert.equal(await service.models.Revision.count(), before);
+        assert.equal(await service.models.Revision.count(), before + 2);
+        const render = async title => {
+            const receipt = await service.requestReplacement(user.id, {requestKey: randomUUID(), driver: imageDriver(), contentIds: [content.id]});
+            const options = {site: {name: 'ordinary_revision_test', title}, replacementId: receipt.id};
+            return app.ms.staticSiteGenerator.generateContentListSite(user.id, renderArgs, options);
+        };
+        const first = await render('First');
+        const second = await render('Second');
+        assert.equal(first.staticSiteId, second.staticSiteId);
+        assert.ok(!sameCid(first.storageId, second.storageId));
+        for (const result of [first, second]) {
+            assert.equal((await fetch(`http://127.0.0.1:${process.env.PORT || 7771}/ipfs/${result.storageId}/`)).status, 200);
+            await app.ms.storage.assertKuboRecursivePin(result.storageId);
+        }
         const receipt = await service.requestReplacement(user.id, {requestKey: randomUUID(), driver: imageDriver(), contentIds: [content.id]});
         let failedPath;
         await assert.rejects(() => service.withRender(user.id, receipt.id, {}, {}, async () => {

@@ -16,13 +16,13 @@ export class SiteReplacementJobs {
         const {requestKey, requestHash, input} = JSON.parse(queue.inputJson);
         const receipt = {requestKey, requestHash, input, ...JSON.parse(queue.asyncOperation.output),
             id: queue.id, userId: queue.userId, apiKeyId: queue.userApiKeyId,
-            update: async patch => {
+            update: async (patch, transaction = undefined) => {
                 const old = queue.asyncOperation.output;
                 const {status, result, error} = {...JSON.parse(old), ...structuredClone(patch)};
                 const output = JSON.stringify({status, result, error});
                 const complete = ['complete', 'complete_with_retained'].includes(status);
                 const changed = await checkpointOperation(this.app, queue, old, output, {
-                    isWaiting: !complete, finishedAt: complete ? new Date() : null, errorMessage: error || null});
+                    isWaiting: !complete, finishedAt: complete ? new Date() : null, errorMessage: error || null}, transaction);
                 if (!changed) {
                     problem('site_replacement_checkpoint_conflict');
                 }
