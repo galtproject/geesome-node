@@ -89,7 +89,11 @@ describe('managed page themes', () => {
             StaticSite:{findOne:async()=>({entityId:'5',title:'Test'})},
             EditorDraft:{findOne:async()=>({revision:2,document:doc})}
         }, {addRenderToQueueAndProcess:async()=>({id:42} as any)});
-        assert.deepEqual(await editor.publish(1,1,{revision:2}), {id:42});
+        const result = await editor.preparePublication(1, null, {
+            entityType: 'group', entityId: 5, editor: {siteId: 1, revision: 2}
+        }, {});
+        assert.equal(result.compositionSourceCid, storageId);
+        assert.equal(result.composition.directoryContentId, 20);
     });
 
     it('opts into article covers and linked tags without nesting links or dropping gallery images', async () => {

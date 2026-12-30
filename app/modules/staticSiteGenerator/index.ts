@@ -6,6 +6,7 @@ import {col, Op, where} from 'sequelize';
 import {contentPaths, historicalContentList, publishedSite, verifyTree, provePin} from './contentListPublication.js';
 import {normalizeStorageId, sameCid, variants} from '../../storageIdentity.js';
 import {normalizeSitePresentation} from './site/presentation.js';
+import {problem} from '../content/publicationInput.js';
 import {SiteEditor} from './editor.js';
 import {SiteReplacements} from './replacements.js';
 import {StaticSiteRenderRecovery} from './renderRecovery.js';
@@ -260,6 +261,52 @@ export async function getModule(app: IGeesomeApp, models) {
             }
         }
 
+        // A restart or a busy worker can leave an accepted job without an operation.
+        // Never replay an interrupted operation. The owner submits a new publication.
+        async processPendingEditorPublication() {
+            const waiting = await app.ms.database.sequelize.model('userOperationQueue').findOne({
+                attributes: ['userId', 'id'], order: [['id', 'ASC']],
+                where: {module: this.moduleName, isWaiting: true, asyncOperationId: null,
+                    inputJson: {[Op.like]: '{"editorSiteId":%'}}
+            });
+            if (waiting) {
+                await this.processQueue({userId: waiting.userId, queueId: waiting.id});
+            }
+        }
+
+        private async admitEditor(userId, userApiKeyId, renderArgs: IStaticSiteRenderArgs, options) {
+            const {siteId, revision} = renderArgs.editor;
+            const db = app.ms.database.sequelize;
+            return db.transaction(async transaction => {
+                const site = await models.StaticSite.findOne({where: {id: siteId, userId, entityType: 'group'},
+                    transaction, lock: transaction.LOCK.UPDATE});
+                if (!site || Number(site.entityId) !== renderArgs.entityId) {
+                    problem('site_editor_site_unavailable', 403);
+                }
+                const draft = await models.EditorDraft.findOne({where: {staticSiteId: siteId, userId},
+                    attributes: ['revision'], transaction});
+                if (draft?.revision !== revision) {
+                    problem('site_editor_revision_changed');
+                }
+                // The leading site ID lets us match only this site's small queue inputs
+                // without decoding unrelated jobs or matching a site ID prefix.
+                const input = {editorSiteId: siteId, renderArgs, options};
+                const active = await db.model('userOperationQueue').findOne({
+                    where: {module: this.moduleName, userId, isWaiting: true,
+                        inputJson: {[Op.like]: '{"editorSiteId":' + siteId + ',%'},
+                        [Op.or]: [{asyncOperationId: null}, {'$asyncOperation.inProcess$': true}]},
+                    include: [{association: 'asyncOperation', attributes: []}], transaction
+                });
+                if (active) {
+                    if (active.inputJson !== JSON.stringify(input) || active.userApiKeyId !== userApiKeyId) {
+                        problem('site_editor_publication_in_progress');
+                    }
+                    return active;
+                }
+                return app.ms.asyncOperation.addUserOperationQueue(userId, this.moduleName, userApiKeyId, input, {transaction});
+            });
+        }
+
         async addRenderToQueueAndProcess(userId: number, userApiKeyId: number, renderArgs: IStaticSiteRenderArgs, options: any) {
             // Auto actions can supply render arguments. Only SiteEditor may attest a directory.
             if (renderArgs.editor) {
@@ -281,6 +328,11 @@ export async function getModule(app: IGeesomeApp, models) {
                 }
             } else {
                 throw Error('unknown_type');
+            }
+            if (renderArgs.editor) {
+                const queue = await this.admitEditor(userId, userApiKeyId, renderArgs, options);
+                this.processQueue().catch(error => console.error('site_editor_worker_error', error));
+                return queue;
             }
             options = normalizeStaticSiteOptions(options);
             if (options.composition) {
@@ -382,7 +434,9 @@ export async function getModule(app: IGeesomeApp, models) {
 
                 options.asyncOperationId = asyncOperation.id;
                 const saved = await renderRecovery.prepare(waitingQueue, asyncOperation);
-                const generateSite = saved ? this.replaySite(userId, saved, renderArgs, options, waitingQueue) : options.composition
+                const generateSite = renderArgs.editor
+                    ? this.generateEditorSite(userId, userApiKeyId, renderArgs, options)
+                    : saved ? this.replaySite(userId, saved, renderArgs, options, waitingQueue) : options.composition
                     ? this.generateComposedGroupSite(userId, renderArgs, options)
                     : entityType === 'content-list'
                         ? this.generateContentListSite(userId, renderArgs, options, waitingQueue)
@@ -405,6 +459,9 @@ export async function getModule(app: IGeesomeApp, models) {
                 console.error('processQueue', e);
                 if (asyncOperation) {
                     await app.ms.asyncOperation.errorAsyncOperation(userId, asyncOperation.id, e.message);
+                    if (target && !recovery) {
+                        await app.ms.asyncOperation.closeUserOperationQueue(waitingQueue.id);
+                    }
                     if (recovery) {
                         await recovery.update({state: 'failed'});
                     }
@@ -935,12 +992,27 @@ export async function getModule(app: IGeesomeApp, models) {
             return source;
         }
 
+        private async generateEditorSite(userId, apiKeyId, renderArgs, options) {
+            const key = await this.editor.publicationKey(userId, apiKeyId);
+            return app.runWithApiKey(key, () => withStorageFence(app, 'shared', async assertHeld => {
+                if (typeof app.ms.storage.node?.files?.rm !== 'function') {
+                    throw Error('incorrect_site_composition_source');
+                }
+                const prepared = await this.editor.preparePublication(userId, apiKeyId, renderArgs, options);
+                const normalized = normalizeStaticSiteOptions({...prepared, asyncOperationId: options.asyncOperationId});
+                return this.publishComposedGroupSite(userId, renderArgs, normalized, assertHeld, apiKeyId);
+            }));
+        }
+
         async generateComposedGroupSite(userId: number, renderArgs: IStaticSiteRenderArgs, options: any) {
+            if (renderArgs.editor) {
+                throw Error('incorrect_site_composition_source');
+            }
             return withStorageFence(app, 'shared', assertHeld =>
                 this.publishComposedGroupSite(userId, renderArgs, options, assertHeld));
         }
 
-        private async publishComposedGroupSite(userId, renderArgs: IStaticSiteRenderArgs, options, assertHeld) {
+        private async publishComposedGroupSite(userId, renderArgs: IStaticSiteRenderArgs, options, assertHeld, apiKeyId = null) {
             const composition = normalizeSiteComposition(options.composition);
             const {entityType, entityId} = renderArgs;
             if (entityType !== 'group' || !await app.ms.group.isAdminInGroup(userId, entityId)
@@ -1010,7 +1082,8 @@ export async function getModule(app: IGeesomeApp, models) {
                     }
                     await assertHeld();
                     if (renderArgs.editor) {
-                        await this.editor.markPublished(userId, current, renderArgs.editor, composition.directoryContentId, transaction);
+                        await this.editor.markPublished(userId, current, renderArgs.editor, composition.directoryContentId,
+                            transaction, apiKeyId, Number(entityId));
                     }
                     await app.ms.staticId.bindToStaticIdByGroup(userId, entityId, storageId, current.staticId, transaction);
                     await current.update({storageId, lastEntityManifestStorageId: manifestStorageId, options: JSON.stringify(renderOptions)}, {transaction});
