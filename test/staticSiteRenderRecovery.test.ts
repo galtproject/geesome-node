@@ -8,6 +8,7 @@ import {getModule as operationsModule} from '../app/modules/asyncOperation/index
 import {getModule as siteModule, normalizeStaticSiteOptions} from '../app/modules/staticSiteGenerator/index.js';
 import {StaticSiteRenderRecovery} from '../app/modules/staticSiteGenerator/renderRecovery.js';
 import {SiteReplacements} from '../app/modules/staticSiteGenerator/replacements.js';
+import {promote, publishedSite} from '../app/modules/staticSiteGenerator/contentListPublication.js';
 import {digest} from '../app/storageIdentity.js';
 import {stopStorageFence} from '../app/storageLifecycle.js';
 
@@ -33,12 +34,28 @@ describe('static-site restart recovery with persisted receipts', function () {
     });
     beforeEach(() => {
         userId = Math.floor(Math.random() * 100000000) + 100000000;
+        app.ms.storage = {
+            addPin: async () => {},
+            assertKuboRecursivePin: async cid => assert.equal(cid, storageId),
+            node: {
+                pin: {ls() {}},
+                async *ls() {
+                    for (const name of ['clientData.js', 'index.html']) {
+                        yield {name, cid: storageId};
+                    }
+                },
+                async *cat() {
+                    yield Buffer.from('export default ' + JSON.stringify({contents: [{type: 'text', id: 1, storageId}]}));
+                }
+            }
+        };
         sources = [{id: 1, storageId, manifestStorageId: storageId}];
         app.ms.database.getUserContentListByIds = async (_userId, ids) => sources.filter(row => ids.includes(row.id));
     });
     afterEach(async () => {
         await models.RenderReceipt.destroy({where: {userId}});
         await models.RenderRecovery.destroy({where: {userId}});
+        await models.Publication.destroy({where: {userId}});
         await models.Revision.destroy({where: {userId}});
         await models.StaticSite.destroy({where: {userId}});
         await models.UserOperationQueue.destroy({where: {userId}});
@@ -62,6 +79,23 @@ describe('static-site restart recovery with persisted receipts', function () {
         await operations.closeUserOperationQueue(queue.id);
         return {queue: await operations.getUserOperationQueue(userId, queue.id), operation, replacement, options};
     }
+
+    it('rolls back after pin and rejects a competing stale promotion', async () => {
+        const site = await models.StaticSite.create({userId, entityType: 'content-list', storageId: null, options: '{}'});
+        const begin = async () => {
+            const id = randomUUID();
+            return models.Revision.create({id, userId, staticSiteId: site.id, workPath: '/ssg-revisions/' + id});
+        };
+        const first = await begin();
+        const second = await begin();
+        const run = (revision, check) => promote(app, models, site, revision, storageId, {}, check);
+        await assert.rejects(() => run(first, async () => {throw Error('interrupted');}), /interrupted/);
+        assert.equal(await publishedSite(models, storageId, {userId}), null);
+        assert.equal((await first.reload()).storageId, null);
+        await run(second, async () => {});
+        await assert.rejects(() => run(first, async () => {}), {code: 'static_site_changed'});
+        assert.equal(await models.Publication.count({where: {userId}}), 1);
+    });
 
     it('recovers a closed interrupted queue exactly once under concurrent calls and preserves the original receipt', async () => {
         const {queue, operation} = await interrupted();
@@ -160,10 +194,10 @@ describe('static-site restart recovery with persisted receipts', function () {
         normalized.archiveApiBase = '/api/v1';
         const renderArgs = {entityType: 'content-list', entityIds: [1]};
         const revisionId = randomUUID();
-        const site = await models.StaticSite.create({userId, name: options.site.name});
+        const site = await models.StaticSite.create({userId, name: options.site.name, entityType: 'content-list'});
         await models.Revision.create({id: revisionId, userId, staticSiteId: site.id, replacementId: replacement.id,
             workPath: '/ssg-revisions/' + revisionId, storageId});
-        await replacement.update({result: {renderHash: digest({renderArgs, options: normalized}), renderRevisionId: revisionId}});
+        await replacement.update({result: {renderHash: digest({renderArgs, options: normalized}), renderRevisionId: revisionId, images: [{content: {id: 1, storageId}}]}});
         const run = generator.generateContentListSiteRevision;
         generator.generateContentListSiteRevision = async () => {throw Error('must adopt saved output');};
         try {
@@ -227,7 +261,8 @@ describe('static-site restart recovery with persisted receipts', function () {
         const accepted = await recovery.recover(userId, queue.id, operation.id);
         const render = generator.generateContentListSite;
         let renders = 0;
-        generator.generateContentListSite = async () => {renders++; return {storageId, staticSiteId: 20};};
+        const site = await models.StaticSite.create({userId, storageId, entityType: 'content-list'});
+        generator.generateContentListSite = async () => {renders++; return {storageId, staticSiteId: site.id};};
         app.ms.archive = {requestArchive: async () => {}};
         try {
             await generator.processPendingRenderRecoveries();

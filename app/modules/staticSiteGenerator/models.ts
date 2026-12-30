@@ -77,6 +77,15 @@ export default async function (sequelize: Sequelize) {
     }, {indexes: [{fields: ['storageId']}, {fields: ['workPath'], unique: true}, {fields: ['replacementId']}]});
     await Revision.sync({});
 
+    const Publication = sequelize.define('staticSitePublication', {
+        revisionId: {type: DataTypes.UUID, primaryKey: true},
+        staticSiteId: {type: DataTypes.INTEGER, allowNull: false},
+        userId: {type: DataTypes.INTEGER, allowNull: false},
+        storageId: {type: DataTypes.STRING(100), allowNull: false},
+        options: {type: DataTypes.TEXT, allowNull: false},
+    });
+    await Publication.sync({});
+
     const RenderRecovery = sequelize.define('staticSiteRenderRecovery', {
         queueId: {type: DataTypes.INTEGER, allowNull: false},
         userId: {type: DataTypes.INTEGER, allowNull: false},
@@ -105,7 +114,7 @@ export default async function (sequelize: Sequelize) {
         EditorDraft,
         RenderReceipt,
         RenderRecovery,
-        Revision,
+        Revision, Publication,
 		StaticSite: await StaticSite.sync({})
 	};
 };
