@@ -910,6 +910,11 @@ export async function getModule(app: IGeesomeApp, models) {
         }
 
         async generateComposedGroupSite(userId: number, renderArgs: IStaticSiteRenderArgs, options: any) {
+            return withStorageFence(app, 'shared', assertHeld =>
+                this.publishComposedGroupSite(userId, renderArgs, options, assertHeld));
+        }
+
+        private async publishComposedGroupSite(userId, renderArgs: IStaticSiteRenderArgs, options, assertHeld) {
             const composition = normalizeSiteComposition(options.composition);
             const {entityType, entityId} = renderArgs;
             if (entityType !== 'group' || !await app.ms.group.isAdminInGroup(userId, entityId)
@@ -935,8 +940,8 @@ export async function getModule(app: IGeesomeApp, models) {
             const slot = composition.latestPosts && findPostsSlot(html);
             const directory = `/ssg-composed-${randomUUID()}`;
             const blog = `${directory}/${composition.feedPath}`;
-            await storage.copyFileFromId(source.storageId, directory);
             try {
+                await storage.copyFileFromId(source.storageId, directory);
                 const {staticSite, renderData, manifestStorageId, renderPostCount} =
                     await this.prepareGroupSiteRenderContext(userId, entityType, entityId, options, blog);
                 if (!renderArgs.editor) {
@@ -968,7 +973,8 @@ export async function getModule(app: IGeesomeApp, models) {
                     }
                 }
                 const storageId = await storage.getDirectoryId(directory);
-                await storage.addPin(storageId);
+                await provePin(storage, storageId, true);
+                await assertHeld();
                 const group = await app.ms.group.getLocalGroup(userId, entityId);
                 if (group.isPublic !== true || group.isEncrypted || group.isRemote) {
                     throw new Error('incorrect_site_composition_group');
@@ -979,11 +985,13 @@ export async function getModule(app: IGeesomeApp, models) {
                         || current.options !== staticSite.options) {
                         throw new Error('site_composition_publication_changed');
                     }
+                    await assertHeld();
                     if (renderArgs.editor) {
                         await this.editor.markPublished(userId, current, renderArgs.editor, composition.directoryContentId, transaction);
                     }
                     await app.ms.staticId.bindToStaticIdByGroup(userId, entityId, storageId, current.staticId, transaction);
                     await current.update({storageId, lastEntityManifestStorageId: manifestStorageId, options: JSON.stringify(renderOptions)}, {transaction});
+                    await assertHeld();
                 });
                 await app.ms.staticId.compactStaticIdHistory({staticId: staticSite.staticId}).catch(error => log('static ID history compaction failed', error));
                 return {storageId, staticSiteId: staticSite.id};
