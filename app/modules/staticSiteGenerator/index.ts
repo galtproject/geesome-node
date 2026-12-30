@@ -189,6 +189,17 @@ function getNonNegativeCount(value) {
     return Math.max(0, Math.floor(count));
 }
 
+function composedPageOptions(renderData, options, root: string) {
+    renderData.blogRoot = root;
+    renderData.relativeRoot = root;
+    if (options.site.avatarStorageId) {
+        const site = {...options.site, avatarUrl: root + 'favicon.ico'};
+        renderData.options.site = site;
+        return {...options, site};
+    }
+    return options;
+}
+
 function getGroupSitePostsCount(group) {
     const availablePostsCount = getNonNegativeCount(group?.availablePostsCount);
     if (availablePostsCount !== null) {
@@ -654,7 +665,9 @@ export async function getModule(app: IGeesomeApp, models) {
             }
             const normalized = normalizeStaticSiteOptions(merged);
             normalized.archiveApiBase = normalized.archive ? '/api/v1' : undefined;
-            if (!normalized.site.avatarUrl && normalized.site.avatarStorageId) {
+            if (normalized.composition && normalized.site.avatarStorageId) {
+                delete normalized.site.avatarUrl;
+            } else if (!normalized.site.avatarUrl && normalized.site.avatarStorageId) {
                 normalized.site.avatarUrl = options.baseStorageUri + normalized.site.avatarStorageId;
             }
             return normalized;
@@ -743,8 +756,7 @@ export async function getModule(app: IGeesomeApp, models) {
                 const page = pageIndex + 1;
                 const outputPath = pageIndex === 0 ? '' : `/${page}`;
                 renderData.currentPage = page;
-                renderData.blogRoot = pageIndex === 0 ? './' : '../';
-                renderData.relativeRoot = renderData.blogRoot;
+                renderOptions = composedPageOptions(renderData, renderOptions, pageIndex === 0 ? './' : '../');
                 const route = pageIndex === 0 ? '/' : `/page/${page}`;
                 return this.renderAndSave(renderPage, renderOptions, siteStorageDir, outputPath, pageIndex === 0 ? 'main' : 'page', null, route);
             }
@@ -758,8 +770,7 @@ export async function getModule(app: IGeesomeApp, models) {
             renderData.currentPosts = [];
             renderData.currentPost = postObject;
             if (renderOptions.composition) {
-                renderData.blogRoot = '../../';
-                renderData.relativeRoot = renderData.blogRoot;
+                renderOptions = composedPageOptions(renderData, renderOptions, '../../');
             }
             return this.renderAndSave(renderPage, renderOptions, siteStorageDir, `/post/${postObject.id}`, 'post', postObject);
         }
@@ -1291,7 +1302,9 @@ export async function getModule(app: IGeesomeApp, models) {
             const {entityType, entityId, name} = staticSiteInfo;
             if (entityType === 'group' && updateData.options !== undefined) {
                 const options = JSON.parse(updateData.options);
-                const composition = await this.publishedComposition(staticSiteInfo, options.composition);
+                // Editing metadata alone cannot turn the published DAG into a legacy MFS site.
+                const composition = await this.publishedComposition(staticSiteInfo, options.composition)
+                    || (staticSiteInfo.storageId && !options.composition && parseStoredStaticSiteOptions(staticSiteInfo).composition);
                 if (composition) {
                     updateData.options = JSON.stringify({...options, composition});
                 }

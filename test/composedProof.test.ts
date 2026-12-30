@@ -99,3 +99,30 @@ describe('composed publication proof', () => {
         await assert.rejects(proof.verify(node, root), /asset_missing/);
     });
 });
+
+describe('editor import integrity', () => {
+    it('rejects empty indexes, same-size raw substitutions and incomplete or corrupt UnixFS streams', async () => {
+        const {CID} = await import('multiformats/cid');
+        const {sha256} = await import('multiformats/hashes/sha2');
+        let cid = CID.createV1(0x55, await sha256.digest(Buffer.from('bad'))).toString();
+        let data = '';
+        const node = {
+            async *ls() { yield {name: 'index.html', cid, type: 'file', size: 3}; },
+            async *cat(_id, options) {
+                assert.equal(options.offline, true);
+                yield Buffer.from(data);
+            }
+        };
+        await assert.rejects(readCompositionSource(node, root, 'blog'), /incorrect_site_composition_index/);
+        const proof = editorImportProof();
+        proof.expect('index.html', 'abc', feed);
+        data = 'abc';
+        await assert.rejects(proof.verify(node, root), /asset_mismatch/);
+        cid = file;
+        for (data of ['ab', 'xyz', 'abcd']) {
+            await assert.rejects(proof.verify(node, root), /asset_mismatch/);
+        }
+        data = 'abc';
+        await proof.verify(node, root);
+    });
+});

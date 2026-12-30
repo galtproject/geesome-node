@@ -61,14 +61,14 @@ describe('resumed site retirement', () => {
                 return [{id: 101, storageId: root, options}];
             }
             return Array.from({length: query.limit}, (_, i) => ({id: i + 1, storageId: i ? 'ignored' : cid,
-                options: i ? '{}' : failure === 'options' ? '{' : options}));
+                options: i ? ['', 'null', '{}', '[]'][i % 4] : failure === 'options' ? 'PRIVATE_SENTINEL' : options}));
         }}}, app: {ms: {
             storage: {node, assertKuboRecursivePin: async (id, opts) => {
                 calls.push('pin');
                 assert.equal(id, root);
                 assert.ok(opts.signal);
                 if (failure === 'pin') {
-                    throw Error('missing recursive pin');
+                    throw Error('missing recursive pin PRIVATE_SENTINEL');
                 }
             }},
             database: {getStorageObjectDeleteSafety: async () => ({blockers: []}),
@@ -80,11 +80,16 @@ describe('resumed site retirement', () => {
             }
         });
         try {
-            await assert.rejects(run(), SyntaxError);
+            const blocked = () => assert.rejects(run(), (error: any) => {
+                assert.equal(error.code, 'composed_site_gc_check_failed');
+                assert.doesNotMatch(cleanupFailure(row, error).error, /PRIVATE_SENTINEL/);
+                return true;
+            });
+            await blocked();
             failure = 'pin';
-            await assert.rejects(run(), /missing recursive pin/);
+            await blocked();
             failure = 'child';
-            await assert.rejects(run(), /composed_dag_unavailable/);
+            await blocked();
             assert.deepEqual(calls, ['pin', 'pin', 'dag']);
             assert.equal(row.result.cleanup.gc, undefined);
             await row.update(cleanupFailure(row, Error('composed_dag_unavailable')));

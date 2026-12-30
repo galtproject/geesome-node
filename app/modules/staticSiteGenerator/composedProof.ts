@@ -67,6 +67,9 @@ export function readCompositionSource(node, cid, feedPath) {
             }
             chunks.push(chunk);
         }
+        if (!size) {
+            throw Error('incorrect_site_composition_index');
+        }
         return {entries, html: Buffer.concat(chunks).toString('utf8')};
     });
 }

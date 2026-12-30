@@ -247,8 +247,8 @@ async function checkComposedRoots(service, assertHeld) {
             });
             signal.throwIfAborted();
             for (const site of sites) {
-                const options = JSON.parse(site.options ?? '{}');
-                if (!options || typeof options !== 'object' || Array.isArray(options)) {
+                const options = JSON.parse(site.options || '{}') ?? {};
+                if (typeof options !== 'object') {
                     throw Error('composed_site_options_invalid');
                 }
                 if (options.composition == null) {
@@ -299,7 +299,13 @@ export async function collectRetiredBlocks(service, rows, assertHeld) {
         }
         return;
     }
-    await checkComposedRoots(service, assertHeld);
+    // Cleanup errors are visible to the replacement owner. A global check
+    // must not expose another site's options, CIDs or transport details.
+    try {
+        await checkComposedRoots(service, assertHeld);
+    } catch {
+        problem('composed_site_gc_check_failed');
+    }
     await assertHeld();
     let collectedBlocks = 0;
     const {before, after} = await storageRpc('gc', {}, async options => {
