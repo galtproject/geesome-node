@@ -427,6 +427,8 @@ describe("staticSiteGenerator", function () {
         try {
             storage.copyFileFromId = (id, path) => path.includes('/content/2_') ? undefined : copy.call(storage, id, path);
             await assert.rejects(() => render('Incomplete'), {code: 'static_site_asset_mismatch'});
+            storage.copyFileFromId = (id, path) => path.endsWith('/public/client.js') ? undefined : copy.call(storage, id, path);
+            await assert.rejects(() => render('Missing script'), {code: 'static_site_asset_mismatch'});
             storage.copyFileFromId = copy;
             storage.assertKuboRecursivePin = async cid => {
                 if (typeof cid === 'string' && normalizeStorageId(cid) !== normalizeStorageId(legacy.storageId)) {
@@ -446,6 +448,7 @@ describe("staticSiteGenerator", function () {
         const cid = normalizeStorageId(first.storageId);
         await revisions.create({id: scratchId, userId: testUser.id, staticSiteId, storageId: cid,
             workPath: '/ssg-revisions/' + scratchId});
+        await staticSiteGenerator.updateStaticSiteInfo(testUser.id, staticSiteId, {options: {allowSearchIndexing: false}});
         const second = await render('Second');
         assert.equal(second.staticSiteId, staticSiteId);
         assert.notEqual(first.storageId, second.storageId);
@@ -455,7 +458,7 @@ describe("staticSiteGenerator", function () {
         for (const root of [legacy.storageId, first.storageId, second.storageId]) {
             const response = await fetch(origin + '/ipfs/' + root + '/');
             assert.equal(response.status, 200);
-            assert.equal(response.headers.has('x-robots-tag'), root === legacy.storageId);
+            assert.equal(response.headers.has('x-robots-tag'), root !== second.storageId);
             await response.arrayBuffer();
             const check = await fetch(origin + '/v1/render/static-site-generator/content-list-proof', {
                 method: 'POST', headers: {authorization: 'Bearer ' + token, 'content-type': 'application/json'},

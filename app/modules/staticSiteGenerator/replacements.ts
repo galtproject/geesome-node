@@ -98,6 +98,9 @@ export class SiteReplacements {
                 const archive = await this.app.ms.archive.getArchive(request.previousSiteStorageId);
                 const paths = (await this.models.Revision.findAll({where: {userId, staticSiteId: site.id, storageId: request.previousSiteStorageId, retiredAt: null}}))
                     .map(row => ({path: row.workPath, cid: request.previousSiteStorageId}));
+                if (request.deleteReplacedFiles && paths.some(item => item.path.startsWith('/ssg-retained/'))) {
+                    problem('image_replacement_external_retention_active');
+                }
                 if (!paths.length) {
                     paths.push({path: `/${site.staticId}-site`, cid: request.previousSiteStorageId});
                 }

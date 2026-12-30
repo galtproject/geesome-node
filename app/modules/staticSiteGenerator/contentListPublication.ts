@@ -73,7 +73,9 @@ export async function verifyTree(storage, cid, expected?, files = {}) {
         };
         const top = await links(root);
         for (const [name, id] of Object.entries(files)) {
-            if (!sameCid(top.get(name), id)) {
+            const actual = name === 'public/client.js' && top.has('public')
+                ? (await links(top.get('public'))).get('client.js') : top.get(name);
+            if (!sameCid(actual, id)) {
                 problem('static_site_asset_mismatch');
             }
         }
@@ -172,9 +174,15 @@ export async function promote(app, models, site, revision, storageId, options, a
             const old = normalizeStorageId(locked.storageId);
             const identity = {userId: site.userId, staticSiteId: site.id, storageId: old};
             const records = await models.Publication.findAll({where: identity, transaction});
-            const previous = await models.Revision.findOne({where: {...identity, retiredAt: null,
+            const previous = await models.Revision.findAll({where: {...identity, retiredAt: null,
                 id: {[Op.in]: records.map(record => record.revisionId)}}, transaction});
-            if (!previous) {
+            if (previous.length) {
+                // Capture the last live policy after owner edits. Multiple registered
+                // renders of these bytes must never relax a prior indexing restriction.
+                const options = previous.length === 1 ? locked.options : '{}';
+                await models.Publication.update({options: options || '{}'}, {where: {...identity,
+                    revisionId: {[Op.in]: previous.map(row => row.id)}}, transaction});
+            } else {
                 // A legacy current pointer proves only the live root, never a scratch revision.
                 const legacy = await models.Revision.create({...identity, id: randomUUID(),
                     workPath: '/' + locked.staticId + '-site'}, {transaction});

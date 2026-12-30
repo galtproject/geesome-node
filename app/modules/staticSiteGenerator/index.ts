@@ -1072,7 +1072,8 @@ export async function getModule(app: IGeesomeApp, models) {
             log('renderAndSave done');
             const storageId = await app.ms.storage.getDirectoryId(siteStorageDir);
             await verifyTree(app.ms.storage, storageId, renderData.contents,
-                {'clientData.js': clientDataStorageId, 'index.html': indexId, 'style.css': cssStorageId});
+                {'clientData.js': clientDataStorageId, 'index.html': indexId, 'style.css': cssStorageId,
+                    'public/client.js': clientScriptStorageId});
             const checkpoint = queue ? transaction => renderRecovery.checkpoint(queue, {id: options.asyncOperationId},
                 {storageId, staticSiteId: staticSite.id}, transaction) : null;
             await this['replacements'].finishRevision(siteStorageDir, storageId, staticSite, options, false, checkpoint);

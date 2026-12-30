@@ -597,6 +597,9 @@ describe('persisted image saving and local site retirement', function () {
             await sequelize.model('staticSite').update({storageId: replacement.storageId}, {where: {id: old.staticSiteId}});
             assert.ok(sameCid((await app.ms.staticSiteGenerator.getStaticSiteByStorageId(old.storageId)).storageId, old.storageId),
                 'old public root is retained before the recovery render can switch a binding');
+            await assert.rejects(() => service.requestReplacement(user.id, {requestKey: randomUUID(),
+                driver: imageDriver(), contentIds: [source.id], previousSiteStorageId: old.storageId,
+                postId: post.id, deleteReplacedFiles: true}), {code: 'image_replacement_external_retention_active'});
             const publicPage = await fetch(`http://127.0.0.1:${process.env.PORT || 7771}/ipfs/${old.storageId}/index.html`,
                 {signal: AbortSignal.timeout(5000)});
             assert.equal(publicPage.status, 200);
