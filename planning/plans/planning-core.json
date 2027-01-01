@@ -61,7 +61,7 @@
           ],
           "text": "Implement and document: Restore stable TODO slices without losing content or deferred work",
           "check": "Check all 16 IDs and contexts with the real parser and reject malformed input. Compare the TODO diff against dev.",
-          "done": false
+          "done": true
         },
         {
           "refs": [
@@ -69,7 +69,7 @@
           ],
           "text": "Implement and document: Provide root CLI scripts with an isolated SHA-pinned App Master and Yarn lock outside the Docker image",
           "check": "Install with Yarn Classic frozen and scripts disabled, validate, search and run ready without application dependencies.",
-          "done": false
+          "done": true
         },
         {
           "refs": [
@@ -77,7 +77,7 @@
           ],
           "text": "Implement and document: Seed a small dependency graph for bootstrap and subsequent backlog reconciliation",
           "check": "Check unique plan links and blocking before landing, test cycles and verify next against a local report ref.",
-          "done": false
+          "done": true
         },
         {
           "refs": [
@@ -85,7 +85,7 @@
           ],
           "text": "Implement and document: Check Git evidence in a dedicated read-only dev workflow",
           "check": "Inspect full history and actual PR head configuration, reject stale evidence and verify plan done on a clean report.",
-          "done": false
+          "done": true
         },
         {
           "refs": [
@@ -93,7 +93,7 @@
           ],
           "text": "Implement and document: Define sources of truth and the independent review and merge process",
           "check": "Check instructions, migration boundaries, commands and references against the implementation.",
-          "done": false
+          "done": true
         }
       ]
     },
@@ -108,7 +108,7 @@
           ],
           "text": "Exercise: Restore stable TODO slices without losing content or deferred work",
           "check": "Check all 16 IDs and contexts with the real parser and reject malformed input. Compare the TODO diff against dev.",
-          "done": false
+          "done": true
         },
         {
           "refs": [
@@ -116,7 +116,7 @@
           ],
           "text": "Exercise: Provide root CLI scripts with an isolated SHA-pinned App Master and Yarn lock outside the Docker image",
           "check": "Install with Yarn Classic frozen and scripts disabled, validate, search and run ready without application dependencies.",
-          "done": false
+          "done": true
         },
         {
           "refs": [
@@ -124,7 +124,7 @@
           ],
           "text": "Exercise: Seed a small dependency graph for bootstrap and subsequent backlog reconciliation",
           "check": "Check unique plan links and blocking before landing, test cycles and verify next against a local report ref.",
-          "done": false
+          "done": true
         },
         {
           "refs": [
@@ -132,7 +132,7 @@
           ],
           "text": "Exercise: Check Git evidence in a dedicated read-only dev workflow",
           "check": "Inspect full history and actual PR head configuration, reject stale evidence and verify plan done on a clean report.",
-          "done": false
+          "done": true
         },
         {
           "refs": [
@@ -140,7 +140,7 @@
           ],
           "text": "Exercise: Define sources of truth and the independent review and merge process",
           "check": "Check instructions, migration boundaries, commands and references against the implementation.",
-          "done": false
+          "done": true
         }
       ]
     },
@@ -155,7 +155,7 @@
           ],
           "text": "Independently verify: Restore stable TODO slices without losing content or deferred work",
           "check": "Check all 16 IDs and contexts with the real parser and reject malformed input. Compare the TODO diff against dev.",
-          "done": false
+          "done": true
         },
         {
           "refs": [
@@ -163,7 +163,7 @@
           ],
           "text": "Independently verify: Provide root CLI scripts with an isolated SHA-pinned App Master and Yarn lock outside the Docker image",
           "check": "Install with Yarn Classic frozen and scripts disabled, validate, search and run ready without application dependencies.",
-          "done": false
+          "done": true
         },
         {
           "refs": [
@@ -171,7 +171,7 @@
           ],
           "text": "Independently verify: Seed a small dependency graph for bootstrap and subsequent backlog reconciliation",
           "check": "Check unique plan links and blocking before landing, test cycles and verify next against a local report ref.",
-          "done": false
+          "done": true
         },
         {
           "refs": [
@@ -179,7 +179,7 @@
           ],
           "text": "Independently verify: Check Git evidence in a dedicated read-only dev workflow",
           "check": "Inspect full history and actual PR head configuration, reject stale evidence and verify plan done on a clean report.",
-          "done": false
+          "done": true
         },
         {
           "refs": [
@@ -187,7 +187,7 @@
           ],
           "text": "Independently verify: Define sources of truth and the independent review and merge process",
           "check": "Check instructions, migration boundaries, commands and references against the implementation.",
-          "done": false
+          "done": true
         }
       ]
     }
@@ -268,5 +268,16 @@
       "Keep optional Docker sites and product changes out of this PR."
     ]
   },
-  "postReview": null
+  "postReview": {
+    "plan": "fbcd5119a3a1aa333f513eb96278a3df3cdf6ccb",
+    "commit": "2ab9eeda61afc02582735d087c2eda88fe9a8d0b",
+    "verdict": "approved",
+    "evidence": {
+      "R1": "The original parser failed at line 41. All 16 contexts passed and removing the inserted boundary restored the exact original bytes. The malformed input test reproduced the failure.",
+      "R2": "Node 22.21.1 and Yarn 1.22.22 installed the pinned archive with an empty cache, frozen lock and scripts disabled. Root CLI new, ready and search worked without app dependencies. Docker excludes planning.",
+      "R3": "All five planning tests passed including cycle and duplicate link rejection. With origin/dev at 4d0ae459 only planning-core appeared in next and parallel. The audit was blocked by planning-core.",
+      "R4": "Independent review confirmed the full checkout and PR head selection. Missing refs, incomplete IMPL, stale reports and reviewed-only push status were rejected. The status tests accepted reviewed PR and landed push cases. Final report and hosted checks follow this commit.",
+      "R5": "Independent review matched all 12 paths to the approved map. Local Markdown links resolved, existing scripts and historical plans were unchanged. The guide documents review, ownership, migration and rollback."
+    }
+  }
 }
