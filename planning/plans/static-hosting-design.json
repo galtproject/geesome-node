@@ -1,43 +1,35 @@
 {
   "title": "Design universal static IPFS hosting for independent sites",
   "source": "https://github.com/galtproject/geesome-node/issues/1825 and docs/plans/universal-static-hosting.md",
-  "scope": "Document and schedule an independent directory mode for Docker sites. No product implementation, deployment, DNS edits, external repository changes or owner approval.",
+  "scope": "Renew the whole proposal in #1826 from dev, including previous design commits and new planning tooling. Preserve the earlier report in Git. No product implementation, external edits, publication, DNS or owner decisions.",
   "stages": [
     {
       "kind": "requirements",
       "owner": "Coordinator",
-      "orchestration": "Compare the request with current behavior. Agree on acceptance criteria. Assign an independent review using the pre-implementation review guide. Show the approved file map and commit it in preReview before coding.",
+      "orchestration": "Review both the cumulative PR and the new map independently before committing isolated approval.",
       "tasks": [
         {
           "refs": [
             "R1"
           ],
-          "text": "Separate design delivery and future implementation in the roadmap without changing the #1823 map or the 32 tasks.",
-          "check": "Compare exact existing entries to 26d2d6fc, check the design depends on landed audit and only its landing unlocks an unplanned P2 implementation.",
+          "text": "Preserve the audited roadmap and existing modes while splitting #1825 into a design, P2 epic and six dependent slices.",
+          "check": "Compare all 32 transfers, both landed plans and 16 sections with dev. Check cross-repo gates and no execution after simulated landing.",
           "done": true
         },
         {
           "refs": [
             "R2"
           ],
-          "text": "Trace sites, managed, owner, storage and DNSLink boundaries to actual code and the AI Hysteria publication contract.",
-          "check": "Check references, exact domains, no group/feed, one shared listener and no per-release DNS or owner approval in the proposed mode.",
+          "text": "Capture the proposed independent directory contract beside its owners. Preserve all prior acceptance cases, failure handling and unresolved choices.",
+          "check": "Review the full proposal against earlier IMPL 919e798d, source anchors and issue. Resolve task context, decision impact and unplanned search. No approval or runtime changes.",
           "done": true
         },
         {
           "refs": [
             "R3"
           ],
-          "text": "Specify enrollment, scoped automation, admission, transactional switching, pin safety, isolation and recovery with observable failure cases.",
-          "check": "Obtain independent critical review of the proposal itself, correct findings and request repeat review. Check concurrent, stale, revoked, invalid and cached scenarios.",
-          "done": true
-        },
-        {
-          "refs": [
-            "R4"
-          ],
-          "text": "Define proposed API and SDK boundaries, phased PRs, owners, acceptance, launch gates and open decisions.",
-          "check": "Check actionable sequence, verification matrix and rollback. Run planning tests, history, done and compare selection before and after simulated landing.",
+          "text": "Use the pinned isolated planning tools for review, selection, whole-PR coverage and CI.",
+          "check": "Clean frozen install, validation, negative product-only fixture, independent diff review, planning tests, history and done on a clean report.",
           "done": true
         }
       ]
@@ -45,174 +37,164 @@
     {
       "kind": "implementation",
       "owner": "Coordinator",
-      "orchestration": "After isolated PLAN one editor owns all mapped paths. Research consumer and node contracts independently, integrate the proposal and graph, then seek architectural review and separate post-review. Stop for changed scope or owner decisions.",
+      "orchestration": "One editor after approval. Pin tools first. Use one registry and shared stage IDs. Stop for scope changes.",
       "tasks": [
-        {
-          "refs": [
-            "R1"
-          ],
-          "text": "Document and verify: Separate design delivery and future implementation in the roadmap without changing the #1823 map or the 32 tasks.",
-          "check": "Compare exact existing entries to 26d2d6fc, check the design depends on landed audit and only its landing unlocks an unplanned P2 implementation.",
-          "done": true
-        },
-        {
-          "refs": [
-            "R2"
-          ],
-          "text": "Document and verify: Trace sites, managed, owner, storage and DNSLink boundaries to actual code and the AI Hysteria publication contract.",
-          "check": "Check references, exact domains, no group/feed, one shared listener and no per-release DNS or owner approval in the proposed mode.",
-          "done": true
-        },
         {
           "refs": [
             "R3"
           ],
-          "text": "Document and verify: Specify enrollment, scoped automation, admission, transactional switching, pin safety, isolation and recovery with observable failure cases.",
-          "check": "Obtain independent critical review of the proposal itself, correct findings and request repeat review. Check concurrent, stale, revoked, invalid and cached scenarios.",
-          "done": true
+          "text": "Wire installed tooling, scripts, checks and agent workflow.",
+          "check": "Run frozen install and negative controls.",
+          "done": false
         },
         {
           "refs": [
-            "R4"
+            "R1",
+            "R2"
           ],
-          "text": "Document and verify: Define proposed API and SDK boundaries, phased PRs, owners, acceptance, launch gates and open decisions.",
-          "check": "Check actionable sequence, verification matrix and rollback. Run planning tests, history, done and compare selection before and after simulated landing.",
-          "done": true
+          "text": "Extract acceptance criteria and proposed decisions, link the epic and keep technical rationale in the design.",
+          "check": "Check stage prerequisites, external ownership and search results.",
+          "done": false
         }
       ]
     },
     {
       "kind": "verification",
       "owner": "Coordinator",
-      "orchestration": "Integrate the changes and verify the same revision against the requirements. Return failures to the implementer and rerun checks.",
+      "orchestration": "Run offline fixtures and compare with dev before requesting review. Repeat report checks after recording evidence.",
       "tasks": [
         {
           "refs": [
-            "R1"
-          ],
-          "text": "Exercise: Separate design delivery and future implementation in the roadmap without changing the #1823 map or the 32 tasks.",
-          "check": "Compare exact existing entries to 26d2d6fc, check the design depends on landed audit and only its landing unlocks an unplanned P2 implementation.",
-          "done": true
-        },
-        {
-          "refs": [
-            "R2"
-          ],
-          "text": "Exercise: Trace sites, managed, owner, storage and DNSLink boundaries to actual code and the AI Hysteria publication contract.",
-          "check": "Check references, exact domains, no group/feed, one shared listener and no per-release DNS or owner approval in the proposed mode.",
-          "done": true
-        },
-        {
-          "refs": [
+            "R1",
+            "R2",
             "R3"
           ],
-          "text": "Exercise: Specify enrollment, scoped automation, admission, transactional switching, pin safety, isolation and recovery with observable failure cases.",
-          "check": "Obtain independent critical review of the proposal itself, correct findings and request repeat review. Check concurrent, stale, revoked, invalid and cached scenarios.",
-          "done": true
-        },
-        {
-          "refs": [
-            "R4"
-          ],
-          "text": "Exercise: Define proposed API and SDK boundaries, phased PRs, owners, acceptance, launch gates and open decisions.",
-          "check": "Check actionable sequence, verification matrix and rollback. Run planning tests, history, done and compare selection before and after simulated landing.",
-          "done": true
+          "text": "Verify both diffs and the planning flow.",
+          "check": "Run all requirement checks and inspect scoped changes.",
+          "done": false
         }
       ]
     },
     {
       "kind": "review",
       "owner": "subagent",
-      "orchestration": "Give an independent reviewer the post-implementation review guide, the request, plan, and BASE, PLAN, and IMPL SHAs. Check the diff against the requirements and file map. Verify tests and safety. Record postReview and publish the report in the PR.",
+      "orchestration": "Independent review of both baselines through IMPL. Recheck corrections before recording the report.",
       "tasks": [
         {
           "refs": [
-            "R1"
-          ],
-          "text": "Independently verify: Separate design delivery and future implementation in the roadmap without changing the #1823 map or the 32 tasks.",
-          "check": "Compare exact existing entries to 26d2d6fc, check the design depends on landed audit and only its landing unlocks an unplanned P2 implementation.",
-          "done": true
-        },
-        {
-          "refs": [
-            "R2"
-          ],
-          "text": "Independently verify: Trace sites, managed, owner, storage and DNSLink boundaries to actual code and the AI Hysteria publication contract.",
-          "check": "Check references, exact domains, no group/feed, one shared listener and no per-release DNS or owner approval in the proposed mode.",
-          "done": true
-        },
-        {
-          "refs": [
+            "R1",
+            "R2",
             "R3"
           ],
-          "text": "Independently verify: Specify enrollment, scoped automation, admission, transactional switching, pin safety, isolation and recovery with observable failure cases.",
-          "check": "Obtain independent critical review of the proposal itself, correct findings and request repeat review. Check concurrent, stale, revoked, invalid and cached scenarios.",
-          "done": true
-        },
-        {
-          "refs": [
-            "R4"
-          ],
-          "text": "Independently verify: Define proposed API and SDK boundaries, phased PRs, owners, acceptance, launch gates and open decisions.",
-          "check": "Check actionable sequence, verification matrix and rollback. Run planning tests, history, done and compare selection before and after simulated landing.",
-          "done": true
+          "text": "Challenge the proposal, tool integration and regression coverage.",
+          "check": "Require per-ID evidence, complete path reconciliation and no open blockers.",
+          "done": false
         }
       ]
     }
   ],
   "preReview": {
-    "base": "26d2d6fcf9ed67923cb93508d07573f6973e1f63",
+    "base": "23ed18a6ec5c39141c6c383643be564f0c2b0043",
+    "prBase": "26d2d6fcf9ed67923cb93508d07573f6973e1f63",
     "verdict": "approved",
     "files": [
       {
         "path": "planning/plans/static-hosting-design.json",
-        "change": "R1–R4 contract and reviews",
-        "check": "ready and clean done"
+        "change": "Renew this unlanded proposal contract and reviews",
+        "check": "Verify separate PLAN, IMPL and report"
       },
       {
         "path": "planning/roadmap.json",
-        "change": "R1 separate P2 design and unplanned implementation",
-        "check": "Validate graph and compare all old entries"
-      },
-      {
-        "path": "planning/planning.test.mjs",
-        "change": "R1 R4 check eligibility and independence",
-        "check": "Run CLI before and after simulated landing"
+        "change": "Keep design after audit and group six unapproved stages",
+        "check": "Compare dev projection and both bases"
       },
       {
         "path": "docs/plans/universal-static-hosting.md",
-        "change": "R2–R4 hosting proposal",
-        "check": "Independent critical review, scope check and re-review"
-      },
-      {
-        "path": "planning/README.md",
-        "change": "R1 R4 link scope and implementation steps",
-        "check": "Check navigation and planning boundary"
+        "change": "Preserve design detail and link criteria and stage IDs",
+        "check": "Review cases and anchors"
       },
       {
         "path": "docs/implemented.md",
-        "change": "R1 record design only",
-        "check": "Check no delivery claims"
+        "change": "Remove premature proposal entry",
+        "check": "Compare to dev"
+      },
+      {
+        "path": "planning/README.md",
+        "change": "Document commands and ownership once",
+        "check": "Exercise examples"
+      },
+      {
+        "path": "AGENTS.md",
+        "change": "Route work through spec context and coverage",
+        "check": "Review gate instructions"
+      },
+      {
+        "path": "modules.json",
+        "change": "Register actual site, API and storage directories",
+        "check": "Validate registry"
+      },
+      {
+        "path": "app/modules/staticSiteGenerator/specs/hosting.json",
+        "change": "Enrollment, dispatch, consumer and operational gates",
+        "check": "Validate and review criteria"
+      },
+      {
+        "path": "app/modules/staticSiteGenerator/specs/decisions.json",
+        "change": "Keep ownership, policy and adoption choices open",
+        "check": "Check status and impact"
+      },
+      {
+        "path": "app/modules/api/specs/publication.json",
+        "change": "Scoped authentication, receipt and switch criteria",
+        "check": "Inspect API and failure cases"
+      },
+      {
+        "path": "app/modules/storage/specs/retention.json",
+        "change": "Archive, pin, proof and recovery criteria",
+        "check": "Check adverse cases and references"
+      },
+      {
+        "path": ".dockerignore",
+        "change": "Exclude registry and spec directories from builds",
+        "check": "Inspect patterns"
+      },
+      {
+        "path": "package.json",
+        "change": "Expose installed CLI and tests",
+        "check": "Run scripts"
+      },
+      {
+        "path": "planning/package.json",
+        "change": "Pin reviewed tools",
+        "check": "Check published revision"
+      },
+      {
+        "path": "planning/yarn.lock",
+        "change": "Lock exact tarball",
+        "check": "Clean frozen install"
+      },
+      {
+        "path": "planning/history.mjs",
+        "change": "Require whole candidate coverage on PR",
+        "check": "Check report and uncovered product"
+      },
+      {
+        "path": "planning/planning.test.mjs",
+        "change": "Replace proposal-specific checks with general invariants",
+        "check": "Run isolated planning tests"
+      },
+      {
+        "path": ".github/workflows/planning.yml",
+        "change": "Run registry, diff and coverage gates on PR head",
+        "check": "Inspect event handling and CI"
       }
     ],
     "risks": [
-      "Future work must remain unplanned and owner choices unresolved.",
-      "Cross-domain leakage, stale validators and pin loss during concurrent publication."
+      "A carried change could bypass review. A proposed decision could appear executable."
     ],
     "recommendations": [
-      "Verify all 32 previous tasks and #1823 map against BASE.",
-      "Preserve existing delivery modes and prove pre-304 checks, concurrency and rollback retention in the design."
+      "Compare merge-base and renewal diffs. Keep external repositories independent."
     ]
   },
-  "postReview": {
-    "plan": "be1e1a0673f8874d5fc29986d5ce5a1309a717ce",
-    "commit": "919e798d9c70b37a5808e068e944b9b8604a2aad",
-    "verdict": "approved",
-    "evidence": {
-      "R1": "The original 34 items compare equal after removing two P2 additions. The 32 migrated tasks, #1823 plan and TODO index remain intact. The implementation is unplanned and blocked by static-hosting-design on origin/dev.",
-      "R2": "Compared current sites nginx, public group and owner predicates, ZIP and storage helpers with consumer publication and MVP contracts at 3c9ef65. Checked document paths and anchors. DNSLink remains the consumer decision pending explicit change.",
-      "R3": "Independent architecture review requested zone serialization, unique receipts, upload fencing, offline checks around pinning, protected dispatch, wire-level header tests and safe stale-tab behavior on rollback. Repeat review approved the corrected proposal. These remain runtime acceptance tests for later work.",
-      "R4": "Six phases identify owners, contracts, gates and open decisions. Eight tests passed on IMPL. Independent post-review verified all six paths and no product changes. Final history and simulated landing results belong to the PR."
-    }
-  }
+  "postReview": null
 }
