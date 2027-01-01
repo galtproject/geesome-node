@@ -1,0 +1,8 @@
+{
+  "name": "geesome-node-planning",
+  "private": true,
+  "packageManager": "yarn@1.22.22",
+  "devDependencies": {
+    "@microwavedev/app-master": "https://codeload.github.com/MicrowaveDev/app-master/tar.gz/156b96fd1816efac1097c8b6640b65e0b3ac1bbf"
+  }
+}
