@@ -33,27 +33,20 @@ describe('independent hosting registry', function () {
         return challenge.site;
     }
 
+    const site = randomUUID();
+    const version = randomUUID();
+    const token = 'gs1.' + version + '.' + randomBytes(32).toString('base64url');
+
     before(async () => {
         await db.createSchema(schema, {});
         await db.query('CREATE TABLE users (id integer PRIMARY KEY); INSERT INTO users VALUES (1), (2)');
         await original.up(q);
         await legacy('old.alpha.test');
-    });
-
-    after(async () => {
-        await db.query(`DROP SCHEMA "${schema}" CASCADE`);
-        await db.close();
-    });
-
-    it('refuses mirror drift and preserves old bindings, states, proofs and grants in place', async () => {
         await db.query(`UPDATE "siteDomains" SET "independentOrigin"=true, "approvedOwnerCid"='pin'`);
         await db.query('DELETE FROM "hostingBindings" WHERE legacy IS NOT NULL');
         await assert.rejects(migration.up(q), /legacy_mismatch/);
         await original.up(q);
         await legacy('second.alpha.test');
-        const site = randomUUID();
-        const version = randomUUID();
-        const token = 'gs1.' + version + '.' + randomBytes(32).toString('base64url');
         const verifier = createHash('sha256').update(token).digest('hex');
         await db.query(`INSERT INTO "hostingBindings"
             (domain,owner,site,zone,state,policy,proof,verified,"validUntil",epoch)
@@ -72,6 +65,14 @@ describe('independent hosting registry', function () {
         await assert.rejects(admin.request('before.test', 1), /migration_required/);
         await migration.up(q);
         await syncHosting(db);
+    });
+
+    after(async () => {
+        await db.query(`DROP SCHEMA "${schema}" CASCADE`);
+        await db.close();
+    });
+
+    it('preserves old bindings, states, proofs and grants in place', async () => {
         assert.equal((await rows(`SELECT to_regclass('"hostingBindings"') AS old`))[0].old, null);
         assert.equal((await rows(`SELECT * FROM "siteDomains" WHERE "independentOrigin" AND "approvedOwnerCid"='pin'`)).length, 1);
         assert.equal((await rows('SELECT * FROM "siteDomains" WHERE site IS NULL')).length, 2);
