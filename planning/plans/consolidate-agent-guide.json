@@ -29,7 +29,7 @@
           ],
           "text": "Clarify client encryption and key roles first, then delete the duplicate guide and link this plan.",
           "check": "Compare all source bullets with the consolidated guide. Keep current Docker test guidance.",
-          "done": false
+          "done": true
         }
       ]
     },
@@ -44,7 +44,7 @@
           ],
           "text": "Check the file map, references and roadmap.",
           "check": "Run planning tests and coverage. Only immutable history and this change record may mention the old path.",
-          "done": false
+          "done": true
         }
       ]
     },
@@ -59,7 +59,7 @@
           ],
           "text": "Review the original guidance against the final diff.",
           "check": "Confirm that no unique operational rule or E2EE qualification was lost and check the four paths.",
-          "done": false
+          "done": true
         }
       ]
     }
@@ -96,5 +96,12 @@
       "Keep the existing backend PoC caveat. All other useful rules are already covered."
     ]
   },
-  "postReview": null
+  "postReview": {
+    "plan": "7ffb0cf5bb4f5db3616de19c430a4664d322621a",
+    "commit": "a8a657b3753211003ae8bd7b223613c331492747",
+    "verdict": "approved",
+    "evidence": {
+      "R1": "Independent review verified ancestry from f674eb71 and all four mapped paths. Compared all nine deleted bullets with AGENTS.md. Line 81 preserves the client encryption, private key, recipient key and backend PoC qualifications. Existing Docker and local Yarn guidance remains intact. Only two historical plans and the current change record reference the deleted path. The isolated plan and its roadmap link match the approved scope. git diff --check and roadmap:validate passed for 43 items. Eight planning tests passed on IMPL."
+    }
+  }
 }
