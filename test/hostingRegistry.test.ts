@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
-import {randomUUID} from 'node:crypto';
+import {createHash, randomBytes, randomUUID} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {QueryTypes, Sequelize, type Transaction} from 'sequelize';
 import config from '../app/modules/database/config.js';
 import {HostingRegistry} from '../app/modules/staticSiteGenerator/hostingRegistry.js';
-import syncHosting from '../app/modules/staticSiteGenerator/hostingModels.cjs';
-import migration from '../app/modules/staticSiteGenerator/migrations/20270101000000-hosting-registry.cjs';
+import syncHosting from '../app/modules/staticSiteGenerator/domainModels.cjs';
+import original from '../app/modules/staticSiteGenerator/migrations/20270101000000-hosting-registry.cjs';
+import migration from '../app/modules/staticSiteGenerator/migrations/20270101010000-single-domain-registry.cjs';
 
 const future = (minutes = 30) => new Date(Date.now() + minutes * 60000);
 const evidence = {fresh: true, cloudflare: true, closedOrigin: true};
@@ -21,8 +22,10 @@ describe('independent hosting registry', function () {
     const admin = new HostingRegistry(db, options);
     const disabled = new HostingRegistry(db, {...options, enabled: false});
     const rows = (sql: string, bind = {}) => db.query<any>(sql, {type: QueryTypes.SELECT, bind});
+    let oldId = 100;
     const legacy = (domain: string, transaction?: Transaction) => db.query(`
-        INSERT INTO "siteDomains" (domain, "userId") VALUES ($domain,1)`, {transaction, bind: {domain}});
+        INSERT INTO "siteDomains" (domain, "staticSiteId", "staticId", "userId", "groupId", "creatorId")
+        VALUES ($domain,$id,$key,1,1,1)`, {transaction, bind: {domain, id: ++oldId, key: randomUUID()}});
     async function enroll(host: string) {
         const challenge = await admin.request(host, 1);
         records.set(challenge.name, [[challenge.value]]);
@@ -30,29 +33,11 @@ describe('independent hosting registry', function () {
         return challenge.site;
     }
 
-    async function legacyRestored() {
-        await db.query(`INSERT INTO "siteDomains" (domain, "staticSiteId", "staticId", "userId", "groupId", "creatorId")
-            VALUES ('restored.test',1,'legacy',1,1,1)`);
-        assert.equal((await rows('SELECT * FROM "hostingBindings" WHERE legacy=1')).length, 1);
-    }
-
     before(async () => {
         await db.createSchema(schema, {});
-        // A restored installation may run migrations before any model sync.
-        await migration.up(q);
-        await legacyRestored();
-        await migration.down(q);
-        await db.query('DROP TABLE "siteDomains"');
-        await db.query(`
-            CREATE TABLE users (id integer PRIMARY KEY);
-            INSERT INTO users VALUES (1), (2);
-            CREATE TABLE "siteDomains" (domain text PRIMARY KEY, "userId" int NOT NULL,
-                "staticSiteId" serial UNIQUE, "managedOrigin" boolean DEFAULT false);
-        `);
-        await syncHosting(db);
+        await db.query('CREATE TABLE users (id integer PRIMARY KEY); INSERT INTO users VALUES (1), (2)');
+        await original.up(q);
         await legacy('old.alpha.test');
-        await assert.rejects(admin.request('before.test', 1), /migration_required/);
-        await migration.up(q);
     });
 
     after(async () => {
@@ -60,20 +45,47 @@ describe('independent hosting registry', function () {
         await db.close();
     });
 
-    it('backfills and preserves approval updates, safe downgrade and legacy sibling reuse', async () => {
-        await migration.up(q);
-        await db.query('UPDATE "siteDomains" SET "managedOrigin"=true');
+    it('refuses mirror drift and preserves old bindings, states, proofs and grants in place', async () => {
+        await db.query(`UPDATE "siteDomains" SET "independentOrigin"=true, "approvedOwnerCid"='pin'`);
+        await db.query('DELETE FROM "hostingBindings" WHERE legacy IS NOT NULL');
+        await assert.rejects(migration.up(q), /legacy_mismatch/);
+        await original.up(q);
         await legacy('second.alpha.test');
-        await assert.rejects(admin.request('alpha.test', 1), /zone_reserved/);
-        await migration.down(q);
-        assert.equal((await rows('SELECT * FROM "siteDomains" WHERE "managedOrigin"')).length, 1);
+        const site = randomUUID();
+        const version = randomUUID();
+        const token = 'gs1.' + version + '.' + randomBytes(32).toString('base64url');
+        const verifier = createHash('sha256').update(token).digest('hex');
+        await db.query(`INSERT INTO "hostingBindings"
+            (domain,owner,site,zone,state,policy,proof,verified,"validUntil",epoch)
+            VALUES ('live.test',1,$site,'live.test','verified','registry-v1','proof',now(),now()+interval '1 hour',3)`,
+            {bind:{site}});
+        for (const state of ['revoked','suspended','pending']) {
+            const domain = state + '.test';
+            await db.query(`INSERT INTO "hostingBindings"
+                (domain,owner,site,zone,state,policy,challenge,deadline)
+                VALUES ($domain,1,$site,$domain,$state,'registry-v1','challenge',now()+interval '10 minutes')`,
+                {bind:{site:randomUUID(), domain, state}});
+        }
+        await db.query(`INSERT INTO "hostingGrants" (site,publisher,owner,epoch,version,scopes,expires,verifier)
+            VALUES ($site,'operator',1,3,$version,'{read}',now()+interval '10 minutes',$verifier)`,
+            {bind:{site, version, verifier}});
+        await assert.rejects(admin.request('before.test', 1), /migration_required/);
         await migration.up(q);
-        assert.equal((await rows('SELECT * FROM "hostingBindings" WHERE legacy IS NOT NULL')).length, 2);
-        await db.query('ALTER TABLE "siteDomains" DISABLE TRIGGER hosting_legacy');
+        await syncHosting(db);
+        assert.equal((await rows(`SELECT to_regclass('"hostingBindings"') AS old`))[0].old, null);
+        assert.equal((await rows(`SELECT * FROM "siteDomains" WHERE "independentOrigin" AND "approvedOwnerCid"='pin'`)).length, 1);
+        assert.equal((await rows('SELECT * FROM "siteDomains" WHERE site IS NULL')).length, 2);
+        assert.equal((await rows(`SELECT * FROM "hostingSites" WHERE challenge='challenge' AND deadline>now()`)).length, 3);
+        assert.equal((await rows(`SELECT * FROM "hostingSites" WHERE proof='proof'`)).length, 1);
+        assert.deepEqual(await admin.withGrant({site, owner:1, publisher:'operator'}, 'read', token,
+            async (_, identity) => identity), {version, epoch:3});
+        await assert.rejects(legacy('other.revoked.test'), /zone_reserved/);
+        await assert.rejects(admin.request('alpha.test', 1), /zone_reserved/);
+        await db.query('ALTER TABLE "siteDomains" DISABLE TRIGGER hosting_guard');
         try {
             await assert.rejects(admin.request('missing.test', 1), /migration_required/);
         } finally {
-            await db.query('ALTER TABLE "siteDomains" ENABLE TRIGGER hosting_legacy');
+            await db.query('ALTER TABLE "siteDomains" ENABLE TRIGGER hosting_guard');
         }
         await assert.rejects(db.transaction({isolationLevel: 'REPEATABLE READ'} as any,
             tx => legacy('unsafe.test', tx)), /requires_read_committed/);
@@ -92,8 +104,9 @@ describe('independent hosting registry', function () {
         // Keep the first transaction open until the other connection actually waits.
         async function race(legacyFirst: boolean) {
             const zone = legacyFirst ? 'first.test' : 'second.test';
-            const insert = (transaction?: Transaction) => db.query(`INSERT INTO "hostingBindings"
-                (domain,site,zone,owner,state) VALUES ($domain,$id,$zone,1,'pending')`,
+            const insert = (transaction?: Transaction) => db.query(`WITH binding AS (
+                INSERT INTO "siteDomains" (domain,site,zone,"userId") VALUES ($domain,$id,$zone,1) RETURNING site
+            ) INSERT INTO "hostingSites" (site,state) SELECT site,'pending' FROM binding`,
                 {transaction, bind: {domain: 'www.' + zone, id: randomUUID(), zone}});
             const old = (tx?: Transaction) => legacy('other.' + zone, tx);
             let result: Promise<void>;
@@ -122,16 +135,36 @@ describe('independent hosting registry', function () {
         await legacy('notrace.test');
         await assert.rejects(db.query(`UPDATE "siteDomains" SET domain='sibling.race.test'
             WHERE domain='notrace.test'`), /zone_reserved/);
-        assert.equal((await rows(`SELECT * FROM "hostingBindings" WHERE domain='notrace.test'`)).length, 1);
+        assert.equal((await rows(`SELECT * FROM "siteDomains" WHERE domain='notrace.test'`)).length, 1);
         await db.query(`DELETE FROM "siteDomains" WHERE domain='notrace.test'`);
         await admin.request('notrace.test', 1);
         await assert.rejects(legacy('notrace.test'), /zone_reserved/);
     });
 
+    it('protects hosting records against old SQL without duplicating domains', async () => {
+        const {site} = await admin.request('protected.test', 1);
+        const oldDelete = () => db.query(`DELETE FROM "siteDomains" WHERE domain='protected.test'`);
+        await assert.rejects(oldDelete(), /foreign key/);
+        await assert.rejects(db.query(`UPDATE "siteDomains" SET "userId"=2 WHERE site=$site`,
+            {bind: {site}}), /immutable/);
+        await assert.rejects(db.query(`UPDATE "siteDomains" SET "managedOrigin"=true WHERE site=$site`,
+            {bind: {site}}), /hosting_mode/);
+        const [listed] = await rows('SELECT * FROM "siteDomains" WHERE site=$site', {site});
+        assert.equal(listed.staticSiteId, null);
+        assert.ok(!('challenge' in listed || 'proof' in listed));
+        const [details] = await rows('SELECT * FROM "hostingSites" WHERE site=$site', {site});
+        assert.ok(!('domain' in details));
+        await db.query(`UPDATE "hostingSites" SET deadline=now() WHERE site=$site`, {bind: {site}});
+        await assert.rejects(oldDelete(), /foreign key/);
+        await admin.transition(site, 'revoke');
+        await assert.rejects(oldDelete(), /foreign key/);
+        await assert.rejects(legacy('other.protected.test'), /zone_reserved/);
+    });
+
     it('rejects missing attestations, ambiguous proof, replay and expiry during verification', async () => {
         const {site, name, value} = await admin.request('proof.test', 1);
         assert.equal(name, '_geesome-site.proof.test');
-        assert.ok(!JSON.stringify(await rows('SELECT * FROM "hostingBindings"')).includes(value));
+        assert.ok(!JSON.stringify(await rows('SELECT * FROM "hostingSites"')).includes(value));
         for (const key of Object.keys(evidence)) {
             await assert.rejects(admin.verify(site, {...evidence, [key]: false}, future()), /operator_checks/);
         }
@@ -145,7 +178,7 @@ describe('independent hosting registry', function () {
         await assert.rejects(admin.verify(site, evidence, future()), /challenge_unavailable/);
         const stale = await admin.request('expired.test', 1);
         const delayed = new HostingRegistry(db, {...options, lookup: async () => {
-            await db.query(`UPDATE "hostingBindings" SET deadline=now() WHERE site=$site`, {bind: {site: stale.site}});
+            await db.query(`UPDATE "hostingSites" SET deadline=now() WHERE site=$site`, {bind: {site: stale.site}});
             return [[stale.value]];
         }});
         await assert.rejects(delayed.verify(stale.site, evidence, future()), /expired/);
@@ -196,7 +229,7 @@ describe('independent hosting registry', function () {
         await assert.rejects(admin.issue(subject, ['stage'], future()), /unavailable/);
         await assert.rejects(legacy('grants.test'), /zone_reserved/);
         await assert.rejects(admin.request('grants.test', 1), /zone_reserved/);
-        await assert.rejects(migration.down(q), /downgrade_would_release_zone/);
+        await assert.rejects(migration.down(q), /restore_requires_offline_backup/);
     });
 
     it('rechecks authority after lock waits and rolls back an expired write', async () => {
@@ -211,7 +244,7 @@ describe('independent hosting registry', function () {
             const reader = new HostingRegistry(queued, options);
             let result: Promise<void>;
             await db.transaction(async transaction => {
-                await db.query('SELECT site FROM "hostingBindings" WHERE site=$site FOR UPDATE',
+                await db.query('SELECT site FROM "hostingSites" WHERE site=$site FOR UPDATE',
                     {transaction, bind:{site}});
                 await db.query('DELETE FROM "hostingGrants" WHERE site=$site', {transaction, bind:{site}});
                 result = assert.rejects(reader.withGrant(subject, 'read', token, async () => true), /denied/);

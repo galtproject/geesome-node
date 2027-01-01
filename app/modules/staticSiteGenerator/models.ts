@@ -7,7 +7,7 @@
  * [Basic Agreement](ipfs/QmaCiXUmSrP16Gz8Jdzq6AJESY1EAANmmwha15uR3c1bsS)).
  */
 import {Sequelize, DataTypes} from 'sequelize';
-import syncHosting from './hostingModels.cjs';
+import syncHosting from './domainModels.cjs';
 
 export default async function (sequelize: Sequelize) {
 

@@ -78,7 +78,8 @@ const migrationDirs: Record<MigrationModule, string> = {
 };
 
 const coveredMigrations: CoveredMigration[] = [
-  {module: 'staticSiteGenerator', file: '20270101000000-hosting-registry.cjs', verifies: ['registry guards, unique identities and legacy binding parity']},
+  {module: 'staticSiteGenerator', file: '20270101000000-hosting-registry.cjs', verifies: ['registry superseded by single domain migration']},
+  {module: 'staticSiteGenerator', file: '20270101010000-single-domain-registry.cjs', verifies: ['single domain registry, zone guard and site references']},
   {module: 'staticSiteGenerator', file: '20261228020000-managed-origin.cjs', verifies: ['managed origin defaults off']},
   {module: 'staticSiteGenerator', file: '20261228010000-owner-site.cjs', verifies: ['owner CID defaults off']},
   {module: 'staticSiteGenerator', file: '20261228000000-independent-origin.cjs', verifies: ['site domain approval defaults off']},
@@ -1679,23 +1680,22 @@ async function auditIndexes(schema: SchemaCache): Promise<AuditResult[]> {
 }
 
 async function auditHostingRegistry(sequelize: Sequelize): Promise<AuditResult> {
-  const name = 'hosting registry guards, unique identities and legacy binding parity';
+  const name = 'hosting single domain registry, zone guard and site references';
   const [schema] = await sequelize.query<{ok: boolean}>(`
-    SELECT (SELECT count(*) FROM pg_trigger WHERE tgenabled IN ('O','A') AND (
-      (tgrelid=to_regclass('"siteDomains"') AND tgname='hosting_legacy' AND tgtype=29)
-      OR (tgrelid=to_regclass('"hostingBindings"') AND tgname='hosting_guard' AND tgtype=31)
-    )) = 2 AND (SELECT count(*) FROM pg_constraint WHERE convalidated AND (
-      (conrelid=to_regclass('"hostingBindings"') AND conname IN ('hostingBindings_pkey',
-        'hostingBindings_site_key','hostingBindings_zone_key','hostingBindings_legacy_key','hosting_mode'))
-      OR (conrelid=to_regclass('"hostingGrants"') AND conname IN ('hostingGrants_pkey','hostingGrants_site_fkey'))
-    )) = 7 AS ok`, {type: QueryTypes.SELECT});
+    SELECT to_regclass('"hostingBindings"') IS NULL AND EXISTS (SELECT FROM pg_trigger WHERE tgenabled IN ('O','A')
+        AND tgrelid=to_regclass('"siteDomains"') AND tgname='hosting_guard' AND tgtype=23)
+      AND (SELECT count(*) FROM pg_constraint WHERE convalidated AND (
+        (conrelid=to_regclass('"siteDomains"') AND conname IN ('siteDomains_pkey',
+          'siteDomains_site_key','siteDomains_zone_key','hosting_mode'))
+        OR (conrelid=to_regclass('"hostingSites"') AND conname IN ('hostingSites_pkey','hosting_domain'))
+        OR (conrelid=to_regclass('"hostingGrants"') AND conname IN ('hostingGrants_pkey','hostingGrants_site_fkey'))
+      )) = 8 AS ok`, {type: QueryTypes.SELECT});
   if (!schema.ok) {
     return {name, status: 'fail', details: 'missing registry trigger or constraint'};
   }
   const [row] = await sequelize.query<CountRow>(`
-    SELECT count(*) FROM "siteDomains" d FULL JOIN
-      (SELECT * FROM "hostingBindings" WHERE legacy IS NOT NULL) b USING (domain)
-    WHERE d."staticSiteId" IS DISTINCT FROM b.legacy OR d."userId" IS DISTINCT FROM b.owner
+    SELECT count(*) FROM "siteDomains" d LEFT JOIN "hostingSites" s USING (site)
+    WHERE d.site IS NOT NULL AND s.site IS NULL
   `, {type: QueryTypes.SELECT});
   return {name, status: Number(row.count) ? 'fail' : 'pass'};
 }

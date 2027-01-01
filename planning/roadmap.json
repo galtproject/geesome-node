@@ -192,6 +192,22 @@
       "plan": "plans/hosting-registry.json"
     },
     {
+      "id": "single-domain-registry",
+      "milestone": "p2",
+      "module": "staticSiteGenerator",
+      "title": "Consolidate domain reservations and preserve existing grants",
+      "kind": "task",
+      "parent": "universal-static-hosting",
+      "issue": "https://github.com/galtproject/geesome-node/issues/1833",
+      "dependsOn": [
+        "hosting-registry"
+      ],
+      "refs": [
+        "staticSiteGenerator/decisions/D7"
+      ],
+      "plan": "plans/single-domain-registry.json"
+    },
+    {
       "id": "hosting-staging",
       "milestone": "p2",
       "module": "storage",
@@ -200,7 +216,7 @@
       "parent": "universal-static-hosting",
       "issue": "https://github.com/galtproject/geesome-node/issues/1825",
       "dependsOn": [
-        "hosting-registry"
+        "single-domain-registry"
       ],
       "refs": [
         "storage/retention/R1",
