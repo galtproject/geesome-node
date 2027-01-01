@@ -1,7 +1,7 @@
 {
   "title": "Design universal static IPFS hosting for independent sites",
   "source": "https://github.com/galtproject/geesome-node/issues/1825 and docs/plans/universal-static-hosting.md",
-  "scope": "Renew the whole proposal in #1826 from dev, including previous design commits and new planning tooling. Preserve the earlier report in Git. No product implementation, external edits, publication, DNS or owner decisions.",
+  "scope": "Review the full platform proposal and planning tooling in #1826 against dev. Restrict examples and acceptance to synthetic fixtures. No product implementation, deployment, DNS changes or owner approval.",
   "stages": [
     {
       "kind": "requirements",
@@ -13,23 +13,23 @@
             "R1"
           ],
           "text": "Preserve the audited roadmap and existing modes while splitting #1825 into a design, P2 epic and six dependent slices.",
-          "check": "Compare all 32 transfers, both landed plans and 16 sections with dev. Check cross-repo gates and no execution after simulated landing.",
+          "check": "Compare all 32 transfers, both landed plans and 16 sections with dev. Verify platform-only dependencies and no execution after simulated landing.",
           "done": true
         },
         {
           "refs": [
             "R2"
           ],
-          "text": "Capture the proposed independent directory contract beside its owners. Preserve all prior acceptance cases, failure handling and unresolved choices.",
-          "check": "Review the full proposal against earlier IMPL 919e798d, source anchors and issue. Resolve task context, decision impact and unplanned search. No approval or runtime changes.",
+          "text": "Limit the proposal, module criteria and decisions to platform behavior. Replace project-specific gates with isolated multi-site tests. Preserve API, proof, isolation, cache, retry and rollback contracts.",
+          "check": "Inspect the entire PR, module references, D7 impact, search and synthetic host examples. Confirm no hosted project data, workflow or private policy survives in current artifacts.",
           "done": true
         },
         {
           "refs": [
             "R3"
           ],
-          "text": "Use the pinned isolated planning tools for review, selection, whole-PR coverage and CI.",
-          "check": "Clean frozen install, validation, negative product-only fixture, independent diff review, planning tests, history and done on a clean report.",
+          "text": "Enforce project boundaries in active instructions, issue and PR descriptions. Keep pinned planning tools, isolated reviews and whole-PR coverage.",
+          "check": "Review instructions and live titles and bodies. Verify clean frozen install, product-only negative control, planning tests, history, coverage and CI.",
           "done": true
         }
       ]
@@ -37,24 +37,24 @@
     {
       "kind": "implementation",
       "owner": "Coordinator",
-      "orchestration": "One editor after approval. Pin tools first. Use one registry and shared stage IDs. Stop for scope changes.",
+      "orchestration": "One editor after independent approval. Keep the existing tool pin and registry. Align platform scope across all current artifacts. Stop for scope changes.",
       "tasks": [
         {
           "refs": [
             "R3"
           ],
-          "text": "Wire installed tooling, scripts, checks and agent workflow.",
+          "text": "Review carried tooling and document the platform boundary across active instructions and tracking surfaces.",
           "check": "Run frozen install and negative controls.",
-          "done": true
+          "done": false
         },
         {
           "refs": [
             "R1",
             "R2"
           ],
-          "text": "Extract acceptance criteria and proposed decisions, link the epic and keep technical rationale in the design.",
-          "check": "Check stage prerequisites, external ownership and search results.",
-          "done": true
+          "text": "Replace project-specific decisions and work with platform contracts and synthetic isolation checks.",
+          "check": "Inspect prerequisites, searches, cross-host behavior and rollback cases.",
+          "done": false
         }
       ]
     },
@@ -71,7 +71,7 @@
           ],
           "text": "Verify both diffs and the planning flow.",
           "check": "Run all requirement checks and inspect scoped changes.",
-          "done": true
+          "done": false
         }
       ]
     },
@@ -88,13 +88,13 @@
           ],
           "text": "Challenge the proposal, tool integration and regression coverage.",
           "check": "Require per-ID evidence, complete path reconciliation and no open blockers.",
-          "done": true
+          "done": false
         }
       ]
     }
   ],
   "preReview": {
-    "base": "23ed18a6ec5c39141c6c383643be564f0c2b0043",
+    "base": "25118eb66c00cf77419f4bebdec1a7c8d3b9f109",
     "prBase": "26d2d6fcf9ed67923cb93508d07573f6973e1f63",
     "verdict": "approved",
     "files": [
@@ -105,27 +105,22 @@
       },
       {
         "path": "planning/roadmap.json",
-        "change": "Keep design after audit and group six unapproved stages",
+        "change": "Replace external adoption with a synthetic integration task",
         "check": "Compare dev projection and both bases"
       },
       {
         "path": "docs/plans/universal-static-hosting.md",
-        "change": "Preserve design detail and link criteria and stage IDs",
+        "change": "Remove private workflows and specify platform guarantees",
         "check": "Review cases and anchors"
       },
       {
-        "path": "docs/implemented.md",
-        "change": "Remove premature proposal entry",
-        "check": "Compare to dev"
-      },
-      {
         "path": "planning/README.md",
-        "change": "Document commands and ownership once",
+        "change": "Route planning to platform criteria and synthetic examples",
         "check": "Exercise examples"
       },
       {
         "path": "AGENTS.md",
-        "change": "Route work through spec context and coverage",
+        "change": "Specify project boundaries for all repository and tracking artifacts",
         "check": "Review gate instructions"
       },
       {
@@ -135,12 +130,12 @@
       },
       {
         "path": "app/modules/staticSiteGenerator/specs/hosting.json",
-        "change": "Enrollment, dispatch, consumer and operational gates",
+        "change": "Synthetic host isolation and rollback checks",
         "check": "Validate and review criteria"
       },
       {
         "path": "app/modules/staticSiteGenerator/specs/decisions.json",
-        "change": "Keep ownership, policy and adoption choices open",
+        "change": "Keep only proposed platform choices including D7 routing authority",
         "check": "Check status and impact"
       },
       {
@@ -187,23 +182,19 @@
         "path": ".github/workflows/planning.yml",
         "change": "Run registry, diff and coverage gates on PR head",
         "check": "Inspect event handling and CI"
+      },
+      {
+        "path": ".github/copilot-instructions.md",
+        "change": "Apply shared repository boundary to assisted changes",
+        "check": "Verify shared instruction routing and synthetic examples only"
       }
     ],
     "risks": [
-      "A carried change could bypass review. A proposed decision could appear executable."
+      "A project-specific policy could survive in examples or evidence. A synthetic verification task could imply operational authorization."
     ],
     "recommendations": [
-      "Compare merge-base and renewal diffs. Keep external repositories independent."
+      "Review every current PR path and both GitHub descriptions. Preserve existing landed reports and review carried changes."
     ]
   },
-  "postReview": {
-    "plan": "8667b5a04a5264aa5e48d521532cb329eb668eaf",
-    "commit": "8aae433272e520918702719de4ff90180499491b",
-    "verdict": "approved",
-    "evidence": {
-      "R1": "Compared the full 34-item dev projection, milestone order, both landed plans and TODO source index with dev. All 32 transfers and 16 contexts survive. Six unplanned leaves wait for the design or a predecessor. The final two track external evidence only. Ready and parallel were empty at IMPL.",
-      "R2": "Independent comparison against 919e798d confirmed all seven acceptance groups. Three modules expose 11 proposed requirements and eight proposed decisions. Context and search found /_astro/, /data/v1/, Idempotency-Key, aihysteria.org and chat-attachments. Repeat review confirmed D8 affects consumer adoption without blocking disposable checks. Relative document links and line ranges resolve.",
-      "R3": "Frozen isolated Yarn installation pinned 018d7015. Eight planning tests passed, including rejection of an unplanned product diff. Coverage rejected the pre-report candidate. Independent review reconciled all 18 paths across both baselines, including restoration of docs/implemented.md. Clean report history, landing simulation and hosted checks are tracked in the PR."
-    }
-  }
+  "postReview": null
 }
