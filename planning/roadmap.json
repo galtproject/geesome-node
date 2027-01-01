@@ -179,17 +179,16 @@
       "title": "1. Define the disabled site contract, operator controls and exclusive registry",
       "kind": "task",
       "parent": "universal-static-hosting",
-      "issue": "https://github.com/galtproject/geesome-node/issues/1831",
+      "issue": "https://github.com/galtproject/geesome-node/issues/1825",
       "dependsOn": [
         "static-hosting-design"
       ],
       "refs": [
-        "staticSiteGenerator/decisions/D1",
-        "staticSiteGenerator/decisions/D2",
-        "staticSiteGenerator/decisions/D7",
-        "staticSiteGenerator/decisions/D8"
+        "staticSiteGenerator/hosting/R1",
+        "api/publication/R1",
+        "staticSiteGenerator/hosting/R6"
       ],
-      "plan": "plans/hosting-registry.json"
+      "plan": null
     },
     {
       "id": "hosting-staging",
@@ -278,8 +277,7 @@
         "staticSiteGenerator/hosting/R6",
         "staticSiteGenerator/hosting/R3",
         "api/publication/R2",
-        "storage/retention/R2",
-        "staticSiteGenerator/hosting/R1"
+        "storage/retention/R2"
       ],
       "plan": null
     },
