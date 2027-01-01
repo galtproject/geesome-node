@@ -99,7 +99,7 @@
           ],
           "text": "Challenge the implementation, specification changes, all writer paths, concurrency and rollback.",
           "check": "Compare every requirement with reproducible results. Record limits. Require independent re-review after fixes.",
-          "done": false
+          "done": true
         }
       ]
     }
@@ -181,5 +181,15 @@
       "Freeze the landed plan and original migration with its model helper. Reject inconsistent state under lock. Use one domain guard and a foreign key to protect reservations. Require backup and fail closed on downgrade. Review the full D7 contract even with empty specification delta."
     ]
   },
-  "postReview": null
+  "postReview": {
+    "plan": "5b017266145235782049b1f78e663166cba53995",
+    "commit": "17da8f192999fe4123cf7a96fbd50ace0d4fdc94",
+    "verdict": "approved",
+    "evidence": {
+      "R1": "Independent review covered D7, the empty specification delta, legacy SQL and the original deployment contract. The previous report, migration and model helper are unchanged. Reverse impact includes the new prerequisite for staging.",
+      "R2": "PostgreSQL 17 model sync and full migration chain upgraded a database with legacy and independent reservations. Migration integrity passed 305 checks, 14 optional skips, 0 failures. Tested both sync orders, abort on mirror drift, preservation of a prior token, pins, pending and revoked records and refusal of unsafe downgrade.",
+      "R3": "npm run test:hosting-registry passed 8/8 on PostgreSQL 17 and Docker PostgreSQL 14. Both race orders, identity and zone exclusion, stale and expired grants, suspension, revocation and disabled use passed. A restricted legacy role could bind, approve and delete a legacy row but could neither delete the independent reservation nor read its proof.",
+      "R4": "Two independent reviewers approved all 13 paths after the test fixture was made independent of test selection. Filtered race test passed alone. bash bash/test-sites.sh passed mixed CLI and HTTP 421 isolation. Planning 8/8. Extra TypeScript check matches the nine baseline diagnostics. Full Docker run and remote CI tracked in the PR. No live hosting or DNS."
+    }
+  }
 }
