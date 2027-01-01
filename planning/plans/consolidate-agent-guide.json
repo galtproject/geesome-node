@@ -1,0 +1,107 @@
+{
+  "title": "Consolidate agent instructions",
+  "source": "https://github.com/galtproject/geesome-node/issues/1827",
+  "scope": "Compare both guides at f674eb71 before deletion. Limit work to AGENTS.md, .github/copilot-instructions.md, planning/roadmap.json and this plan. Keep existing product and review history unchanged.",
+  "stages": [
+    {
+      "kind": "requirements",
+      "owner": "Coordinator",
+      "orchestration": "Compare the request with current behavior. Agree on acceptance criteria. Assign an independent review using the pre-implementation review guide. Show the approved file map and commit it in preReview before coding.",
+      "tasks": [
+        {
+          "refs": [
+            "R1"
+          ],
+          "text": "Keep useful guidance in AGENTS.md and remove the redundant Copilot guide.",
+          "check": "Preserve command roles, migration and operations safeguards, planning rules, site boundaries and browser-held chat keys. No live instructions point to the removed guide.",
+          "done": true
+        }
+      ]
+    },
+    {
+      "kind": "implementation",
+      "owner": "Maintainer",
+      "orchestration": "One editor updates the guide first, then removes the redundant file and links the plan. Stop for unexpected changes.",
+      "tasks": [
+        {
+          "refs": [
+            "R1"
+          ],
+          "text": "Clarify client encryption and key roles first, then delete the duplicate guide and link this plan.",
+          "check": "Compare all source bullets with the consolidated guide. Keep current Docker test guidance.",
+          "done": true
+        }
+      ]
+    },
+    {
+      "kind": "verification",
+      "owner": "Coordinator",
+      "orchestration": "Integrate the changes and verify the same revision against the requirements. Return failures to the implementer and rerun checks.",
+      "tasks": [
+        {
+          "refs": [
+            "R1"
+          ],
+          "text": "Check the file map, references and roadmap.",
+          "check": "Run planning tests and coverage. Only immutable history and this change record may mention the old path.",
+          "done": true
+        }
+      ]
+    },
+    {
+      "kind": "review",
+      "owner": "subagent",
+      "orchestration": "Give an independent reviewer the post-implementation review guide, the request, plan, and BASE, PLAN, and IMPL SHAs. Check the diff against the requirements and file map. Verify tests and safety. Record postReview and publish the report in the PR.",
+      "tasks": [
+        {
+          "refs": [
+            "R1"
+          ],
+          "text": "Review the original guidance against the final diff.",
+          "check": "Confirm that no unique operational rule or E2EE qualification was lost and check the four paths.",
+          "done": true
+        }
+      ]
+    }
+  ],
+  "preReview": {
+    "base": "f674eb716a04710e89d81cc9b5474590d3f86db6",
+    "verdict": "approved",
+    "files": [
+      {
+        "path": "planning/plans/consolidate-agent-guide.json",
+        "change": "Record R1 and independent reviews",
+        "check": "plan:ready passed. Verify plan:done and full PR coverage on the report."
+      },
+      {
+        "path": "AGENTS.md",
+        "change": "Clarify chat group E2EE requirements before removing the old guide",
+        "check": "Require encryption and decryption in the frontend with user-held private keys and recipient/device public keys. Retain the current Docker full-suite and local yarn test roles."
+      },
+      {
+        "path": ".github/copilot-instructions.md",
+        "change": "Remove after comparing all nine guidance bullets",
+        "check": "No active references remain. Preserve the two historical plan file maps."
+      },
+      {
+        "path": "planning/roadmap.json",
+        "change": "Link the consolidation plan",
+        "check": "Run planning:test and planning:history against origin/dev."
+      }
+    ],
+    "risks": [
+      "Restoring the old default test command would conflict with current full-suite guidance."
+    ],
+    "recommendations": [
+      "Keep the existing backend PoC caveat. All other useful rules are already covered."
+    ]
+  },
+  "postReview": {
+    "plan": "7ffb0cf5bb4f5db3616de19c430a4664d322621a",
+    "commit": "a8a657b3753211003ae8bd7b223613c331492747",
+    "verdict": "approved",
+    "evidence": {
+      "R1": "Independent review verified ancestry from f674eb71 and all four mapped paths. Compared all nine deleted bullets with AGENTS.md. Line 81 preserves the client encryption, private key, recipient key and backend PoC qualifications. Existing Docker and local Yarn guidance remains intact. Only two historical plans and the current change record reference the deleted path. The isolated plan and its roadmap link match the approved scope. git diff --check and roadmap:validate passed for 43 items. Eight planning tests passed on IMPL."
+    }
+  }
+}
