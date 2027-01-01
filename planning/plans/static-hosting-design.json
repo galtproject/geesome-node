@@ -1,0 +1,208 @@
+{
+  "title": "Design universal static IPFS hosting for independent sites",
+  "source": "https://github.com/galtproject/geesome-node/issues/1825 and docs/plans/universal-static-hosting.md",
+  "scope": "Document and schedule an independent directory mode for Docker sites. No product implementation, deployment, DNS edits, external repository changes or owner approval.",
+  "stages": [
+    {
+      "kind": "requirements",
+      "owner": "Coordinator",
+      "orchestration": "Compare the request with current behavior. Agree on acceptance criteria. Assign an independent review using the pre-implementation review guide. Show the approved file map and commit it in preReview before coding.",
+      "tasks": [
+        {
+          "refs": [
+            "R1"
+          ],
+          "text": "Separate design delivery and future implementation in the roadmap without changing the #1823 map or the 32 tasks.",
+          "check": "Compare exact existing entries to 26d2d6fc, check the design depends on landed audit and only its landing unlocks an unplanned P2 implementation.",
+          "done": true
+        },
+        {
+          "refs": [
+            "R2"
+          ],
+          "text": "Trace sites, managed, owner, storage and DNSLink boundaries to actual code and the AI Hysteria publication contract.",
+          "check": "Check references, exact domains, no group/feed, one shared listener and no per-release DNS or owner approval in the proposed mode.",
+          "done": true
+        },
+        {
+          "refs": [
+            "R3"
+          ],
+          "text": "Specify enrollment, scoped automation, admission, transactional switching, pin safety, isolation and recovery with observable failure cases.",
+          "check": "Obtain independent critical review of the proposal itself, correct findings and request repeat review. Check concurrent, stale, revoked, invalid and cached scenarios.",
+          "done": true
+        },
+        {
+          "refs": [
+            "R4"
+          ],
+          "text": "Define proposed API and SDK boundaries, phased PRs, owners, acceptance, launch gates and open decisions.",
+          "check": "Check actionable sequence, verification matrix and rollback. Run planning tests, history, done and compare selection before and after simulated landing.",
+          "done": true
+        }
+      ]
+    },
+    {
+      "kind": "implementation",
+      "owner": "Coordinator",
+      "orchestration": "After isolated PLAN one editor owns all mapped paths. Research consumer and node contracts independently, integrate the proposal and graph, then seek architectural review and separate post-review. Stop for changed scope or owner decisions.",
+      "tasks": [
+        {
+          "refs": [
+            "R1"
+          ],
+          "text": "Document and verify: Separate design delivery and future implementation in the roadmap without changing the #1823 map or the 32 tasks.",
+          "check": "Compare exact existing entries to 26d2d6fc, check the design depends on landed audit and only its landing unlocks an unplanned P2 implementation.",
+          "done": false
+        },
+        {
+          "refs": [
+            "R2"
+          ],
+          "text": "Document and verify: Trace sites, managed, owner, storage and DNSLink boundaries to actual code and the AI Hysteria publication contract.",
+          "check": "Check references, exact domains, no group/feed, one shared listener and no per-release DNS or owner approval in the proposed mode.",
+          "done": false
+        },
+        {
+          "refs": [
+            "R3"
+          ],
+          "text": "Document and verify: Specify enrollment, scoped automation, admission, transactional switching, pin safety, isolation and recovery with observable failure cases.",
+          "check": "Obtain independent critical review of the proposal itself, correct findings and request repeat review. Check concurrent, stale, revoked, invalid and cached scenarios.",
+          "done": false
+        },
+        {
+          "refs": [
+            "R4"
+          ],
+          "text": "Document and verify: Define proposed API and SDK boundaries, phased PRs, owners, acceptance, launch gates and open decisions.",
+          "check": "Check actionable sequence, verification matrix and rollback. Run planning tests, history, done and compare selection before and after simulated landing.",
+          "done": false
+        }
+      ]
+    },
+    {
+      "kind": "verification",
+      "owner": "Coordinator",
+      "orchestration": "Integrate the changes and verify the same revision against the requirements. Return failures to the implementer and rerun checks.",
+      "tasks": [
+        {
+          "refs": [
+            "R1"
+          ],
+          "text": "Exercise: Separate design delivery and future implementation in the roadmap without changing the #1823 map or the 32 tasks.",
+          "check": "Compare exact existing entries to 26d2d6fc, check the design depends on landed audit and only its landing unlocks an unplanned P2 implementation.",
+          "done": false
+        },
+        {
+          "refs": [
+            "R2"
+          ],
+          "text": "Exercise: Trace sites, managed, owner, storage and DNSLink boundaries to actual code and the AI Hysteria publication contract.",
+          "check": "Check references, exact domains, no group/feed, one shared listener and no per-release DNS or owner approval in the proposed mode.",
+          "done": false
+        },
+        {
+          "refs": [
+            "R3"
+          ],
+          "text": "Exercise: Specify enrollment, scoped automation, admission, transactional switching, pin safety, isolation and recovery with observable failure cases.",
+          "check": "Obtain independent critical review of the proposal itself, correct findings and request repeat review. Check concurrent, stale, revoked, invalid and cached scenarios.",
+          "done": false
+        },
+        {
+          "refs": [
+            "R4"
+          ],
+          "text": "Exercise: Define proposed API and SDK boundaries, phased PRs, owners, acceptance, launch gates and open decisions.",
+          "check": "Check actionable sequence, verification matrix and rollback. Run planning tests, history, done and compare selection before and after simulated landing.",
+          "done": false
+        }
+      ]
+    },
+    {
+      "kind": "review",
+      "owner": "subagent",
+      "orchestration": "Give an independent reviewer the post-implementation review guide, the request, plan, and BASE, PLAN, and IMPL SHAs. Check the diff against the requirements and file map. Verify tests and safety. Record postReview and publish the report in the PR.",
+      "tasks": [
+        {
+          "refs": [
+            "R1"
+          ],
+          "text": "Independently verify: Separate design delivery and future implementation in the roadmap without changing the #1823 map or the 32 tasks.",
+          "check": "Compare exact existing entries to 26d2d6fc, check the design depends on landed audit and only its landing unlocks an unplanned P2 implementation.",
+          "done": false
+        },
+        {
+          "refs": [
+            "R2"
+          ],
+          "text": "Independently verify: Trace sites, managed, owner, storage and DNSLink boundaries to actual code and the AI Hysteria publication contract.",
+          "check": "Check references, exact domains, no group/feed, one shared listener and no per-release DNS or owner approval in the proposed mode.",
+          "done": false
+        },
+        {
+          "refs": [
+            "R3"
+          ],
+          "text": "Independently verify: Specify enrollment, scoped automation, admission, transactional switching, pin safety, isolation and recovery with observable failure cases.",
+          "check": "Obtain independent critical review of the proposal itself, correct findings and request repeat review. Check concurrent, stale, revoked, invalid and cached scenarios.",
+          "done": false
+        },
+        {
+          "refs": [
+            "R4"
+          ],
+          "text": "Independently verify: Define proposed API and SDK boundaries, phased PRs, owners, acceptance, launch gates and open decisions.",
+          "check": "Check actionable sequence, verification matrix and rollback. Run planning tests, history, done and compare selection before and after simulated landing.",
+          "done": false
+        }
+      ]
+    }
+  ],
+  "preReview": {
+    "base": "26d2d6fcf9ed67923cb93508d07573f6973e1f63",
+    "verdict": "approved",
+    "files": [
+      {
+        "path": "planning/plans/static-hosting-design.json",
+        "change": "R1–R4 contract and reviews",
+        "check": "ready and clean done"
+      },
+      {
+        "path": "planning/roadmap.json",
+        "change": "R1 separate P2 design and unplanned implementation",
+        "check": "Validate graph and compare all old entries"
+      },
+      {
+        "path": "planning/planning.test.mjs",
+        "change": "R1 R4 check eligibility and independence",
+        "check": "Run CLI before and after simulated landing"
+      },
+      {
+        "path": "docs/plans/universal-static-hosting.md",
+        "change": "R2–R4 hosting proposal",
+        "check": "Independent critical review, scope check and re-review"
+      },
+      {
+        "path": "planning/README.md",
+        "change": "R1 R4 link scope and implementation steps",
+        "check": "Check navigation and planning boundary"
+      },
+      {
+        "path": "docs/implemented.md",
+        "change": "R1 record design only",
+        "check": "Check no delivery claims"
+      }
+    ],
+    "risks": [
+      "Future work must remain unplanned and owner choices unresolved.",
+      "Cross-domain leakage, stale validators and pin loss during concurrent publication."
+    ],
+    "recommendations": [
+      "Verify all 32 previous tasks and #1823 map against BASE.",
+      "Preserve existing delivery modes and prove pre-304 checks, concurrency and rollback retention in the design."
+    ]
+  },
+  "postReview": null
+}
