@@ -110,7 +110,7 @@
           ],
           "text": "Challenge the implementation, specification changes, all writer paths, concurrency and rollback.",
           "check": "Compare every requirement with reproducible results. Record limits. Require independent re-review after fixes.",
-          "done": false
+          "done": true
         }
       ]
     }
@@ -199,5 +199,16 @@
       "Fail closed before migration and on missing triggers, stale proof after lock wait, and unsafe isolation. Guard downgrade even after revocation. Test legacy direct SQL rename, approval updates, delete and rebind, both conflict orders and unrelated suffix boundaries."
     ]
   },
-  "postReview": null
+  "postReview": {
+    "plan": "6a2209b43b2c90f8f13d6be427231e0ce9663111",
+    "commit": "34e0803c6c26c6d66fac6f0523baeb16be098947",
+    "verdict": "approved",
+    "evidence": {
+      "R1": "Independent specification review compared the full BASE delta against the owner instruction. Exactly D1–D8 accepted for the pilot. Context shows D1, D2, D7 and D8 for the registry. D1 impact includes this task. Broader specs remain proposed. No later hosting work in ready.",
+      "R2": "npm run test:hosting-registry passed 7/7 on isolated PostgreSQL 17 and Docker PostgreSQL 14. Checked disabled enrollment, owner and zone rejection, manual attestations, synthetic TXT, ambiguous, expired and replayed proofs and suspension. No live DNS or ingress check.",
+      "R3": "Ran model sync, all migrations and database:migration-integrity on PostgreSQL 17 with legacy data. 305 passed, 0 failed, 14 optional skips. Tested absent legacy table on restore, repeated upgrade, guarded down, both SQL race orders and disabled trigger rejection. Transactional legacy role check mirrored bind and revoke from one to zero records. bash bash/test-sites.sh passed.",
+      "R4": "Focused tests verify single output and verifier storage, scope, owner, publisher, site, rotation, epoch, revocation and expiry. After independent feedback forced read committed and tested queued revocation plus rollback on expiry during SQL. Protected job policy belongs to the issuer.",
+      "R5": "Independent reviews approved the final implementation after correcting restore order, delayed authorization and role guidance. All 14 paths match. Frozen installs and 8 planning tests passed. Additional TypeScript check reproduced the same nine diagnostics on BASE. Full Docker run and remote CI tracked in the PR. No delivery or launch."
+    }
+  }
 }
