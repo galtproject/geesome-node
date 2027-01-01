@@ -146,6 +146,26 @@
       "plan": null
     },
     {
+      "id": "static-hosting-design",
+      "milestone": "p2",
+      "module": "planning",
+      "title": "Design independent static IPFS hosting through Docker sites (#1825)",
+      "dependsOn": [
+        "backlog-audit"
+      ],
+      "plan": "plans/static-hosting-design.json"
+    },
+    {
+      "id": "universal-static-hosting",
+      "milestone": "p2",
+      "module": "staticSiteGenerator",
+      "title": "Implement site-scoped publication and isolated delivery of static IPFS directories for AI Hysteria and other publishers",
+      "dependsOn": [
+        "static-hosting-design"
+      ],
+      "plan": null
+    },
+    {
       "id": "runner-baseline",
       "milestone": "p2",
       "module": "runtime",

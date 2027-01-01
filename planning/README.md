@@ -45,6 +45,17 @@ npm run requirements:search -- "TODO" --json
   External repositories retain their own plans. Check merged dependency SHAs
   and integration results explicitly before starting dependent work here.
 
+## Universal static hosting
+
+The [proposal](../docs/plans/universal-static-hosting.md) supplies the contract
+and staged acceptance checks for `universal-static-hosting`. The P2 placement
+groups it with site delivery. The [design plan](plans/static-hosting-design.json)
+depends on the landed audit. Its report covers documentation only. The future
+item waits for that report to land and has no implementation plan yet.
+It can then be scoped into separate reviewed PRs. Keep integration open until
+its acceptance evidence exists. No operator, deployment or domain choice is
+authorized by eligibility. This new work falls outside the #1823 transfer map.
+
 ## Reviewed changes
 
 1. Start a clean branch from current dev. Select an unblocked item, record BASE

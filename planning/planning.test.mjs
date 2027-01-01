@@ -142,9 +142,22 @@ test('next and parallel respect the audit report and unresolved predecessors', (
     'roadmap', command, '--base', base, '--json'
   ], {encoding: 'utf8'}));
   const {items} = query('status');
+  const design = items.find(item => item.id === 'static-hosting-design');
+  const implementation = items.find(item => item.id === 'universal-static-hosting');
   const next = query('next');
   const parallel = query('parallel');
   const ids = rows => rows.map(item => item.id);
+  if (design.status !== 'landed') {
+    assert.ok(implementation.blockedBy.includes(design.id));
+    assert.ok(!ids(next).includes(implementation.id));
+    assert.ok(!ids(parallel).includes(implementation.id));
+  }
+  if (design.status === 'reviewed' && !implementation.plan) {
+    const simulated = query('status', 'HEAD').items.find(item => item.id === implementation.id);
+    assert.equal(simulated.status, 'unplanned');
+    assert.deepEqual(simulated.blockedBy, []);
+    assert.ok(ids(query('next', 'HEAD')).includes(implementation.id));
+  }
   if (items.find(item => item.id === 'backlog-audit').status !== 'landed') {
     for (const rows of [next, parallel]) {
       assert.ok(ids(rows).every(id => !migrated.includes(id)));
@@ -164,4 +177,34 @@ test('next and parallel respect the audit report and unresolved predecessors', (
   assert.deepEqual(ids(next), ids(eligible));
   assert.ok(ids(parallel).every(id => ids(next).includes(id)));
   assert.equal(new Set(parallel.map(item => item.module)).size, parallel.length);
+});
+
+test('hosting design preserves the audited backlog and gates a separate implementation', () => {
+  const base = '26d2d6fcf9ed67923cb93508d07573f6973e1f63';
+  const original = JSON.parse(execFileSync('git', ['show', base + ':planning/roadmap.json'], {encoding: 'utf8'}));
+  const graph = validateRoadmap();
+  const byId = new Map(graph.items.map(item => [item.id, item]));
+  for (const {id} of original.items) {
+    assert.ok(byId.has(id), 'lost roadmap item ' + id);
+  }
+  const design = byId.get('static-hosting-design');
+  const implementation = byId.get('universal-static-hosting');
+  assert.equal(design.plan, 'plans/static-hosting-design.json');
+  assert.deepEqual(design.dependsOn, ['backlog-audit']);
+  assert.ok(implementation.dependsOn.includes(design.id));
+
+  // Freeze the comparison only for this proposal. Future work can adopt plans.
+  const proposal = JSON.parse(readFileSync('planning/' + design.plan, 'utf8'));
+  const head = execFileSync('git', ['rev-parse', 'HEAD'], {encoding: 'utf8'}).trim();
+  const report = execFileSync('git', ['log', '-1', '--format=%H', '--', 'planning/' + design.plan], {encoding: 'utf8'}).trim();
+  if (!proposal.postReview || head === report) {
+    assert.equal(implementation.plan, null);
+    assert.equal(implementation.milestone, 'p2');
+    assert.deepEqual(implementation.dependsOn, [design.id]);
+    const prior = graph.items.filter(item => item !== design && item !== implementation);
+    assert.deepEqual({...graph, items: prior}, original);
+    for (const file of ['docs/todo.md', 'planning/plans/backlog-audit.json']) {
+      assert.deepEqual(readFileSync(file), execFileSync('git', ['show', base + ':' + file]));
+    }
+  }
 });
