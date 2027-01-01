@@ -129,7 +129,7 @@ Evidence — b96f0e82 and 4335cda3 cover timeline scaling and subgroup feeds. `a
 Evidence — 39b61351 added source identity constraints. `app/modules/socNetImport/index.ts` already uses async operations and last-message progress. Both `app/modules/twitterClient/importClient.ts` and `app/modules/telegramClient/importClient.ts` have reply paths.
 - Roadmap `import-fixtures` — Reproduce duplicate and thread cases (#608, #604) with bounded sanitized fixtures and available operator feedback. Use offline dry runs. No new scraping (#618) or external accounts.
 - Roadmap `import-recovery` — Test duplicate pages, stable identities, checkpoints, updates, deletion, rate limits and restart behavior against those fixtures. Keep long jobs on the shared queue.
-- Roadmap `import-context` — Check preservation after replay, including media failures, placeholders and source-supported provenance (#491, #493, #518). Bot, live backup and access-method decisions remain separate.
+- Roadmap `import-context` — Check preservation after replay, including media failures, placeholders and source-supported provenance including Telegram quotes (#491). Bot (#518), automatic feed backup (#493) and access-method decisions remain separate.
 <!-- /todo-section -->
 
 <!-- todo-section: local-social-publishing -->
@@ -176,7 +176,7 @@ Evidence — all six initial issues were open in the snapshot. No automatic clos
 [Original criteria L558–570](https://github.com/galtproject/geesome-node/blob/d313f6f00ed5250bb10b5bd35b35950aacb328f5/docs/todo.md#L558-L570)
 
 Evidence — `app/modules/staticId/index.ts` and [module contract](../app/modules/staticId/docs/overview.md) cover local bindings and online hints. 02335ad9 selects MLS. Existing cursors (b96f0e82) do not activate wider epics.
-- Deferred by priority — browser IPNS accounts and signing (#115), PubSub communication and remote backup (#55), timeline, search, history and extra views (#517, #563, #492, #31), Matrix, Filecoin and decentralized search (#619, #617, #603), mobile and extension (#7, #6). Require separate scopes and explicit reprioritization for each.
+- Deferred by priority — browser IPNS accounts and signing (#115), PubSub communication and remote backup, timeline, search, history and extra views (#517, #563, #492, #31), Matrix, Filecoin and decentralized search (#619, #617, #603), mobile and extension (#7, #6). Require separate scopes and explicit reprioritization for each. #55 only concerns comparing IPNS DHT and PubSub event statistics. It does not specify backup behavior.
 <!-- /todo-section -->
 
 <!-- todo-section: creator-membership-cutover -->
