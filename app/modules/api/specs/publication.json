@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "id": "publication",
+  "title": "Site-scoped publication protocol",
+  "status": "proposed",
+  "requirements": [
+    {
+      "id": "R1",
+      "text": "Under /v1/static-sites/{siteId} separate site credentials from user and upload keys. Require matching publisher, scope, epoch and site on every operation.",
+      "check": "Exercise state, stage, upload, read, activate and cancel with foreign IDs, cookies, revoked grants and stale workers. Verify operator-only rollback and secret redaction.",
+      "links": [
+        "staticSiteGenerator/decisions/D2"
+      ]
+    },
+    {
+      "id": "R2",
+      "text": "Bind each Idempotency-Key to site, publisher and canonical request across mutations. Use durable receipts, fenced upload and activation leases, expected generation and CID, a monotone source watermark and an atomic switch.",
+      "check": "Two releases with identical expectations, older job finishing later, same key with changed bytes, lost response before and after commit, restart, identical CID and A → B → A. At most one switch per expectation. Retry result and audit log agree. Reconcile GET /receipts/{key} and GET /state on timeout. Return 409 on conflicts and Retry-After on 429.",
+      "links": [
+        "staticSiteGenerator/decisions/D2",
+        "staticSiteGenerator/decisions/D5"
+      ]
+    },
+    {
+      "id": "R3",
+      "text": "Keep generic typed polling, cancellation and reconciliation independent of consumer workflow policy.",
+      "check": "Compare direct HTTP and any separately released client with fixtures after contract approval and with the staged API after activation. Require capped retries, deadlines and safe error codes.",
+      "links": [
+        "staticSiteGenerator/decisions/D6"
+      ]
+    }
+  ]
+}

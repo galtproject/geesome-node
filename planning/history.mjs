@@ -1,4 +1,4 @@
-import {roadmapStatus} from '@microwavedev/app-master/planning';
+import {checkCoverage, roadmapStatus} from '@microwavedev/app-master/planning';
 
 export function checkHistory(items, event) {
   if (!['pull_request', 'push'].includes(event)) {
@@ -21,6 +21,10 @@ export function checkHistory(items, event) {
 
 if (import.meta.main) {
   const result = roadmapStatus(undefined, {base: 'origin/dev'});
-  console.log(JSON.stringify(result, null, 2));
-  checkHistory(result.items, process.argv[2]);
+  const event = process.argv[2];
+  checkHistory(result.items, event);
+  if (event === 'pull_request') {
+    console.log(checkCoverage(undefined, {base: 'origin/dev'}));
+  }
+  console.log(result.items.filter(item => item.plan).map(({id, status}) => ({id, status})));
 }

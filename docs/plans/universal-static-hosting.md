@@ -1,10 +1,10 @@
 # Universal static IPFS hosting through Docker sites
 
-Proposal for [#1825](https://github.com/galtproject/geesome-node/issues/1825) at
+Proposal for [#1825](https://github.com/galtproject/geesome-node/issues/1825) against
 `26d2d6fc`. [Design review](../../planning/plans/static-hosting-design.json) and
 [roadmap](../../planning/roadmap.json) distinguish the design from future
 `universal-static-hosting` work. No endpoint, grant, deployment or domain change
-is delivered here. Proposed contracts and budgets below require validation.
+is delivered here. The sections below explain proposed mechanisms. The [module registry](../../modules.json) locates the acceptance criteria.
 
 [Boundary](#boundary) · [Enrollment](#enrollment) · [API](#api) ·
 [Admission](#admission) · [Release protocol](#release-protocol) ·
@@ -351,19 +351,24 @@ listener. Record TLS and route provisioning separately from publication.
 ## PR sequence
 
 Each row needs a separate issue, independent pre-review, isolated PLAN,
-implementation and verified report in its owning repository. Before starting,
-split the future roadmap item into reviewed slices, keeping the final
-integration gate open until the selected scope is verified. Landing an
+implementation and verified report in its owning repository. The [roadmap](../../planning/roadmap.json) owns dependency order. Keep
+the final integration gate open until the selected scope is verified. Landing an
 early slice cannot certify public launch. No future approval is implied.
 
 | Stage and owner | Prerequisite and write scope | Exit evidence |
 | --- | --- | --- |
-| 1. Node contract and registry | Land this proposal. Resolve policy decisions needed for a disabled prototype. Specify API schemas, state transitions, database constraints, access matrix, operator CLI and feature flag. | Two hosts cannot claim the same namespace. Legacy enrollment and revocation tests pass. Document release migration, downgrade and integrity checks under repository rules. |
-| 2. Node staging and storage | Stage 1. Separate archive validation, jobs, lifecycle holds and maintenance integration. | Deterministic local tree and pin proofs survive interruption and disposable GC. No public activation. |
-| 3. Node activation | Stages 1–2. Scoped API, receipts, switch, suspension and rollback. | Race and failure matrix passes across processes. Update apiDoc, route ownership, security and database inventories. |
-| 4. Node delivery | Design against stage 1 fixtures in parallel with 2. Integrate after 3. Own sites nginx, gateway, policy and synthetic Compose tests. | Two isolated sites, legacy regression suite, direct bypass checks and rollback in a disposable stack. No changes per new tenant. |
-| 5. Optional geesome-libs client | Contract fixtures after 1, interoperability after 3. Separate SDK PR before updating any consumer pin. | Bounded polling, typed failures and cancellation against real staging API. Omit if direct HTTP is sufficient. |
-| 6. AI Hysteria Tools and staging | Prepare build fixtures after 1. Activate only after 4 and any selected SDK version. Separate CLI, workflow, publication decision and runbook in that repository. | Owner agrees to the alternative. Reconcile H1/H2 with the new switch mechanism. Attach staging evidence before any public release. |
+| `hosting-registry` · 1. Node contract and registry | Land this proposal. Resolve policy decisions needed for a disabled prototype. Specify API schemas, state transitions, database constraints, access matrix, operator CLI and feature flag. | Two hosts cannot claim the same namespace. Legacy enrollment and revocation tests pass. Document release migration, downgrade and integrity checks under repository rules. |
+| `hosting-staging` · 2. Node staging and storage | Stage 1. Separate archive validation, jobs, lifecycle holds and maintenance integration. | Deterministic local tree and pin proofs survive interruption and disposable GC. No public activation. |
+| `hosting-activation` · 3. Node activation | Stages 1–2. Scoped API, receipts, switch, suspension and rollback. | Race and failure matrix passes across processes. Update apiDoc, route ownership, security and database inventories. |
+| `hosting-delivery` · 4. Node delivery | Design against stage 1 fixtures in parallel with 2. Integrate after 3. Own sites nginx, gateway, policy and synthetic Compose tests. | Two isolated sites, legacy regression suite, direct bypass checks and rollback in a disposable stack. No changes per new tenant. |
+| `hosting-client` · 5. Optional geesome-libs client | Contract fixtures after 1, interoperability after 3. Separate SDK PR before updating any consumer pin. | Bounded polling, typed failures and cancellation against real staging API. Omit if direct HTTP is sufficient. |
+| `hosting-consumer` · 6. AI Hysteria Tools and staging | Prepare build fixtures after 1. Activate only after 4 and any selected SDK version. Separate CLI, workflow, publication decision and runbook in that repository. | Owner agrees to the alternative. Reconcile H1/H2 with the new switch mechanism. Attach staging evidence before any public release. |
+
+Stages 5 and 6 are evidence handoffs in this repository. Stage 5 can
+close with a documented direct HTTP choice. Any SDK implementation belongs
+in geesome-libs. The consumer owns adoption, its CLI, workflows and H1/H2.
+Run `npm run roadmap:context -- hosting-registry --base origin/dev` with
+the relevant row ID to inspect prerequisites and criteria.
 
 One integration owner serializes shared schema and roadmap edits. Stop at
 any unresolved identity, storage, policy or rollback condition. The existing
@@ -372,15 +377,13 @@ an already built independent tree. No dependency on those implementations.
 
 ## Acceptance
 
-| Test on synthetic data unless stated | Required observation |
-| --- | --- |
-| Domain and grant matrix | Competing enrollments, stale challenge, wrong tenant, rotated key, legacy API reuse, changed policy and revoked worker all fail closed. No rights to unrelated sites or general user operations. |
-| Archive and proof | Test each limit at boundary and one over, path collisions, links, truncated upload, malformed MIME, missing index, changed digest, offline missing leaf and non-recursive pin. No pointer moves. Check budgets recover. |
-| Concurrent publishers | Two releases with identical expectations, older job finishing later, same key with changed bytes, lost response before and after commit, restart, identical CID and A → B → A. At most one switch per expectation. Retry result and audit log agree. |
-| Retention | Shared CID across tenants and other consumers, interrupted import, lost lease, GC race, full quota, missing rollback root and slow readers. Active and retained trees remain fully readable after disposable GC. Never test cleanup on production. |
-| HTTP | Two real origins and negative authority cases, unknown hosts, nested 308 with query, 404, GET/HEAD, conditional GET, policy changes, alias and direct-port probes. Same bytes under JS and JSON use path-specific MIME. Revocation overrides a warm ETag. |
-| Browser | Load real dist in a clean and warmed browser at mobile and desktop sizes. Verify scripts, CSS, clock JSON, sitemap and navigation, no cross-site reads or service workers. Repeat during A → B → A with old assets and tabs. Preserve owner withdrawal and managed viewer tests. |
-| Release | Run trusted staging cycles for daily UTC, rapid merges, cancelled jobs and rollback. Measure build, transfer, activation, probes and recovery separately. Compare the [consumer pilot target](https://github.com/MicrowaveDev/ai-histeria/blob/3c9ef65/docs/mvp.md#release) of nine of ten merges published within ten minutes of assessment readiness. Record misses, never infer launch approval. |
+Use synthetic data unless a separate staging authorization applies.
+The executable plan must reference the applicable checks from
+[hosting](../../app/modules/staticSiteGenerator/specs/hosting.json),
+[publication](../../app/modules/api/specs/publication.json) and
+[retention](../../app/modules/storage/specs/retention.json).
+The consumer [pilot target](https://github.com/MicrowaveDev/ai-histeria/blob/3c9ef65/docs/mvp.md#release)
+is measured separately from launch authorization.
 
 Run focused new contract and database tests, `bash bash/test-sites.sh`,
 `bash bash/test-isolated-site.sh`, affected owner and managed checks, inventory
@@ -413,10 +416,7 @@ readers return. Preserve registry data and tombstones.
 
 ## Decisions
 
-The owner still chooses whether to replace DNSLink for AI Hysteria, which
-edge and proof process to trust, publisher identity and expiration policy,
-permitted script and asset profile, measured limits, retention and replica
-budget, eligible rollback actor, incident owner and launch window. Decide
-whether SVG or inline Astro output is required before approving that profile.
-Keep deployment, changes to H1/H2 and any production DNS or credential work
-outside this proposal. A green planning check validates the document only.
+All [owner choices](../../app/modules/staticSiteGenerator/specs/decisions.json)
+remain proposed. Record the responsible owner's decision before changing a
+status. Deployment, changes to H1/H2 and production DNS or credential work
+remain outside this proposal.

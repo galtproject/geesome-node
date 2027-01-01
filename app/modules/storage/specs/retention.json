@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "id": "retention",
+  "title": "Static release admission and durability",
+  "status": "proposed",
+  "requirements": [
+    {
+      "id": "R1",
+      "text": "Bound ZIP expansion and quotas. Match the sealed canonical manifest and local UnixFS bytes before and after recursive pinning.",
+      "check": "Test each limit at boundary and one over, path collisions, links, truncated upload, malformed MIME, missing index, changed digest, offline missing leaf and non-recursive pin. No pointer moves. Check budgets recover.",
+      "links": [
+        "staticSiteGenerator/decisions/D4"
+      ]
+    },
+    {
+      "id": "R2",
+      "text": "Require PostgreSQL storage fencing from import through proof and durable holds. Quarantine uncertain intents. Retire only under an exclusive fence. Never upgrade a shared fence.",
+      "check": "Shared CID across tenants and other consumers, interrupted import, lost lease, GC race, full quota, missing rollback root and slow readers. Active and retained trees remain fully readable after disposable GC. Never test cleanup on production.",
+      "links": [
+        "staticSiteGenerator/decisions/D4",
+        "staticSiteGenerator/decisions/D5"
+      ]
+    }
+  ]
+}

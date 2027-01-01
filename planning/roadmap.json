@@ -153,15 +153,128 @@
       "dependsOn": [
         "backlog-audit"
       ],
-      "plan": "plans/static-hosting-design.json"
+      "plan": "plans/static-hosting-design.json",
+      "kind": "research",
+      "issue": "https://github.com/galtproject/geesome-node/issues/1825"
     },
     {
       "id": "universal-static-hosting",
       "milestone": "p2",
       "module": "staticSiteGenerator",
-      "title": "Implement site-scoped publication and isolated delivery of static IPFS directories for AI Hysteria and other publishers",
+      "title": "Universal static IPFS hosting for independent publishers",
+      "dependsOn": [],
+      "plan": null,
+      "kind": "epic",
+      "issue": "https://github.com/galtproject/geesome-node/issues/1825",
+      "refs": [
+        "staticSiteGenerator/hosting/R1",
+        "api/publication/R1",
+        "storage/retention/R1"
+      ]
+    },
+    {
+      "id": "hosting-registry",
+      "milestone": "p2",
+      "module": "staticSiteGenerator",
+      "title": "1. Define the disabled site contract, operator controls and exclusive registry",
+      "kind": "task",
+      "parent": "universal-static-hosting",
+      "issue": "https://github.com/galtproject/geesome-node/issues/1825",
       "dependsOn": [
         "static-hosting-design"
+      ],
+      "refs": [
+        "staticSiteGenerator/hosting/R1",
+        "api/publication/R1"
+      ],
+      "plan": null
+    },
+    {
+      "id": "hosting-staging",
+      "milestone": "p2",
+      "module": "storage",
+      "title": "2. Stage bounded archives and protect verified roots",
+      "kind": "task",
+      "parent": "universal-static-hosting",
+      "issue": "https://github.com/galtproject/geesome-node/issues/1825",
+      "dependsOn": [
+        "hosting-registry"
+      ],
+      "refs": [
+        "storage/retention/R1",
+        "storage/retention/R2"
+      ],
+      "plan": null
+    },
+    {
+      "id": "hosting-activation",
+      "milestone": "p2",
+      "module": "api",
+      "title": "3. Activate, suspend and roll back scoped releases",
+      "kind": "task",
+      "parent": "universal-static-hosting",
+      "issue": "https://github.com/galtproject/geesome-node/issues/1825",
+      "dependsOn": [
+        "hosting-staging"
+      ],
+      "refs": [
+        "api/publication/R1",
+        "api/publication/R2",
+        "storage/retention/R2"
+      ],
+      "plan": null
+    },
+    {
+      "id": "hosting-delivery",
+      "milestone": "p2",
+      "module": "staticSiteGenerator",
+      "title": "4. Verify isolated sites delivery and recovery on disposable infrastructure",
+      "kind": "task",
+      "parent": "universal-static-hosting",
+      "issue": "https://github.com/galtproject/geesome-node/issues/1825",
+      "dependsOn": [
+        "hosting-activation"
+      ],
+      "refs": [
+        "staticSiteGenerator/hosting/R2",
+        "staticSiteGenerator/hosting/R3",
+        "staticSiteGenerator/hosting/R4"
+      ],
+      "plan": null
+    },
+    {
+      "id": "hosting-client",
+      "milestone": "p2",
+      "module": "api",
+      "title": "5. Check the external geesome-libs handoff or record direct HTTP",
+      "kind": "research",
+      "parent": "universal-static-hosting",
+      "issue": "https://github.com/galtproject/geesome-node/issues/1825",
+      "dependsOn": [
+        "hosting-activation"
+      ],
+      "refs": [
+        "api/publication/R3"
+      ],
+      "plan": null
+    },
+    {
+      "id": "hosting-consumer",
+      "milestone": "p2",
+      "module": "staticSiteGenerator",
+      "title": "6. Verify external AI Hysteria staging evidence and adoption decision",
+      "kind": "research",
+      "parent": "universal-static-hosting",
+      "issue": "https://github.com/galtproject/geesome-node/issues/1825",
+      "dependsOn": [
+        "hosting-delivery",
+        "hosting-client"
+      ],
+      "refs": [
+        "staticSiteGenerator/hosting/R5",
+        "staticSiteGenerator/hosting/R6",
+        "staticSiteGenerator/hosting/R4",
+        "api/publication/R3"
       ],
       "plan": null
     },

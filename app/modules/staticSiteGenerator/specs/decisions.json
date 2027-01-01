@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "decisions": [
+    {
+      "id": "D1",
+      "status": "proposed",
+      "text": "Which trusted edge and one-time proof process can establish exclusive domain control?",
+      "rationale": "SNI, authority validation and ownership changes must be enforced before routing."
+    },
+    {
+      "id": "D2",
+      "status": "proposed",
+      "text": "Choose publisher identity, grant expiry and rotation policy.",
+      "rationale": "A publisher controls first-party JavaScript on one origin. Rotation must fence old workers."
+    },
+    {
+      "id": "D3",
+      "status": "proposed",
+      "text": "Approve the asset and script profile, including SVG and inline Astro output.",
+      "rationale": "A real build must satisfy the isolated CSP without weakening managed viewers."
+    },
+    {
+      "id": "D4",
+      "status": "proposed",
+      "text": "Set measured archive, worker and storage limits, retention windows and replica budget.",
+      "rationale": "Unbounded staging and early retirement can exhaust capacity or break rollback."
+    },
+    {
+      "id": "D5",
+      "status": "proposed",
+      "text": "Choose the rollback actor and incident owner.",
+      "rationale": "Recovery must preserve newer generations and handle loss of a safe predecessor."
+    },
+    {
+      "id": "D6",
+      "status": "proposed",
+      "text": "Select direct HTTP or a separate geesome-libs client.",
+      "rationale": "The API needs bounded reconciliation. Server work cannot assume an SDK release."
+    },
+    {
+      "id": "D7",
+      "status": "proposed",
+      "text": "Will AI Hysteria replace DNSLink and revise H1/H2?",
+      "rationale": "The current publication choice remains in effect until that project approves a single serving authority."
+    },
+    {
+      "id": "D8",
+      "status": "proposed",
+      "text": "Authorize a launch window and operational prerequisites separately.",
+      "rationale": "Passing planning and staging checks grants no right to change DNS, credentials or public traffic."
+    }
+  ]
+}

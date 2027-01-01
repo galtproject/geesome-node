@@ -45,7 +45,7 @@
           ],
           "text": "Wire installed tooling, scripts, checks and agent workflow.",
           "check": "Run frozen install and negative controls.",
-          "done": false
+          "done": true
         },
         {
           "refs": [
@@ -54,7 +54,7 @@
           ],
           "text": "Extract acceptance criteria and proposed decisions, link the epic and keep technical rationale in the design.",
           "check": "Check stage prerequisites, external ownership and search results.",
-          "done": false
+          "done": true
         }
       ]
     },
@@ -71,7 +71,7 @@
           ],
           "text": "Verify both diffs and the planning flow.",
           "check": "Run all requirement checks and inspect scoped changes.",
-          "done": false
+          "done": true
         }
       ]
     },

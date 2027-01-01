@@ -1,11 +1,5 @@
 # GeeSome Node Implemented Work
 
-## Static hosting proposal (#1825)
-
-The [design](plans/universal-static-hosting.md) documents a possible independent
-directory mode and its verification gates. Only the [planning work](../planning/plans/static-hosting-design.json)
-is recorded here. Hosting, consumer adoption and deployment remain future work.
-
 ## TODO audit and roadmap transfer (#1823)
 
 The [audit](../planning/plans/backlog-audit.json) reconciled the 16 sections

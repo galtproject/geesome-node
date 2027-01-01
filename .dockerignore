@@ -11,6 +11,8 @@ node_modules
 *.zip
 docs
 planning
+modules.json
+app/modules/*/specs
 coverage
 .nyc_output
 frontend/.parcel-cache

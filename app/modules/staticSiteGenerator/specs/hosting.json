@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "id": "hosting",
+  "title": "Independent public IPFS directories on the shared Docker sites listener",
+  "status": "proposed",
+  "requirements": [
+    {
+      "id": "R1",
+      "text": "Prove control with a single-use expiring DNS TXT challenge distinct from DNSLink. Keep group, managed, owner, standalone and Kubo routes unchanged. Reserve a fresh registrable domain across all writers and verify one-time domain proof.",
+      "check": "Competing enrollments, stale challenge, wrong tenant, rotated key, legacy API reuse, changed policy and revoked worker all fail closed. No rights to unrelated sites or general user operations.",
+      "links": [
+        "staticSiteGenerator/decisions/D1",
+        "staticSiteGenerator/decisions/D2"
+      ]
+    },
+    {
+      "id": "R2",
+      "text": "Serve one coherent manifest per authorized host and generation. Validate authority and path before normalization and recheck policy before headers. Serve /_astro/app.hash.js and CSS as same-origin assets, /data/v1/clock.json and /data/v1/manifest.json as nosniff JSON, /robots.txt and /sitemap.xml as validated static files. No directory listings, fallback or proxy-generated partial responses.",
+      "check": "Two real origins and negative authority cases, unknown hosts, nested 308 with query, 404, GET/HEAD, conditional GET, policy changes, alias and direct-port probes. Same bytes under JS and JSON use path-specific MIME. Revocation overrides a warm ETag. Require 421 on unknown hosts, 404 on missing entries, 405 on other methods and 503 on unavailable storage. Check no-store on errors and no unauthorized 304 or 206.",
+      "links": [
+        "staticSiteGenerator/decisions/D1",
+        "staticSiteGenerator/decisions/D3"
+      ]
+    },
+    {
+      "id": "R3",
+      "text": "Isolate executable HTML to sites nginx. Enforce CSP, deterministic MIME, asset grace and one guarded old-tab recovery on rollback.",
+      "check": "Load real dist in a clean and warmed browser at mobile and desktop sizes. Verify scripts, CSS, clock JSON, sitemap and navigation, no cross-site reads or service workers. Repeat during A → B → A with old assets and tabs. Preserve owner withdrawal and managed viewer tests.",
+      "links": [
+        "staticSiteGenerator/decisions/D3"
+      ]
+    },
+    {
+      "id": "R4",
+      "text": "Launch disabled. Reconcile receipts, grant revocation and retained holds before rollback or retirement.",
+      "check": "Rehearse lock loss at commit and a failed switch in isolation. Block routes with no verified predecessor. Deny compromised hosts at every edge and preserve tombstones.",
+      "links": [
+        "staticSiteGenerator/decisions/D5",
+        "staticSiteGenerator/decisions/D8"
+      ]
+    },
+    {
+      "id": "R5",
+      "text": "Keep the AI Hysteria publishing workflow external. Bind protected dispatch to current main, UTC date and artifact digest. Keep DNSLink until explicit adoption.",
+      "check": "Run trusted staging cycles for daily UTC, rapid merges, cancelled jobs and rollback. Measure build, transfer, activation, probes and recovery separately. Compare the consumer pilot target of nine of ten merges published within ten minutes of assessment readiness. Record misses, never infer launch approval.",
+      "links": [
+        "staticSiteGenerator/decisions/D7",
+        "staticSiteGenerator/decisions/D8"
+      ]
+    },
+    {
+      "id": "R6",
+      "text": "Keep the alias outside site selection. Route only the canonical domain through the shared listener.",
+      "check": "On staging verify aihysteria.fyi redirects once to aihysteria.org preserving path and query. Verify a second unrelated domain with conflicting names and different CIDs.",
+      "links": [
+        "staticSiteGenerator/decisions/D1",
+        "staticSiteGenerator/decisions/D7"
+      ]
+    }
+  ]
+}
