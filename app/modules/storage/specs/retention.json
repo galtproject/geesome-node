@@ -6,16 +6,16 @@
   "requirements": [
     {
       "id": "R1",
-      "text": "Bound ZIP expansion and quotas. Match the sealed canonical manifest and local UnixFS bytes before and after recursive pinning.",
-      "check": "Test each limit at boundary and one over, path collisions, links, truncated upload, malformed MIME, missing index, changed digest, offline missing leaf and non-recursive pin. No pointer moves. Check budgets recover.",
+      "text": "Reserve site and node budgets before intake and enforce actual streamed ZIP limits. Match the sealed canonical manifest to the entire local UnixFS tree offline before pinning and again after verifying a recursive pin.",
+      "check": "Exercise each boundary and one over, misleading headers, path collisions, traversal, links, truncated upload, malformed MIME, missing index and digest mismatch. Reject a missing local leaf even when a peer could supply it during pinning. Reject a non-recursive pin. Failures leave the pointer unchanged and release budgets. Identical bytes and importer version reproduce the same CID.",
       "links": [
         "staticSiteGenerator/decisions/D4"
       ]
     },
     {
       "id": "R2",
-      "text": "Require PostgreSQL storage fencing from import through proof and durable holds. Quarantine uncertain intents. Retire only under an exclusive fence. Never upgrade a shared fence.",
-      "check": "Shared CID across tenants and other storage users, interrupted import, lost lease, GC race, full quota, missing rollback root and slow readers. Active and retained trees remain fully readable after disposable GC. Never test cleanup on production.",
+      "text": "Require PostgreSQL storage fencing from import through proof and durable holds. Quarantine uncertain intents. Block destructive maintenance until reconciliation. Recover only with a fresh lease and repeated proofs. Retire under a directly acquired exclusive fence, never a shared-lock upgrade.",
+      "check": "Interrupt import after pinning and lose the fence before commit. No stale worker commits or unpins, including after restart. Race disposable GC with slow readers and shared CIDs across sites and storage users. Incomplete inventory blocks retirement. Reject switches that cannot retain the predecessor or grace assets within quota. Verify pending, active and retained roots remain fully readable.",
       "links": [
         "staticSiteGenerator/decisions/D4",
         "staticSiteGenerator/decisions/D5"

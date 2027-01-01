@@ -185,7 +185,8 @@
       ],
       "refs": [
         "staticSiteGenerator/hosting/R1",
-        "api/publication/R1"
+        "api/publication/R1",
+        "staticSiteGenerator/hosting/R6"
       ],
       "plan": null
     },
@@ -220,7 +221,8 @@
       "refs": [
         "api/publication/R1",
         "api/publication/R2",
-        "storage/retention/R2"
+        "storage/retention/R2",
+        "staticSiteGenerator/hosting/R4"
       ],
       "plan": null
     },
@@ -513,6 +515,18 @@
       ],
       "plan": "plans/consolidate-agent-guide.json",
       "issue": "https://github.com/galtproject/geesome-node/issues/1827"
+    },
+    {
+      "id": "hosting-spec-review",
+      "milestone": "p2",
+      "module": "planning",
+      "title": "Review the proposed static hosting contract and specification workflow",
+      "kind": "research",
+      "dependsOn": [
+        "static-hosting-design"
+      ],
+      "plan": "plans/hosting-spec-review.json",
+      "issue": "https://github.com/galtproject/geesome-node/issues/1829"
     }
   ]
 }

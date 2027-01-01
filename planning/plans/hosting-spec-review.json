@@ -45,7 +45,7 @@
           ],
           "text": "Update the isolated pin, lock, command and guidance.",
           "check": "Exercise the installed review command from the root.",
-          "done": false
+          "done": true
         },
         {
           "refs": [
@@ -54,7 +54,7 @@
           ],
           "text": "Correct the authoritative criteria and their stage links. Link the review as a separate research item.",
           "check": "Compare with BASE and inspect downstream impact and outstanding gates.",
-          "done": false
+          "done": true
         }
       ]
     },
@@ -71,7 +71,7 @@
           ],
           "text": "Run planning checks, review handoff and reference queries on the same revision.",
           "check": "Confirm the mapped diff and negative controls. Check the report on clean history and inspect hosted CI.",
-          "done": false
+          "done": true
         }
       ]
     },

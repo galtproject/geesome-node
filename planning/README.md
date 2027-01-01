@@ -1,12 +1,12 @@
 # Planning changes on dev
 
-[Setup](#setup) · [Ownership](#ownership) · [Specifications](#specifications-and-selection) · [Reviewed changes](#reviewed-changes) · [Migration plan](#migration-plan)
+[Setup](#setup) · [Ownership](#ownership) · [Specifications](#specifications-and-selection) · [Specification review](#independent-specification-review) · [Reviewed changes](#reviewed-changes) · [Migration plan](#migration-plan)
 
 ## Setup
 
 Use Node 22.21.1, Git with full history and Corepack (Yarn 1.22.22).
 Run everything from the repository root. Only the first command installs tools.
-The private planning package pins [App Master](https://github.com/MicrowaveDev/app-master/tree/018d7015ddd6bbcd167a77cff73d1769613774ef)
+The private planning package pins [App Master](https://github.com/MicrowaveDev/app-master/tree/ec4c6dd957b248e4c592ab983530dfb19cf00d90)
 separately from application dependencies. Docker excludes this directory.
 
 ```sh
@@ -48,7 +48,7 @@ npm run requirements:search -- "TODO" --json
 ## Specifications and selection
 
 [Modules](../modules.json) register criteria and decisions near the code.
-Use the [format and review rules](https://github.com/MicrowaveDev/app-master/blob/018d7015ddd6bbcd167a77cff73d1769613774ef/playbooks/planning.md#specification-core).
+Use the [format and review rules](https://github.com/MicrowaveDev/app-master/blob/ec4c6dd957b248e4c592ab983530dfb19cf00d90/playbooks/planning.md#specification-core).
 Use stable references on leaves. For an approved criterion committed before
 BASE, replace the local requirement text and check with a spec reference.
 Keep local IDs for evidence. A new design can introduce proposed criteria
@@ -74,13 +74,36 @@ Apply the [hosted project boundary](../AGENTS.md#hosted-project-boundaries)
 to plans, evidence and tracking text. Test reusable behavior with synthetic
 fixtures. Record private choices and workflows in the owning project only.
 
+## Independent specification review
+
+When a specification, decision or observable guarantee is in scope, run the
+following before implementation and again on the reviewed implementation.
+Use the full BASE SHA from the plan. For renewed scope include the cumulative
+comparison from prBase and the latest iteration.
+
+```sh
+npm run --silent spec:review -- --base "$BASE"
+```
+
+Give a read-only reviewer the [separate specification guide](https://github.com/MicrowaveDev/app-master/blob/ec4c6dd957b248e4c592ab983530dfb19cf00d90/playbooks/specification-review.md),
+complete command output, original request, local rules, candidate revision or
+draft, changed paths and test evidence. The command compares registered records
+on disk with Git. An empty delta still requires review of the affected contract,
+callers, prior decisions and tests. UI or runtime checks remain subject to the
+project rules. For a proposal identify future tests without claiming they ran.
+
+Ask for a regression example for each gap and justification for each cut.
+Resolve material findings and repeat the independent check. Record the verdict
+in preReview risks or recommendations and the relevant postReview evidence.
+Review quality never grants product approval.
+
 ## Reviewed changes
 
 1. Start a clean branch from current dev. Select an unblocked item, record BASE
    and run `npm run plan:new -- short-slug`. Fill the draft, map requirements
    to implementation, tests and review. Run
    `npm run plan:ready -- planning/plans/short-slug.json`. Read the pinned
-   [review guide](https://github.com/MicrowaveDev/app-master/blob/018d7015ddd6bbcd167a77cff73d1769613774ef/playbooks/planning-review.md).
+   [review guide](https://github.com/MicrowaveDev/app-master/blob/ec4c6dd957b248e4c592ab983530dfb19cf00d90/playbooks/planning-review.md).
 2. Obtain independent pre-review before coding. Record approval, BASE and the
    complete file map including the plan and roadmap. Check ready again.
    On renewed scope in an existing PR use a new BASE and record the full

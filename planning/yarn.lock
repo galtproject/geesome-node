@@ -2,6 +2,6 @@
 # yarn lockfile v1
 
 
-"@microwavedev/app-master@https://codeload.github.com/MicrowaveDev/app-master/tar.gz/018d7015ddd6bbcd167a77cff73d1769613774ef":
+"@microwavedev/app-master@https://codeload.github.com/MicrowaveDev/app-master/tar.gz/ec4c6dd957b248e4c592ab983530dfb19cf00d90":
   version "0.3.0"
-  resolved "https://codeload.github.com/MicrowaveDev/app-master/tar.gz/018d7015ddd6bbcd167a77cff73d1769613774ef#99ae787b2e73c84d65cc16b09b8ec9a43c38668c"
+  resolved "https://codeload.github.com/MicrowaveDev/app-master/tar.gz/ec4c6dd957b248e4c592ab983530dfb19cf00d90#5bcde7abf15b6c47146cb3db419518aa52866eba"
