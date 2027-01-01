@@ -1,7 +1,7 @@
 {
   "title": "Implement the disabled independent hosting registry",
-  "source": "https://github.com/galtproject/geesome-node/issues/1831 and direct owner instruction approving pilot decisions D1–D8 after review of the recommendations",
-  "scope": "First platform stage only. Local administrator CLI, enrollment and access primitives, database exclusion and documented contracts. No upload, activation, public handlers, routing changes, infrastructure, production secrets or deployment.",
+  "source": "https://github.com/galtproject/geesome-node/issues/1831 and direct owner instruction approving pilot decisions D1–D8 after review of the recommendations and follow-up owner direction to keep one domain record without mirroring in PR #1832",
+  "scope": "First platform stage only. Local administrator CLI, enrollment and access primitives, database exclusion and documented contracts. No upload, activation, public handlers, routing changes, infrastructure, production secrets or deployment. Extend siteDomains in place. Keep proofs and grants separately by site UUID. No compatibility migration for unpublished drafts of this PR.",
   "stages": [
     {
       "kind": "requirements",
@@ -29,7 +29,7 @@
             "R3"
           ],
           "text": "Implement D7 exclusivity against legacy writers and preserve existing site behavior.",
-          "check": "Backfill populated siteDomains under lock. Race legacy and new writes in both orders, test siblings and old direct SQL, audit migration integrity and safe downgrade.",
+          "check": "Upgrade real populated siteDomains in place before and after sync. One row per host. Race both orders. Exercise old CLI SQL, protected delete, redacted list and mixed-mode delivery denial. Preserve pins and safe downgrade.",
           "done": true
         },
         {
@@ -62,7 +62,7 @@
           ],
           "text": "Record pilot authority, update the graph and separate shipped and future responsibilities.",
           "check": "Review changes to the specification and run planning checks.",
-          "done": true
+          "done": false
         },
         {
           "refs": [
@@ -72,7 +72,7 @@
           ],
           "text": "Build the registry, migration, local operator boundary and offline regression fixtures.",
           "check": "Run against disposable PostgreSQL with synthetic challenges, independent sessions and revoked grants.",
-          "done": true
+          "done": false
         }
       ]
     },
@@ -91,7 +91,7 @@
           ],
           "text": "Verify on clean models and a populated legacy fixture. Inspect both affected and unaffected workflows.",
           "check": "Compare every requirement with reproducible results. Record limits. Require independent re-review after fixes.",
-          "done": true
+          "done": false
         }
       ]
     },
@@ -110,13 +110,13 @@
           ],
           "text": "Challenge the implementation, specification changes, all writer paths, concurrency and rollback.",
           "check": "Compare every requirement with reproducible results. Record limits. Require independent re-review after fixes.",
-          "done": true
+          "done": false
         }
       ]
     }
   ],
   "preReview": {
-    "base": "b5dadbc2a6cfca98c5c02cfcdda6ea52532fe7bc",
+    "base": "e1d4c0ac5436a6fad15eb06ca49e974370d5f6cb",
     "verdict": "approved",
     "files": [
       {
@@ -161,17 +161,17 @@
       },
       {
         "path": "app/modules/staticSiteGenerator/hostingModels.cjs",
-        "change": "Shared Sequelize definitions for registry and grants",
+        "change": "One domain table and separate site details and grants without domain copies",
         "check": "Inspect indexes, unique keys, no plaintext"
       },
       {
         "path": "app/modules/staticSiteGenerator/migrations/20270101000000-hosting-registry.cjs",
-        "change": "Backfill a unified hostname registry and serialize legacy writes",
+        "change": "Extend siteDomains in place with one zone guard. Require the site foreign key after schema upgrade.",
         "check": "Race both orders and test guarded down"
       },
       {
         "path": "check/databaseMigrationIntegrity.ts",
-        "change": "Cover new migration and trigger integrity",
+        "change": "Check single registry, zone and site uniqueness, guards and details",
         "check": "Run full migration audit"
       },
       {
@@ -188,6 +188,16 @@
         "path": "test/hostingRegistry.test.ts",
         "change": "Exercise synthetic lifecycle and migration in isolated PostgreSQL",
         "check": "Focused regression suite and legacy checks"
+      },
+      {
+        "path": "bash/sites.ts",
+        "change": "Restrict legacy list and writes to old bindings",
+        "check": "Old SQL and current CLI against mixed rows"
+      },
+      {
+        "path": "bash/test-sites.sh",
+        "change": "Exercise real upgrade and public isolation",
+        "check": "Run isolated dynamic sites script"
       }
     ],
     "risks": [
@@ -196,19 +206,10 @@
     "recommendations": [
       "Require fail-closed database enforcement, proof outside SQL locks and atomic rechecks, operator attestations and verifier-only credentials. Keep history and proposed later work intact.",
       "D1, D2, D7 and D8 gate this stage. Retain broader proposed refs on the epic and future verification stages for reverse impact. Document the trusted post-merge secret boundary and never pass tokens in argv or logs. Test one-time output and denial of administration.",
-      "Fail closed before migration and on missing triggers, stale proof after lock wait, and unsafe isolation. Guard downgrade even after revocation. Test legacy direct SQL rename, approval updates, delete and rebind, both conflict orders and unrelated suffix boundaries."
-    ]
+      "Fail closed before migration and on missing triggers, stale proof after lock wait, and unsafe isolation. Guard downgrade even after revocation. Test legacy direct SQL rename, approval updates, delete and rebind, both conflict orders and unrelated suffix boundaries.",
+      "Renewal covers all earlier work. No mirror. Distinguish modes by site UUID and enforce mutually exclusive fields. Preserve existing reader joins and original CLI inserts. Protect details with a foreign key to the siteDomains UUID after ALTER. Test old DELETE, legacy rename, concurrent claims and migration ordering."
+    ],
+    "prBase": "b5dadbc2a6cfca98c5c02cfcdda6ea52532fe7bc"
   },
-  "postReview": {
-    "plan": "6a2209b43b2c90f8f13d6be427231e0ce9663111",
-    "commit": "34e0803c6c26c6d66fac6f0523baeb16be098947",
-    "verdict": "approved",
-    "evidence": {
-      "R1": "Independent specification review compared the full BASE delta against the owner instruction. Exactly D1–D8 accepted for the pilot. Context shows D1, D2, D7 and D8 for the registry. D1 impact includes this task. Broader specs remain proposed. No later hosting work in ready.",
-      "R2": "npm run test:hosting-registry passed 7/7 on isolated PostgreSQL 17 and Docker PostgreSQL 14. Checked disabled enrollment, owner and zone rejection, manual attestations, synthetic TXT, ambiguous, expired and replayed proofs and suspension. No live DNS or ingress check.",
-      "R3": "Ran model sync, all migrations and database:migration-integrity on PostgreSQL 17 with legacy data. 305 passed, 0 failed, 14 optional skips. Tested absent legacy table on restore, repeated upgrade, guarded down, both SQL race orders and disabled trigger rejection. Transactional legacy role check mirrored bind and revoke from one to zero records. bash bash/test-sites.sh passed.",
-      "R4": "Focused tests verify single output and verifier storage, scope, owner, publisher, site, rotation, epoch, revocation and expiry. After independent feedback forced read committed and tested queued revocation plus rollback on expiry during SQL. Protected job policy belongs to the issuer.",
-      "R5": "Independent reviews approved the final implementation after correcting restore order, delayed authorization and role guidance. All 14 paths match. Frozen installs and 8 planning tests passed. Additional TypeScript check reproduced the same nine diagnostics on BASE. Full Docker run and remote CI tracked in the PR. No delivery or launch."
-    }
-  }
+  "postReview": null
 }
