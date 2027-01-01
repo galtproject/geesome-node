@@ -1,0 +1,162 @@
+{
+  "title": "Review the complete proposed static hosting contract",
+  "source": "https://github.com/galtproject/geesome-node/issues/1829",
+  "scope": "Update isolated planning tools, review all registered hosting requirements and decisions, and correct the proposal. Preserve the platform boundary, stable references, proposed statuses and landed history. No runtime, public infrastructure, UI or other repositories.",
+  "stages": [
+    {
+      "kind": "requirements",
+      "owner": "Coordinator",
+      "orchestration": "Compare the request with current behavior. Agree on acceptance criteria. Assign an independent review using the pre-implementation review guide. Show the approved file map and commit it in preReview before coding.",
+      "tasks": [
+        {
+          "refs": [
+            "R1"
+          ],
+          "text": "Pin App Master ec4c6dd957b248e4c592ab983530dfb19cf00d90 and integrate independent specification review.",
+          "check": "Use a clean frozen install. Compare spec review output to the pinned guide and BASE, including an empty comparison. Verify instructions for both review stages.",
+          "done": true
+        },
+        {
+          "refs": [
+            "R2"
+          ],
+          "text": "Audit all hosting criteria and decisions even with an empty delta. Resolve material omissions and excess with observable synthetic counterexamples.",
+          "check": "Review all three modules against the design, callers and tests. Preserve stable IDs, decision rationale, status and legacy behavior. Recheck corrections independently.",
+          "done": true
+        },
+        {
+          "refs": [
+            "R3"
+          ],
+          "text": "Keep the reviewed plan linked without authorizing future work.",
+          "check": "Check both link directions, task context, unchanged landed history, empty execution queues after report, planning tests, coverage and CI.",
+          "done": true
+        }
+      ]
+    },
+    {
+      "kind": "implementation",
+      "owner": "Coordinator",
+      "orchestration": "After isolated PLAN, install tooling first. One editor updates contract and graph, then hands off the full candidate. Stop on changed scope or decisions needing owner approval.",
+      "tasks": [
+        {
+          "refs": [
+            "R1"
+          ],
+          "text": "Update the isolated pin, lock, command and guidance.",
+          "check": "Exercise the installed review command from the root.",
+          "done": false
+        },
+        {
+          "refs": [
+            "R2",
+            "R3"
+          ],
+          "text": "Correct the authoritative criteria and their stage links. Link the review as a separate research item.",
+          "check": "Compare with BASE and inspect downstream impact and outstanding gates.",
+          "done": false
+        }
+      ]
+    },
+    {
+      "kind": "verification",
+      "owner": "Coordinator",
+      "orchestration": "Integrate the changes and verify the same revision against the requirements. Return failures to the implementer and rerun checks.",
+      "tasks": [
+        {
+          "refs": [
+            "R1",
+            "R2",
+            "R3"
+          ],
+          "text": "Run planning checks, review handoff and reference queries on the same revision.",
+          "check": "Confirm the mapped diff and negative controls. Check the report on clean history and inspect hosted CI.",
+          "done": false
+        }
+      ]
+    },
+    {
+      "kind": "review",
+      "owner": "subagent",
+      "orchestration": "Give an independent reviewer the post-implementation review guide, the request, plan, and BASE, PLAN, and IMPL SHAs. Check the diff against the requirements and file map. Verify tests and safety. Record postReview and publish the report in the PR.",
+      "tasks": [
+        {
+          "refs": [
+            "R1",
+            "R2",
+            "R3"
+          ],
+          "text": "Apply both independent review guides on the full contract and the implementation diff.",
+          "check": "Account for removals and retained guarantees. No unaddressed material findings or inferred product acceptance.",
+          "done": false
+        }
+      ]
+    }
+  ],
+  "preReview": {
+    "base": "c10ff6077138b9b595c156124de18763aaef1b24",
+    "verdict": "approved",
+    "files": [
+      {
+        "path": "planning/plans/hosting-spec-review.json",
+        "change": "Record the contract and both reviews",
+        "check": "Plan ready and done"
+      },
+      {
+        "path": "planning/package.json",
+        "change": "Pin isolated tool archive",
+        "check": "Check full revision"
+      },
+      {
+        "path": "planning/yarn.lock",
+        "change": "Lock exact archive",
+        "check": "Clean frozen Yarn install"
+      },
+      {
+        "path": "package.json",
+        "change": "Expose spec:review",
+        "check": "Invoke the pinned CLI"
+      },
+      {
+        "path": "planning/README.md",
+        "change": "Document independent handoff and refresh pinned links",
+        "check": "Verify examples and both stages"
+      },
+      {
+        "path": "AGENTS.md",
+        "change": "Route contract work to the separate specification guide",
+        "check": "Verify empty-delta guidance"
+      },
+      {
+        "path": "planning/roadmap.json",
+        "change": "Link the review and align relevant criteria with stages",
+        "check": "Inspect links, impact and history"
+      },
+      {
+        "path": "app/modules/api/specs/publication.json",
+        "change": "Specify scoped failures, cancellation, replay and freshness",
+        "check": "Challenge stale and concurrent attempts"
+      },
+      {
+        "path": "app/modules/storage/specs/retention.json",
+        "change": "Make admission and storage fence failures observable",
+        "check": "Check missing local data and uncertain cleanup"
+      },
+      {
+        "path": "app/modules/staticSiteGenerator/specs/hosting.json",
+        "change": "Clarify ownership, isolation, cache and recovery checks",
+        "check": "Compare synthetic failures and legacy modes"
+      }
+    ],
+    "risks": [
+      "A valid document or empty delta cannot establish complete contract coverage. Runtime scenarios are future tests.",
+      "Initial independent specification review requested changes despite an empty delta. Counterexamples include competing zone binders, revoked replay, stale validators, duplicate switches, peer-repaired imports and unsafe retirement."
+    ],
+    "recommendations": [
+      "Inspect all 11 criteria and eight decisions under playbooks/specification-review.md. Preserve proposed choices and the optional SDK boundary.",
+      "Separate enrollment from read authority, grants from site revocation and default-off from recovery. Check warm cache and asset grace, fenced retries, monotone rollback, proof before pin and recovery after lock loss. Link enablement to registry and recovery to activation.",
+      "Repeat pre-review approved the proposed corrections and ten-path map. Recheck the full candidate at IMPL. New-mode Range behavior must preserve legacy partial responses."
+    ]
+  },
+  "postReview": null
+}
