@@ -88,7 +88,7 @@
           ],
           "text": "Challenge the proposal, tool integration and regression coverage.",
           "check": "Require per-ID evidence, complete path reconciliation and no open blockers.",
-          "done": false
+          "done": true
         }
       ]
     }
@@ -196,5 +196,14 @@
       "Compare merge-base and renewal diffs. Keep external repositories independent."
     ]
   },
-  "postReview": null
+  "postReview": {
+    "plan": "8667b5a04a5264aa5e48d521532cb329eb668eaf",
+    "commit": "8aae433272e520918702719de4ff90180499491b",
+    "verdict": "approved",
+    "evidence": {
+      "R1": "Compared the full 34-item dev projection, milestone order, both landed plans and TODO source index with dev. All 32 transfers and 16 contexts survive. Six unplanned leaves wait for the design or a predecessor. The final two track external evidence only. Ready and parallel were empty at IMPL.",
+      "R2": "Independent comparison against 919e798d confirmed all seven acceptance groups. Three modules expose 11 proposed requirements and eight proposed decisions. Context and search found /_astro/, /data/v1/, Idempotency-Key, aihysteria.org and chat-attachments. Repeat review confirmed D8 affects consumer adoption without blocking disposable checks. Relative document links and line ranges resolve.",
+      "R3": "Frozen isolated Yarn installation pinned 018d7015. Eight planning tests passed, including rejection of an unplanned product diff. Coverage rejected the pre-report candidate. Independent review reconciled all 18 paths across both baselines, including restoration of docs/implemented.md. Clean report history, landing simulation and hosted checks are tracked in the PR."
+    }
+  }
 }
