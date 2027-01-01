@@ -1,10 +1,11 @@
 # Universal static IPFS hosting through Docker sites
 
-Proposal for [#1825](https://github.com/galtproject/geesome-node/issues/1825) against
-`26d2d6fc`. [Design review](../../planning/plans/static-hosting-design.json) and
-[roadmap](../../planning/roadmap.json) distinguish the design from future
-`universal-static-hosting` work. No endpoint, grant, deployment or domain change
-is delivered here. The sections below explain proposed mechanisms. The [module registry](../../modules.json) locates the acceptance criteria.
+The [original design](../../planning/plans/static-hosting-design.json)
+and [roadmap](../../planning/roadmap.json) separate the proposed protocol
+from the [implemented registry](../../app/modules/staticSiteGenerator/docs/overview.md#independent-hosting-registry).
+Only enrollment and scoped authorization primitives are implemented in stage 1.
+The remaining sections describe the intended contracts for later stages.
+No deployment or public serving is authorized.
 
 [Boundary](#boundary) · [Enrollment](#enrollment) · [API](#api) ·
 [Admission](#admission) · [Release protocol](#release-protocol) ·
@@ -44,8 +45,8 @@ No DNS writes or gateway administration rights belong in publication grants.
    onboarding. Require matching SNI and validated authority at the edge.
    Preserve the validated Host over an authenticated private hop or loopback.
    Block public bypasses to the origin, web, Kubo gateway and administrative RPC.
-2. A local operator command proposes a site UUID, owner, canonical lower-case
-   ASCII hostname, policy version and quotas. Reject IP literals, public
+2. A local operator command assigns a site UUID, owner, canonical lower-case
+   ASCII hostname and policy version. Staging will enforce quotas. Reject IP literals, public
    suffixes, ambiguous IDNs, trailing dots, ports, nested tenant domains and
    aliases. Verify exclusive control of a fresh registrable domain, including
    siblings, with no inherited cookies, previous workers or sensitive routes.
@@ -67,11 +68,9 @@ No DNS writes or gateway administration rights belong in publication grants.
    using database constraints or disable them before opening enrollment.
    Never add a new public mode through a lookup miss. Roll out readers before
    writes. A revoked or conflicting reservation cannot fall through to legacy.
-   Serialize all binders on one database row per registrable domain before
-   checking exact hosts. A legacy-only zone may keep existing siblings but
+   Serialize binders on a common transaction lock before checking exact hosts. A legacy-only zone may keep existing siblings but
    cannot admit a universal site. An exclusive zone rejects every competing
-   parent, child and sibling bind, including through legacy commands. Lock
-   creation uses a unique zone key and retry on conflict. Revalidate suffix
+   parent, child and sibling bind, including through legacy commands. A unique zone key protects concurrent reservations. Revalidate suffix
    data changes before admitting more names. Race both bind orders in tests.
 5. The operator issues a separate expiring credential bound to site ID,
    publisher identity, grant version and scopes. Store a verifier only, return
@@ -124,7 +123,7 @@ before retrying. Never infer a failed activation from timeout.
 
 ## Admission
 
-Provisional platform limits for measurement, independent of the owner verifier.
+Pilot starting limits for measurement, independent of the owner verifier.
 Start with one staging job per site, two workers per node, 64 MiB archive,
 128 MiB expanded, 8 MiB per file, 1 MiB per HTML document, 4096 entries
 including directories, depth 8, path 240 ASCII bytes, 100:1 expansion cap,
@@ -208,7 +207,7 @@ protect these writes. Disable the mode if the fence is unavailable.
    and other storage users. A Kubo pin is not a reference counter. Keep at least
    the last verified predecessor and all roots needed by the asset grace
    window. Candidate policy for staging is 24 hours and for rollback seven
-   days, subject to quota and owner approval. Reject a release before switch
+   days, subject to quota and separate timing approval. Reject a release before switch
    if guarantees cannot fit. Never silently evict protected roots.
 6. Start with explicit retirement only. Acquire exclusive mode directly for
    retirement and GC. Never upgrade an existing shared fence. Recheck
@@ -379,7 +378,8 @@ readers return. Preserve registry data and tombstones.
 
 ## Decisions
 
-All [owner choices](../../app/modules/staticSiteGenerator/specs/decisions.json)
-remain proposed. Record the responsible owner's decision before changing a
-status. Deployment, production DNS changes and credential work
-remain outside this proposal.
+The owner accepted [D1–D8](../../app/modules/staticSiteGenerator/specs/decisions.json)
+for the pilot in the direct instruction tracked by [#1831](https://github.com/galtproject/geesome-node/issues/1831).
+The registry plan uses D1, D2, D7 and D8. Full end-to-end requirements remain
+proposed and linked to later verification stages. No acceptance here authorizes
+public launch, DNS changes, a production credential or infrastructure work.

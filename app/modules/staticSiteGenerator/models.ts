@@ -7,6 +7,7 @@
  * [Basic Agreement](ipfs/QmaCiXUmSrP16Gz8Jdzq6AJESY1EAANmmwha15uR3c1bsS)).
  */
 import {Sequelize, DataTypes} from 'sequelize';
+import syncHosting from './hostingModels.cjs';
 
 export default async function (sequelize: Sequelize) {
 
@@ -47,19 +48,6 @@ export default async function (sequelize: Sequelize) {
 			{ fields: ['storageId'] },
 		]
 	} as any);
-
-    const SiteDomain = sequelize.define('siteDomain', {
-        domain: {type: DataTypes.STRING(253), primaryKey: true},
-        approvedOwnerCid: DataTypes.STRING(100),
-        managedOrigin: {type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false},
-        independentOrigin: {type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false},
-        staticSiteId: {type: DataTypes.INTEGER, allowNull: false, unique: true},
-        staticId: {type: DataTypes.STRING(100), allowNull: false, unique: true},
-        userId: {type: DataTypes.INTEGER, allowNull: false},
-        groupId: {type: DataTypes.INTEGER, allowNull: false},
-        creatorId: {type: DataTypes.INTEGER, allowNull: false},
-    }, {timestamps: false});
-    await SiteDomain.sync({});
 
     const EditorDraft = sequelize.define('staticSiteEditorDraft', {
         staticSiteId: {type: DataTypes.INTEGER, primaryKey: true},
@@ -110,7 +98,7 @@ export default async function (sequelize: Sequelize) {
     });
     await RenderReceipt.sync({});
 	return {
-        SiteDomain,
+        ...await syncHosting(sequelize),
         EditorDraft,
         RenderReceipt,
         RenderRecovery,

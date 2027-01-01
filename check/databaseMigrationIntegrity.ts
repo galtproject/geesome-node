@@ -78,6 +78,7 @@ const migrationDirs: Record<MigrationModule, string> = {
 };
 
 const coveredMigrations: CoveredMigration[] = [
+  {module: 'staticSiteGenerator', file: '20270101000000-hosting-registry.cjs', verifies: ['registry guards, unique identities and legacy binding parity']},
   {module: 'staticSiteGenerator', file: '20261228020000-managed-origin.cjs', verifies: ['managed origin defaults off']},
   {module: 'staticSiteGenerator', file: '20261228010000-owner-site.cjs', verifies: ['owner CID defaults off']},
   {module: 'staticSiteGenerator', file: '20261228000000-independent-origin.cjs', verifies: ['site domain approval defaults off']},
@@ -1677,6 +1678,28 @@ async function auditIndexes(schema: SchemaCache): Promise<AuditResult[]> {
   return results;
 }
 
+async function auditHostingRegistry(sequelize: Sequelize): Promise<AuditResult> {
+  const name = 'hosting registry guards, unique identities and legacy binding parity';
+  const [schema] = await sequelize.query<{ok: boolean}>(`
+    SELECT (SELECT count(*) FROM pg_trigger WHERE tgenabled IN ('O','A') AND (
+      (tgrelid=to_regclass('"siteDomains"') AND tgname='hosting_legacy' AND tgtype=29)
+      OR (tgrelid=to_regclass('"hostingBindings"') AND tgname='hosting_guard' AND tgtype=31)
+    )) = 2 AND (SELECT count(*) FROM pg_constraint WHERE convalidated AND (
+      (conrelid=to_regclass('"hostingBindings"') AND conname IN ('hostingBindings_pkey',
+        'hostingBindings_site_key','hostingBindings_zone_key','hostingBindings_legacy_key','hosting_mode'))
+      OR (conrelid=to_regclass('"hostingGrants"') AND conname IN ('hostingGrants_pkey','hostingGrants_site_fkey'))
+    )) = 7 AS ok`, {type: QueryTypes.SELECT});
+  if (!schema.ok) {
+    return {name, status: 'fail', details: 'missing registry trigger or constraint'};
+  }
+  const [row] = await sequelize.query<CountRow>(`
+    SELECT count(*) FROM "siteDomains" d FULL JOIN
+      (SELECT * FROM "hostingBindings" WHERE legacy IS NOT NULL) b USING (domain)
+    WHERE d."staticSiteId" IS DISTINCT FROM b.legacy OR d."userId" IS DISTINCT FROM b.owner
+  `, {type: QueryTypes.SELECT});
+  return {name, status: Number(row.count) ? 'fail' : 'pass'};
+}
+
 async function auditCounts(schema: SchemaCache, sequelize: Sequelize): Promise<AuditResult[]> {
   const results: AuditResult[] = [];
 
@@ -1729,6 +1752,7 @@ export async function runMigrationIntegrityAudit(options: {requireMigrationMeta?
     const schema = new SchemaCache(sequelize);
     const results = [
       ...(await auditMigrationFiles(schema, sequelize, requireMigrationMeta)),
+      ...(requireMigrationMeta ? [await auditHostingRegistry(sequelize)] : []),
       ...(await auditColumns(schema)),
       ...(await auditIndexes(schema)),
       ...(await auditCounts(schema, sequelize)),
