@@ -9,20 +9,20 @@ module.exports = async function syncHosting(db) {
         approvedOwnerCid: T.STRING(100),
         managedOrigin: {type: T.BOOLEAN, allowNull: false, defaultValue: false},
         independentOrigin: {type: T.BOOLEAN, allowNull: false, defaultValue: false},
-        staticSiteId: {type: T.INTEGER, allowNull: false, unique: true},
-        staticId: {type: T.STRING(100), allowNull: false, unique: true},
+        staticSiteId: {type: T.INTEGER, unique: true},
+        staticId: {type: T.STRING(100), unique: true},
         userId: {type: T.INTEGER, allowNull: false},
-        groupId: {type: T.INTEGER, allowNull: false},
-        creatorId: {type: T.INTEGER, allowNull: false},
+        groupId: T.INTEGER,
+        creatorId: T.INTEGER,
+        // A null site UUID identifies the original group publication.
+        site: {type: T.UUID, unique: true},
+        zone: {type: T.STRING(253), unique: true}
     }, {timestamps: false});
     await SiteDomain.sync({});
 
-    const HostingBinding = db.models.hostingBinding || db.define('hostingBinding', {
-        domain: {type: T.STRING(253), primaryKey: true},
-        owner: {type: T.INTEGER, allowNull: false},
-        legacy: {type: T.INTEGER, unique: true},
-        site: {type: T.UUID, unique: true},
-        zone: {type: T.STRING(253), unique: true},
+    // The migration adds the reference after upgrading existing siteDomains.
+    const HostingSite = db.models.hostingSite || db.define('hostingSite', {
+        site: {type: T.UUID, primaryKey: true},
         state: {type: T.STRING(16), allowNull: false},
         policy: T.STRING(32),
         challenge: T.STRING(64),
@@ -32,9 +32,9 @@ module.exports = async function syncHosting(db) {
         validUntil: T.DATE,
         epoch: {type: T.INTEGER, allowNull: false, defaultValue: 0}
     }, {timestamps: false});
-    await HostingBinding.sync({});
+    await HostingSite.sync({});
     const HostingGrant = db.models.hostingGrant || db.define('hostingGrant', {
-        site: {type: T.UUID, primaryKey: true, references: {model: HostingBinding, key: 'site'}, onDelete: 'RESTRICT'},
+        site: {type: T.UUID, primaryKey: true, references: {model: HostingSite, key: 'site'}, onDelete: 'RESTRICT'},
         publisher: {type: T.STRING(100), primaryKey: true},
         owner: {type: T.INTEGER, allowNull: false},
         epoch: {type: T.INTEGER, allowNull: false},
@@ -44,5 +44,5 @@ module.exports = async function syncHosting(db) {
         verifier: {type: T.STRING(64), allowNull: false}
     }, {timestamps: false});
     await HostingGrant.sync({});
-    return {SiteDomain, HostingBinding, HostingGrant};
+    return {SiteDomain, HostingSite, HostingGrant};
 };

@@ -61,8 +61,9 @@ No DNS writes or gateway administration rights belong in publication grants.
    operator verification on ownership or policy changes. Monitor renewal
    separately from releases. No per-release domain challenge.
 4. Introduce a shared hostname reservation registry with unique canonical host,
-   mode, owner and immutable target ID. Backfill existing siteDomains under a
-   binding-write pause. Check legacy collisions and reserved base domains,
+   mode, owner and immutable target ID. Extend siteDomains in place under a
+   binding-write pause. Keep one row per name and store proof and grants
+   separately by site UUID. Check legacy collisions and reserved base domains,
    fail closed on conflicts and make both legacy and new bind/revoke paths
    participate in one transaction. Enforce exclusivity even with older writers
    using database constraints or disable them before opening enrollment.

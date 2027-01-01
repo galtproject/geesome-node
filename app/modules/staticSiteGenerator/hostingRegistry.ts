@@ -68,12 +68,13 @@ export class HostingRegistry {
         requireState(this.db.getDialect() === 'postgres', 'postgres_required');
         return this.db.transaction({isolationLevel: Transaction.ISOLATION_LEVELS.READ_COMMITTED}, async tx => {
             // Hold DDL out until commit. Model sync alone must never authorize enrollment.
-            await this.db.query('LOCK TABLE "siteDomains", "hostingBindings" IN ROW EXCLUSIVE MODE', {transaction: tx});
+            await this.db.query('LOCK TABLE "siteDomains", "hostingSites" IN ROW EXCLUSIVE MODE', {transaction: tx});
             const [guards] = await this.db.query<{ok: boolean}>(`
-                SELECT count(*) = 2 AND current_setting('session_replication_role') = 'origin' AS ok FROM pg_trigger
-                WHERE tgenabled IN ('O','A') AND (
-                    (tgrelid = '"siteDomains"'::regclass AND tgname = 'hosting_legacy' AND tgtype = 29) OR
-                    (tgrelid = '"hostingBindings"'::regclass AND tgname = 'hosting_guard' AND tgtype = 31))`,
+                SELECT current_setting('session_replication_role') = 'origin'
+                    AND EXISTS (SELECT FROM pg_trigger WHERE tgrelid='"siteDomains"'::regclass
+                        AND tgname='hosting_guard' AND tgtype=23 AND tgenabled IN ('O','A'))
+                    AND EXISTS (SELECT FROM pg_constraint WHERE conrelid='"hostingSites"'::regclass
+                        AND conname='hosting_domain' AND convalidated) AS ok`,
                 {type: QueryTypes.SELECT, transaction: tx});
             requireState(guards.ok, 'registry_migration_required');
             return work(tx);
@@ -82,7 +83,7 @@ export class HostingRegistry {
 
     private async lock(tx: Transaction, site: string, active = false) {
         const [row] = await this.db.query<Binding>(
-            'SELECT * FROM "hostingBindings" WHERE site=$site FOR UPDATE',
+            'SELECT s.*, domain, zone, "userId" AS owner FROM "hostingSites" s JOIN "siteDomains" USING(site) WHERE site=$site FOR UPDATE',
             {bind: {site}, transaction: tx, type: QueryTypes.SELECT});
         requireState(row && row.state !== 'revoked', 'site_unavailable');
         if (active) {
@@ -108,12 +109,18 @@ export class HostingRegistry {
             const site = randomUUID();
             const value = 'geesome-site=' + secret();
             // Only never-verified, expired reservations may be released.
-            await this.db.query(`DELETE FROM "hostingBindings" WHERE zone=$zone
-                AND state='pending' AND deadline <= clock_timestamp()`, {bind: {zone}, transaction: tx});
-            await this.db.query(`INSERT INTO "hostingBindings"
-                (domain, owner, site, zone, state, policy, challenge, deadline)
-                VALUES ($domain,$owner,$site,$zone,'pending',$policy,$challenge,clock_timestamp()+interval '15 minutes')`,
-                {bind: {domain, owner, site, zone, policy, challenge: digest(value)}, transaction: tx});
+            const [expired] = await this.db.query(`DELETE FROM "hostingSites" s USING "siteDomains" d
+                WHERE s.site=d.site AND d.zone=$zone AND state='pending' AND deadline <= clock_timestamp()
+                RETURNING s.site`, {bind: {zone}, transaction: tx});
+            if (expired.length) {
+                await this.db.query('DELETE FROM "siteDomains" WHERE site=$site',
+                    {bind: {site: (expired[0] as {site: string}).site}, transaction: tx});
+            }
+            await this.db.query(`INSERT INTO "siteDomains" (domain, "userId", site, zone)
+                VALUES ($domain,$owner,$site,$zone)`, {bind: {domain, owner, site, zone}, transaction: tx});
+            await this.db.query(`INSERT INTO "hostingSites" (site, state, policy, challenge, deadline)
+                VALUES ($site,'pending',$policy,$challenge,clock_timestamp()+interval '15 minutes')`,
+                {bind: {site, policy, challenge: digest(value)}, transaction: tx});
             return {site, name, value};
         });
     }
@@ -129,15 +136,15 @@ export class HostingRegistry {
             const row = await this.lock(tx, site);
             await this.requireOwner(tx, row.owner);
             requireState(row.zone === this.checkZone(row.domain) && row.policy === policy, 'site_changed');
-            const [updated] = await this.db.query(`UPDATE "hostingBindings"
+            const [updated] = await this.db.query(`UPDATE "hostingSites"
                 SET state='verified', verified=clock_timestamp(), "validUntil"=$validUntil,
                     proof=challenge, challenge=NULL, deadline=NULL
                 WHERE site=$site AND challenge=$challenge AND deadline > clock_timestamp()
                     AND $validUntil::timestamptz > clock_timestamp() AND state IN ('pending','suspended')
-                RETURNING site, domain, state, verified, "validUntil"`,
+                RETURNING site, state, verified, "validUntil"`,
                 {transaction: tx, bind: {site, validUntil, challenge: pending.challenge}});
             requireState(updated.length === 1, 'challenge_expired_or_changed');
-            return updated[0];
+            return {domain: row.domain, ...updated[0] as object};
         });
     }
 
@@ -149,7 +156,7 @@ export class HostingRegistry {
             requireState(row.state !== 'pending' || command === 'revoke', 'not_verified');
             const value = command === 'renew' ? 'geesome-site=' + secret() : null;
             const state = command === 'revoke' ? 'revoked' : 'suspended';
-            await this.db.query(`UPDATE "hostingBindings" SET state=$state, epoch=epoch+1, policy=$policy,
+            await this.db.query(`UPDATE "hostingSites" SET state=$state, epoch=epoch+1, policy=$policy,
                 challenge=$challenge::text, deadline=CASE WHEN $challenge::text IS NULL THEN NULL
                     ELSE clock_timestamp()+interval '15 minutes' END WHERE site=$site`,
                 {transaction: tx, bind: {site, policy, state, challenge: value && digest(value)}});
@@ -176,8 +183,8 @@ export class HostingRegistry {
             }
             const [made] = await this.db.query(`INSERT INTO "hostingGrants"
                 (site, publisher, owner, epoch, version, scopes, expires, verifier)
-                SELECT site, $publisher, owner, epoch, $version, $requested, $expires, $verifier
-                FROM "hostingBindings" WHERE site=$site AND $expires::timestamptz > clock_timestamp()
+                SELECT site, $publisher, $owner, epoch, $version, $requested, $expires, $verifier
+                FROM "hostingSites" WHERE site=$site AND $expires::timestamptz > clock_timestamp()
                     AND $expires::timestamptz <= "validUntil"
                 RETURNING version`, {transaction: tx, bind});
             requireState(made.length === 1, 'invalid_expiry');
@@ -205,16 +212,16 @@ export class HostingRegistry {
             const row = await this.lock(tx, subject.site, true);
             const [grant] = await this.db.query<{epoch: number, version: string, verifier: string}>(`
                 SELECT g.epoch, g.version, g.verifier FROM "hostingGrants" g
-                JOIN "hostingBindings" b ON b.site=g.site AND b.epoch=g.epoch AND b.owner=g.owner
+                JOIN "hostingSites" b ON b.site=g.site AND b.epoch=g.epoch
                 WHERE g.site=$site AND g.owner=$owner AND g.publisher=$publisher AND $scope=ANY(g.scopes)
                     AND g.expires > clock_timestamp() AND b."validUntil" > clock_timestamp()`,
                 {transaction: tx, type: QueryTypes.SELECT,
                     bind: {site: row.site, owner: subject.owner, publisher: subject.publisher, scope}});
-            requireState(grant && timingSafeEqual(Buffer.from(grant.verifier), Buffer.from(digest(token))), 'denied');
+            requireState(row.owner === subject.owner && grant && timingSafeEqual(Buffer.from(grant.verifier), Buffer.from(digest(token))), 'denied');
             const result = await work(tx, {epoch: grant.epoch, version: grant.version});
             // Another SQL lock may have delayed the write past its authority.
             const live = await this.db.query(`SELECT 1 FROM "hostingGrants" g
-                JOIN "hostingBindings" b ON b.site=g.site AND b.epoch=g.epoch
+                JOIN "hostingSites" b ON b.site=g.site AND b.epoch=g.epoch
                 WHERE g.site=$site AND g.version=$version AND b.state='verified'
                   AND g.expires > clock_timestamp() AND b."validUntil" > clock_timestamp()`,
                 {type: QueryTypes.SELECT, transaction: tx, bind: {site: row.site, version: grant.version}});
@@ -224,9 +231,9 @@ export class HostingRegistry {
     }
 
     async status(site: string) {
-        const [row] = await this.db.query(`SELECT site, domain, zone, owner, state, epoch, policy, deadline,
+        const [row] = await this.db.query(`SELECT site, domain, zone, "userId" AS owner, state, epoch, policy, deadline,
             verified, "validUntil", "validUntil" <= clock_timestamp() AS expired
-            FROM "hostingBindings" WHERE site=$site`, {bind: {site}, type: QueryTypes.SELECT});
+            FROM "hostingSites" JOIN "siteDomains" USING(site) WHERE site=$site`, {bind: {site}, type: QueryTypes.SELECT});
         requireState(row, 'site_unavailable');
         return row;
     }

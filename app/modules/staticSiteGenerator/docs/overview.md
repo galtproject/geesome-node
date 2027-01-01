@@ -28,30 +28,30 @@ and [reviewed plan](../../../../planning/plans/hosting-registry.json).
    Use the normal `npm run database:sync-models`, `npm run migrate-all-database`
    and `npm run database:migration-integrity` sequence. A model sync alone
    cannot enable the registry. Stop on any conflict or missing guard.
-2. The migration locks both tables and backfills the legacy domain, site and
-   owner. Row triggers on `siteDomains` mirror existing bind, rename and revoke
-   transactions, including old CLI writes. Managed and owner flags stay on
-   their existing rows. Read committed is required for new bindings. A
-   transaction lock on the last two labels serializes all writers sharing a
-   registrable zone, including multi-label public suffixes. The exact suffix
-   check after the wait allows unrelated zones and existing legacy siblings.
-   Keep the migration in place when rolling application binaries back.
+2. The migration extends `siteDomains` in place. Schedule downtime for
+   the table lock. Existing rows retain all pins and flags. A null `site`
+   UUID means a legacy publication. A non-null UUID reserves a zone and
+   excludes all group publication fields. Proof and grant data live in
+   `hostingSites` and `hostingGrants` keyed by UUID. Neither stores a domain.
+   The foreign key prevents an old delete by hostname from releasing a
+   reservation, including after revocation. A single trigger serializes
+   inserts and renames by the last two labels at read committed isolation.
+   The zone check after the wait allows unrelated names and legacy siblings.
 3. Audit the lockfile's public suffix data before enabling or updating it.
-   Recheck existing zones and reserved names on any change. Use an isolated
-   database role for administration. Restrict DDL, direct registry writes,
-   trigger changes and TRUNCATE to trusted maintenance. The legacy trigger
-   runs with caller privileges. Trusted legacy bind/revoke operators need
-   their normal siteDomains rights plus SELECT, INSERT and DELETE on
-   hostingBindings for the mirror. Treat them as privileged administrators,
-   never grant these rights to public readers. Check parity and exercise a
-   bind and revoke with the intended role before resuming legacy writes. Older readers cannot select an independent
-   site because it has no legacy row.
+   Recheck existing zones and reserved names on any change. Restrict DDL,
+   trigger changes and TRUNCATE to trusted maintenance. Grant legacy operators
+   SELECT and DELETE on `siteDomains`, INSERT on legacy columns only and UPDATE
+   only on approval fields. Give them no rights on proofs or grants. Old
+   versions of list can show all domains and UUIDs. Use the updated CLI for
+   legacy-only output. Verify the upgraded pins, bind and revoke with the
+   intended role. The old reader requires a matching group publication, so it
+   cannot serve a reservation. Keep the migration when rolling binaries back.
 4. To disable, stop enrollment and grant consumers, remove the flag from
    every process and revoke affected grants. Disabling alone does not destroy
    reservations or invalidate credentials on a later restart. Preserve the
    database, including tombstones. Migration down refuses any independent
-   record, even revoked. Before first use only, down removes the triggers and
-   legacy mirrors while preserving the original table. Never force it.
+   record, even revoked. Before first use only, down removes the guard and
+   added domain columns and restores the original required fields. Never force it.
 
 ### Local administrator commands
 
