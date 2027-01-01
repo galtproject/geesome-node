@@ -6,8 +6,8 @@
   "requirements": [
     {
       "id": "R1",
-      "text": "Bind a single-use expiring DNS TXT challenge to site, hostname and owner. Reserve the entire registrable domain across all writers. Suspend on transfer, expiry or lost control. Require fresh verification after ownership or policy changes. Never recycle revoked domains.",
-      "check": "Reject expired, reused and mismatched proofs. Race a new binding against legacy parent, sibling and child claims in both orders. Only compatible claims survive. Verify suspension on transfer, denial of re-enrollment after revocation and unchanged group, managed, owner, standalone and Kubo behavior.",
+      "text": "Bind a single-use expiring DNS TXT challenge to site, hostname and owner. Reserve an entire fresh registrable domain across all writers. Suspend on transfer, expiry or lost control. Require fresh verification after ownership or policy changes. Never recycle revoked domains.",
+      "check": "Reject expired, reused and mismatched proofs. Even with valid proof, reject previously used zones with inherited cookies, service workers or sensitive routes. Race a new binding against legacy parent, sibling and child claims in both orders. Only compatible claims survive. Verify suspension on transfer, denial of re-enrollment after revocation and unchanged group, managed, owner, standalone and Kubo behavior.",
       "links": [
         "staticSiteGenerator/decisions/D1",
         "staticSiteGenerator/decisions/D2",
