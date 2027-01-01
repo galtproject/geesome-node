@@ -1,0 +1,185 @@
+{
+  "title": "Consolidate domain reservations in siteDomains",
+  "source": "https://github.com/galtproject/geesome-node/issues/1833 and direct owner instruction after independent comparison of registry designs",
+  "scope": "Follow up merged #1832. Extend siteDomains in place. Keep proofs and grants by UUID, preserve all states and pins. Preserve D1–D8, disable by default. No new public handlers, deployments or live DNS.",
+  "stages": [
+    {
+      "kind": "requirements",
+      "owner": "Coordinator",
+      "orchestration": "Compare the request with current behavior. Agree on acceptance criteria. Assign an independent review using the pre-implementation review guide. Show the approved file map and commit it in preReview before coding.",
+      "tasks": [
+        {
+          "refs": [
+            "R1"
+          ],
+          "text": "Remove the domain mirror. Preserve the landed plan and gate staging on this follow-up.",
+          "check": "Review D7, both CLIs, old SQL and reader paths. Check the roadmap and independent contract review.",
+          "done": true
+        },
+        {
+          "refs": [
+            "R2"
+          ],
+          "text": "Upgrade fresh and prior installations safely. Retain all registrations, proofs, epochs, owner pins and grants.",
+          "check": "Exercise pre-sync and post-sync, legacy and independent data, invalid mirror rollback, protected downgrade and migration integrity.",
+          "done": true
+        },
+        {
+          "refs": [
+            "R3"
+          ],
+          "text": "Protect exclusive zones and publisher authority without duplicating domains.",
+          "check": "Race both orders and test old DELETE, list isolation, disabled operation, revocation and expiry in PostgreSQL.",
+          "done": true
+        },
+        {
+          "refs": [
+            "R4"
+          ],
+          "text": "Document transition, verification and recovery.",
+          "check": "Run mixed legacy Docker sites, scoped tests, planning history and CI. Record limitations.",
+          "done": true
+        }
+      ]
+    },
+    {
+      "kind": "implementation",
+      "owner": "Coordinator",
+      "orchestration": "One editor after isolated approval. Schema and migration before service, CLI and tests. Stop for changed authority or product scope.",
+      "tasks": [
+        {
+          "refs": [
+            "R1",
+            "R4"
+          ],
+          "text": "Update the roadmap and the operator guide for the single registry.",
+          "check": "Review changes to the specification and run planning checks.",
+          "done": false
+        },
+        {
+          "refs": [
+            "R2",
+            "R3"
+          ],
+          "text": "Build the registry, migration, local operator boundary and offline regression fixtures.",
+          "check": "Run against disposable PostgreSQL with synthetic challenges, independent sessions and revoked grants.",
+          "done": false
+        }
+      ]
+    },
+    {
+      "kind": "verification",
+      "owner": "Coordinator",
+      "orchestration": "Integrate the changes and verify the same revision against the requirements. Return failures to the implementer and rerun checks.",
+      "tasks": [
+        {
+          "refs": [
+            "R1",
+            "R2",
+            "R3",
+            "R4"
+          ],
+          "text": "Verify on clean models and a populated legacy fixture. Inspect both affected and unaffected workflows.",
+          "check": "Compare every requirement with reproducible results. Record limits. Require independent re-review after fixes.",
+          "done": false
+        }
+      ]
+    },
+    {
+      "kind": "review",
+      "owner": "subagent",
+      "orchestration": "Give an independent reviewer the post-implementation review guide, the request, plan, and BASE, PLAN, and IMPL SHAs. Check the diff against the requirements and file map. Verify tests and safety. Record postReview and publish the report in the PR.",
+      "tasks": [
+        {
+          "refs": [
+            "R1",
+            "R2",
+            "R3",
+            "R4"
+          ],
+          "text": "Challenge the implementation, specification changes, all writer paths, concurrency and rollback.",
+          "check": "Compare every requirement with reproducible results. Record limits. Require independent re-review after fixes.",
+          "done": false
+        }
+      ]
+    }
+  ],
+  "preReview": {
+    "base": "18051fdd792f7a8888c6f92451244d7ff40d9585",
+    "verdict": "approved",
+    "files": [
+      {
+        "path": "planning/plans/single-domain-registry.json",
+        "change": "Record #1833 contract and reviews",
+        "check": "Ready and done"
+      },
+      {
+        "path": "planning/roadmap.json",
+        "change": "Link follow-up before staging",
+        "check": "Coverage and status"
+      },
+      {
+        "path": "docs/implemented.md",
+        "change": "Link evidence",
+        "check": "Check scope"
+      },
+      {
+        "path": "docs/plans/universal-static-hosting.md",
+        "change": "Document one record",
+        "check": "D7 alignment"
+      },
+      {
+        "path": "app/modules/staticSiteGenerator/docs/overview.md",
+        "change": "Operator role, migration and rollback",
+        "check": "Review legacy and new paths"
+      },
+      {
+        "path": "app/modules/staticSiteGenerator/models.ts",
+        "change": "Use active models",
+        "check": "Full sync"
+      },
+      {
+        "path": "app/modules/staticSiteGenerator/domainModels.cjs",
+        "change": "One domain row with separate site and grant models",
+        "check": "Sync both orders"
+      },
+      {
+        "path": "app/modules/staticSiteGenerator/migrations/20270101010000-single-domain-registry.cjs",
+        "change": "Validate, transfer and retire the old mirror transactionally",
+        "check": "Legacy pins, grant retention, invalid state and guarded downgrade"
+      },
+      {
+        "path": "app/modules/staticSiteGenerator/hostingRegistry.ts",
+        "change": "Enroll and authorize via site UUID",
+        "check": "Lifecycle, races and fencing"
+      },
+      {
+        "path": "bash/sites.ts",
+        "change": "Filter legacy operations",
+        "check": "Mixed list and revoke"
+      },
+      {
+        "path": "bash/test-sites.sh",
+        "change": "Exercise real upgrade and mixed HTTP behavior",
+        "check": "Dynamic sites stack"
+      },
+      {
+        "path": "check/databaseMigrationIntegrity.ts",
+        "change": "Audit final registry after both migrations",
+        "check": "PostgreSQL integrity"
+      },
+      {
+        "path": "test/hostingRegistry.test.ts",
+        "change": "Rehearse the transition and existing invariants",
+        "check": "PostgreSQL 14 and 17"
+      }
+    ],
+    "risks": [
+      "Older binaries may have registered sites or issued grants. Legacy DELETE targets only the hostname. Sync can precede migration."
+    ],
+    "recommendations": [
+      "Freeze the landed plan and original migration with its model helper. Reject inconsistent state under lock. Use one domain guard and a foreign key to protect reservations. Require backup and fail closed on downgrade. Review the full D7 contract even with empty specification delta."
+    ]
+  },
+  "postReview": null
+}
