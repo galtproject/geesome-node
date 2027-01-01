@@ -35,8 +35,7 @@
       "text": "Launch disabled. Reconcile receipts, grant revocation and retained holds before rollback or retirement.",
       "check": "Rehearse lock loss at commit and a failed switch in isolation. Block routes with no verified predecessor. Deny compromised hosts at every edge and preserve tombstones.",
       "links": [
-        "staticSiteGenerator/decisions/D5",
-        "staticSiteGenerator/decisions/D8"
+        "staticSiteGenerator/decisions/D5"
       ]
     },
     {
