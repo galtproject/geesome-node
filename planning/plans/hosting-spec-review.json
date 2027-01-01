@@ -88,7 +88,7 @@
           ],
           "text": "Apply both independent review guides on the full contract and the implementation diff.",
           "check": "Account for removals and retained guarantees. No unaddressed material findings or inferred product acceptance.",
-          "done": false
+          "done": true
         }
       ]
     }
@@ -158,5 +158,14 @@
       "Repeat pre-review approved the proposed corrections and ten-path map. Recheck the full candidate at IMPL. New-mode Range behavior must preserve legacy partial responses."
     ]
   },
-  "postReview": null
+  "postReview": {
+    "plan": "231746a1b396ec0210d93b191118b3cd291877f4",
+    "commit": "f3169bec144c8125cd672534e58d3da871cc42f1",
+    "verdict": "approved",
+    "evidence": {
+      "R1": "Installed the isolated lock from an empty dependency directory with frozen Yarn and scripts disabled. The installed spec:review output matched the original empty comparison from ec4c6dd9. The pinned specification guide matches the CLI handoff. Both review stages are documented.",
+      "R2": "Independent specification review initially requested changes on the empty delta and approved the revised contract after rechecking the full candidate. The comparison shows 11 updated requirements, no added or removed IDs and eight unchanged proposed decisions. Repeat review restored the fresh-domain condition and rejects inherited origin state despite valid proof. Added observable failures for competing binders, revoked replay, validator drift, asset grace, cancellation, stale rollback, missing local leaves and lost storage fences. Default-off belongs to hosting R6 and grant checks to publication R1. Legacy partial responses remain intact by contract. Runtime cases remain future tests.",
+      "R3": "Independent review reconciled all ten paths. Verified registry R6 and activation R4 in context and reverse impact, D6 independent of HTTP readiness, and unchanged earlier plans, TODO index and design. Eight planning tests passed, including the product-only negative control. Pre-report coverage correctly failed. Clean report and CI checks are recorded in the PR."
+    }
+  }
 }
