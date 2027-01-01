@@ -10,6 +10,7 @@ node_modules
 *.sqlite
 *.zip
 docs
+planning
 coverage
 .nyc_output
 frontend/.parcel-cache

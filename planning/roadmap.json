@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "project": "GeeSome Node",
+  "milestones": [
+    {"id": "adoption", "title": "Adopt reviewed plans without losing backlog history"}
+  ],
+  "items": [
+    {
+      "id": "planning-core",
+      "milestone": "adoption",
+      "module": "planning",
+      "title": "Introduce Planning Core and Roadmap",
+      "dependsOn": [],
+      "plan": "plans/planning-core.json"
+    },
+    {
+      "id": "backlog-audit",
+      "milestone": "adoption",
+      "module": "planning",
+      "title": "Reconcile active TODO sections with delivery evidence before migrating tasks",
+      "dependsOn": ["planning-core"],
+      "plan": null
+    }
+  ]
+}

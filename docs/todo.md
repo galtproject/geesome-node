@@ -26,6 +26,8 @@ the same pull request.
   trust and signed-release import without that private key. Choose an explicit manual retention
   policy before pruning old release rows/pins.
 
+<!-- /todo-section -->
+
 ## Current Priority
 
 1. Complete browser-first secure chat beyond direct messages.
