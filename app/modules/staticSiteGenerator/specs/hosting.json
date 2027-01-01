@@ -6,17 +6,18 @@
   "requirements": [
     {
       "id": "R1",
-      "text": "Prove control with a single-use expiring DNS TXT challenge distinct from DNSLink. Keep group, managed, owner, standalone and Kubo routes unchanged. Reserve a fresh registrable domain across all writers and verify one-time domain proof.",
+      "text": "Prove control with a single-use expiring DNS TXT challenge. Keep group, managed, owner, standalone and Kubo routes unchanged. Reserve a fresh registrable domain across all writers and verify one-time domain proof.",
       "check": "Competing enrollments, stale challenge, wrong tenant, rotated key, legacy API reuse, changed policy and revoked worker all fail closed. No rights to unrelated sites or general user operations.",
       "links": [
         "staticSiteGenerator/decisions/D1",
-        "staticSiteGenerator/decisions/D2"
+        "staticSiteGenerator/decisions/D2",
+        "staticSiteGenerator/decisions/D7"
       ]
     },
     {
       "id": "R2",
-      "text": "Serve one coherent manifest per authorized host and generation. Validate authority and path before normalization and recheck policy before headers. Serve /_astro/app.hash.js and CSS as same-origin assets, /data/v1/clock.json and /data/v1/manifest.json as nosniff JSON, /robots.txt and /sitemap.xml as validated static files. No directory listings, fallback or proxy-generated partial responses.",
-      "check": "Two real origins and negative authority cases, unknown hosts, nested 308 with query, 404, GET/HEAD, conditional GET, policy changes, alias and direct-port probes. Same bytes under JS and JSON use path-specific MIME. Revocation overrides a warm ETag. Require 421 on unknown hosts, 404 on missing entries, 405 on other methods and 503 on unavailable storage. Check no-store on errors and no unauthorized 304 or 206.",
+      "text": "Serve one coherent manifest per authorized host and generation. Validate authority and path before normalization and recheck policy before headers. Serve /_assets/demo.hash.js and CSS as same-origin assets, /data/v1/sample.json and /data/v1/manifest.json as nosniff JSON, /robots.txt and /sitemap.xml as validated static files. No directory listings, fallback or proxy-generated partial responses.",
+      "check": "Two synthetic origins and negative authority cases, unknown hosts, nested 308 with query, 404, GET/HEAD, conditional GET, policy changes, unregistered alias and direct-port probes. Same bytes under JS and JSON use path-specific MIME. Revocation overrides a warm ETag. Require 421 on unknown hosts, 404 on missing entries, 405 on other methods and 503 on unavailable storage. Check no-store on errors and no unauthorized 304 or 206.",
       "links": [
         "staticSiteGenerator/decisions/D1",
         "staticSiteGenerator/decisions/D3"
@@ -24,8 +25,8 @@
     },
     {
       "id": "R3",
-      "text": "Isolate executable HTML to sites nginx. Enforce CSP, deterministic MIME, asset grace and one guarded old-tab recovery on rollback.",
-      "check": "Load real dist in a clean and warmed browser at mobile and desktop sizes. Verify scripts, CSS, clock JSON, sitemap and navigation, no cross-site reads or service workers. Repeat during A → B → A with old assets and tabs. Preserve owner withdrawal and managed viewer tests.",
+      "text": "Isolate executable HTML to sites nginx. Enforce CSP, deterministic MIME and bounded asset grace. After rollback never serve withdrawn assets.",
+      "check": "Use fresh and warm synthetic browser sessions. Verify scripts, CSS, JSON, sitemap and navigation, blocked cross-site reads and workers. During A → B → A a B-only asset returns 404. Revalidation serves A with the current policy. Preserve owner withdrawal and managed viewer tests.",
       "links": [
         "staticSiteGenerator/decisions/D3"
       ]
@@ -40,20 +41,19 @@
     },
     {
       "id": "R5",
-      "text": "Keep the AI Hysteria publishing workflow external. Bind protected dispatch to current main, UTC date and artifact digest. Keep DNSLink until explicit adoption.",
-      "check": "Run trusted staging cycles for daily UTC, rapid merges, cancelled jobs and rollback. Measure build, transfer, activation, probes and recovery separately. Compare the consumer pilot target of nine of ten merges published within ten minutes of assessment readiness. Record misses, never infer launch approval.",
+      "text": "Enforce one routing authority per hostname across modes, including after revocation and restart.",
+      "check": "Bind alpha.test and beta.test to different roots with the same paths. Race competing bindings, revoke alpha.test and retry with a warm validator. Require 421 for the revoked host and unchanged bytes on beta.test. Reject cross-host redirects and validators.",
       "links": [
-        "staticSiteGenerator/decisions/D7",
-        "staticSiteGenerator/decisions/D8"
+        "staticSiteGenerator/decisions/D1",
+        "staticSiteGenerator/decisions/D7"
       ]
     },
     {
       "id": "R6",
-      "text": "Keep the alias outside site selection. Route only the canonical domain through the shared listener.",
-      "check": "On staging verify aihysteria.fyi redirects once to aihysteria.org preserving path and query. Verify a second unrelated domain with conflicting names and different CIDs.",
+      "text": "Keep feature enablement independent of site grants and disabled by default.",
+      "check": "In a disposable stack attempt enablement with a publisher grant and verify denial. Simulate an operator enabling the mode, loss of a required fence and restart. Confirm fail-closed routing and unchanged legacy responses.",
       "links": [
-        "staticSiteGenerator/decisions/D1",
-        "staticSiteGenerator/decisions/D7"
+        "staticSiteGenerator/decisions/D8"
       ]
     }
   ]

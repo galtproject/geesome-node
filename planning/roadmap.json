@@ -246,8 +246,8 @@
       "id": "hosting-client",
       "milestone": "p2",
       "module": "api",
-      "title": "5. Check the external geesome-libs handoff or record direct HTTP",
-      "kind": "research",
+      "title": "5. Verify the HTTP contract against protocol fixtures and any available SDK adapter",
+      "kind": "task",
       "parent": "universal-static-hosting",
       "issue": "https://github.com/galtproject/geesome-node/issues/1825",
       "dependsOn": [
@@ -259,11 +259,11 @@
       "plan": null
     },
     {
-      "id": "hosting-consumer",
+      "id": "hosting-isolation",
       "milestone": "p2",
       "module": "staticSiteGenerator",
-      "title": "6. Verify external AI Hysteria staging evidence and adoption decision",
-      "kind": "research",
+      "title": "6. Verify multi-site isolation, suspension and rollback in a disposable stack",
+      "kind": "task",
       "parent": "universal-static-hosting",
       "issue": "https://github.com/galtproject/geesome-node/issues/1825",
       "dependsOn": [
@@ -273,8 +273,9 @@
       "refs": [
         "staticSiteGenerator/hosting/R5",
         "staticSiteGenerator/hosting/R6",
-        "staticSiteGenerator/hosting/R4",
-        "api/publication/R3"
+        "staticSiteGenerator/hosting/R3",
+        "api/publication/R2",
+        "storage/retention/R2"
       ],
       "plan": null
     },

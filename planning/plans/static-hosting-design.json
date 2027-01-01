@@ -45,7 +45,7 @@
           ],
           "text": "Review carried tooling and document the platform boundary across active instructions and tracking surfaces.",
           "check": "Run frozen install and negative controls.",
-          "done": false
+          "done": true
         },
         {
           "refs": [
@@ -54,7 +54,7 @@
           ],
           "text": "Replace project-specific decisions and work with platform contracts and synthetic isolation checks.",
           "check": "Inspect prerequisites, searches, cross-host behavior and rollback cases.",
-          "done": false
+          "done": true
         }
       ]
     },
@@ -71,7 +71,7 @@
           ],
           "text": "Verify both diffs and the planning flow.",
           "check": "Run all requirement checks and inspect scoped changes.",
-          "done": false
+          "done": true
         }
       ]
     },

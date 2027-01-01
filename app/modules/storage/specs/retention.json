@@ -15,7 +15,7 @@
     {
       "id": "R2",
       "text": "Require PostgreSQL storage fencing from import through proof and durable holds. Quarantine uncertain intents. Retire only under an exclusive fence. Never upgrade a shared fence.",
-      "check": "Shared CID across tenants and other consumers, interrupted import, lost lease, GC race, full quota, missing rollback root and slow readers. Active and retained trees remain fully readable after disposable GC. Never test cleanup on production.",
+      "check": "Shared CID across tenants and other storage users, interrupted import, lost lease, GC race, full quota, missing rollback root and slow readers. Active and retained trees remain fully readable after disposable GC. Never test cleanup on production.",
       "links": [
         "staticSiteGenerator/decisions/D4",
         "staticSiteGenerator/decisions/D5"

@@ -16,8 +16,8 @@
     {
       "id": "D3",
       "status": "proposed",
-      "text": "Approve the asset and script profile, including SVG and inline Astro output.",
-      "rationale": "A real build must satisfy the isolated CSP without weakening managed viewers."
+      "text": "Which static asset types and script policies can the isolated viewer safely support?",
+      "rationale": "SVG and inline scripts require separate review. Shared viewer restrictions must remain intact."
     },
     {
       "id": "D4",
@@ -34,20 +34,20 @@
     {
       "id": "D6",
       "status": "proposed",
-      "text": "Select direct HTTP or a separate geesome-libs client.",
-      "rationale": "The API needs bounded reconciliation. Server work cannot assume an SDK release."
+      "text": "Should geesome-libs expose the publication operations as a typed SDK?",
+      "rationale": "The HTTP protocol must remain independently testable with bounded retries and cancellation."
     },
     {
       "id": "D7",
       "status": "proposed",
-      "text": "Will AI Hysteria replace DNSLink and revise H1/H2?",
-      "rationale": "The current publication choice remains in effect until that project approves a single serving authority."
+      "text": "Which registry constraints and reader checks enforce a single routing authority for each host?",
+      "rationale": "A missing, revoked or ambiguous binding must fail closed. Falling through to another mode could expose unrelated content or bypass suspension."
     },
     {
       "id": "D8",
       "status": "proposed",
-      "text": "Authorize a launch window and operational prerequisites separately.",
-      "rationale": "Passing planning and staging checks grants no right to change DNS, credentials or public traffic."
+      "text": "Which operator role may enable the platform feature after validation?",
+      "rationale": "A synthetic test result cannot authorize public traffic. Keep enablement separate from publication grants and deny by default."
     }
   ]
 }

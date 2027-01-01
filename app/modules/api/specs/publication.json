@@ -23,8 +23,8 @@
     },
     {
       "id": "R3",
-      "text": "Keep generic typed polling, cancellation and reconciliation independent of consumer workflow policy.",
-      "check": "Compare direct HTTP and any separately released client with fixtures after contract approval and with the staged API after activation. Require capped retries, deadlines and safe error codes.",
+      "text": "Expose typed failures and bounded polling, cancellation and reconciliation over HTTP independently of any SDK.",
+      "check": "Use synthetic receipt sequences to verify deadlines, cancellation, Retry-After and replay. Run the same fixtures through any available geesome-libs adapter.",
       "links": [
         "staticSiteGenerator/decisions/D6"
       ]

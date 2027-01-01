@@ -56,7 +56,7 @@ in its implementation without claiming delivery of those requirements.
 
 ```sh
 npm run modules:list
-npm run spec:search -- DNSLink
+npm run spec:search -- Idempotency-Key
 npm run spec:context -- staticSiteGenerator/hosting/R1
 npm run spec:impact -- staticSiteGenerator/decisions/D1
 npm run roadmap:context -- hosting-registry --base origin/dev
@@ -70,8 +70,9 @@ Next reports the action. Select execution only from ready or its disjoint
 parallel subset. Review includes repairs. Breakdown lists unsplit epics.
 No null plan, stale approval or requested change authorizes execution.
 Keep technical rationale in the [hosting design](../docs/plans/universal-static-hosting.md).
-External handoffs track evidence only. Require separate authority to change
-another repository, publish or operate infrastructure.
+Apply the [hosted project boundary](../AGENTS.md#hosted-project-boundaries)
+to plans, evidence and tracking text. Test reusable behavior with synthetic
+fixtures. Record private choices and workflows in the owning project only.
 
 ## Reviewed changes
 

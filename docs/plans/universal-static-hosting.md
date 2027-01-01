@@ -8,7 +8,7 @@ is delivered here. The sections below explain proposed mechanisms. The [module r
 
 [Boundary](#boundary) · [Enrollment](#enrollment) · [API](#api) ·
 [Admission](#admission) · [Release protocol](#release-protocol) ·
-[Delivery](#delivery) · [Consumer](#consumer) · [PR sequence](#pr-sequence) ·
+[Delivery](#delivery) · [Synthetic checks](#synthetic-checks) · [PR sequence](#pr-sequence) ·
 [Acceptance](#acceptance) · [Operations](#operations) · [Decisions](#decisions)
 
 ## Boundary
@@ -30,16 +30,10 @@ secrets, paid snapshots or privileged services on it.
 | [Archive driver](../../app/modules/drivers/upload/archive.ts), [content import](../../app/modules/content/index.ts#L1223-L1255) and [save-directory](../../app/modules/content/api.ts) | The archive path extracts before reporting size. A server-local path is unsuitable for remote CI. A generic content upload grants no deployment rights. Do not expose either operation to this grant. |
 | [Storage lifecycle](../../app/storageLifecycle.ts), [pin proof](../../app/modules/staticSiteGenerator/contentListPublication.ts), [maintenance](../../app/storageMaintenance.ts) and [composition durability](../composed-site-durability.md) | Reuse fenced storage and explicit recursive pin checks where compatible. A composition walk with feed assumptions or a successful pin alone cannot prove this manifest. Extend every destructive cleanup path before enabling writes. |
 
-[AI Hysteria publication at 3c9ef65](https://github.com/MicrowaveDev/ai-histeria/blob/3c9ef65/docs/publication.md)
-currently proposes ZIP upload through save-file, a directory
-`content.storageId`, then a TXT update at `_dnslink.aihysteria.org` and Kubo
-Gateway resolution by Host. An archive CID, manifest ID or numeric row is
-never the root. Local DNSLink evidence is limited to synthetic tests. This
-proposal instead routes HTTPS to sites and resolves the hostname in PostgreSQL.
-No TXT switch, DNS permission in CI, Kubo RPC access or global Kubo policy
-change. Choose one serving authority per host before cutover. No automatic
-fallback to DNSLink on missing bindings or errors. Keep the existing consumer
-decision until its owner explicitly changes it.
+The routing authority is the site registry. Resolve the authorized directory
+root, never an archive CID, manifest ID or row number. Require one mode per
+host. Reject missing or ambiguous bindings without trying another handler.
+No DNS writes or gateway administration rights belong in publication grants.
 
 ## Enrollment
 
@@ -59,12 +53,12 @@ decision until its owner explicitly changes it.
    entire domain against cross-tenant reuse. Require a second domain for a
    second tenant. No domain recycling after revocation.
 3. Prove control once using a random, single-use, time-limited DNS TXT challenge
-   bound to site, hostname and owner, distinct from DNSLink. Verify via trusted
+   bound to site, hostname and owner. Verify via trusted
    resolver, record time and evidence digest, expire unused reservations.
    Check routing and TLS independently. Refuse enrollment if control is
    ambiguous. Suspend on transfer, expiry or lost control and require fresh
    operator verification on ownership or policy changes. Monitor renewal
-   separately from releases. No per-build domain challenge.
+   separately from releases. No per-release domain challenge.
 4. Introduce a shared hostname reservation registry with unique canonical host,
    mode, owner and immutable target ID. Backfill existing siteDomains under a
    binding-write pause. Check legacy collisions and reserved base domains,
@@ -100,15 +94,14 @@ redirect destination, storage command or tenant override.
 | Operation | Input | Result |
 | --- | --- | --- |
 | GET /state | site read scope | Current release, root or null, monotone generation, policy version and source watermark. Opaque foreign IDs return 404. |
-| POST /releases | stage scope, Idempotency-Key, JSON with ordered source sequence, Git SHA, UTC snapshot date, build provenance, archive SHA-256 and length, canonical manifest digest, expected generation and current CID or null | 201 durable receipt with server release ID, state, expiry and upload path. Initial state requires generation zero and null CID. |
+| POST /releases | stage scope, Idempotency-Key, JSON with ordered source sequence, opaque source revision, archive SHA-256 and length, canonical manifest digest, expected generation and current CID or null | 201 durable receipt with server release ID, state, expiry and upload path. Initial state requires generation zero and null CID. |
 | PUT /releases/{id}/archive | stage scope, Idempotency-Key, fixed digest and bounded ZIP body | 202 after durable staging. Replay returns the existing operation. Partial writes are invisible. Resume by checking the receipt and resending whole bytes only when permitted. |
 | GET /releases/{id} or GET /receipts/{key} | read scope | Status, safe failure code, counts, digest, candidate directory CID, proof time and activation result if present. No bearer secrets or local paths. |
 | POST /releases/{id}/activate | activate scope, distinct Idempotency-Key, expected generation, expected current CID and validated candidate digest | 200 committed or unchanged with previous and current IDs, CID and generation. Only a ready release of this site can switch. |
 | POST /releases/{id}/cancel | stage scope, Idempotency-Key | Cancel pending work and fence its worker. Never delete an active or retained root. |
 
 Use separate local operator commands for status, revoke, suspend and
-`rollback(site, retainedRelease, expectedGeneration, key)`. CI can stage,
-read and activate one site's builds. No general rollback or arbitrary pin
+`rollback(site, retainedRelease, expectedGeneration, key)`. An authorized publisher can stage, read and activate releases for one site. No general rollback or arbitrary pin
 rights. Automatic rollback, if authorized later, must be limited to undoing
 the caller's exact most recent failed activation to its recorded predecessor.
 
@@ -131,7 +124,7 @@ before retrying. Never infer a failed activation from timeout.
 
 ## Admission
 
-Provisional pilot limits for measurement, independent of the owner verifier.
+Provisional platform limits for measurement, independent of the owner verifier.
 Start with one staging job per site, two workers per node, 64 MiB archive,
 128 MiB expanded, 8 MiB per file, 1 MiB per HTML document, 4096 entries
 including directories, depth 8, path 240 ASCII bytes, 100:1 expansion cap,
@@ -140,7 +133,7 @@ retained bytes, file count and worker slots before accepting a body. Count
 actual streamed bytes, enforce per-site and node budgets across processes,
 bound queue and temporary disk, propagate aborts and reject overages. Check
 edge, multipart or raw-body, proxy timeout and storage limits together.
-Measure a real dist before setting deployment values.
+Measure boundary cases using synthetic directories before adopting limits.
 
 - Use a new bounded staging adapter. Parse ZIP entries into a private
   non-executable directory. Reject encryption, unsupported compression,
@@ -154,7 +147,7 @@ Measure a real dist before setting deployment values.
   No external fetches. Reject forbidden active content and unexpected files.
   Compare sorted path, byte length, digest and type records against the
   declared canonical manifest digest. Keep transport metadata outside the tree.
-  A consumer's manifest.json is an ordinary file and cannot authorize itself.
+  An uploaded manifest.json is an ordinary file and cannot authorize itself.
 - Import the sealed directory using fixed UnixFS options and stable ordering.
   Reject links and unsupported node types. Compare the entire resulting local
   DAG, every file's bytes, names and lengths with the admitted manifest.
@@ -170,7 +163,7 @@ Measure a real dist before setting deployment values.
 
 Store independent site state, grants, immutable release records, operation
 receipts, durable jobs and root holds. Record publisher, source sequence,
-commit, snapshot, digest, importer and policy versions, root CID, counts,
+source revision, digest, importer and policy versions, root CID, counts,
 proof, timestamps and reason codes. Use a short database transaction for
 each state transition. Never hold SQL row locks or transactions across
 upload, Kubo I/O or polling. Session advisory locks deliberately span storage
@@ -201,17 +194,18 @@ protect these writes. Disable the mode if the fence is unavailable.
    live lease, proof and source freshness. Commit current pointer, generation,
    prior hold, new hold, receipt and audit event atomically. A loser gets 409.
    An absent previous release is valid only on initial publication.
-4. Require a trusted monotone sequence from the single protected release
-   workflow, independent of upload completion order. Tie each sequence to
-   immutable build inputs. Reject lower sequences and conflicting reuse.
-   Serialize dispatch and confirm the intended main SHA and UTC snapshot
-   before activation. Never let a superseded job rebase its expectation.
+4. Enforce a monotone source sequence per site, independent of upload
+   completion order. Bind each value to an immutable revision and artifact
+   digest at reservation. Reject conflicting reuse. At activation compare
+   against the committed watermark and latest authorized reservation.
+   Reject superseded attempts and older sequences, including
+   after a restart. A late retry retains its original key and expectations.
    A newer identical CID advances the watermark and generation but needs no
    pointer change or duplicate pin. A replay changes nothing. Rollback advances
    generation without reducing the high watermark. Thus A → B → A cannot
    authorize an old request for A.
 5. Protect current, staging, rollback and in-flight read holds across sites
-   and other consumers. A Kubo pin is not a reference counter. Keep at least
+   and other storage users. A Kubo pin is not a reference counter. Keep at least
    the last verified predecessor and all roots needed by the asset grace
    window. Candidate policy for staging is 24 hours and for rollback seven
    days, subject to quota and owner approval. Reject a release before switch
@@ -247,11 +241,11 @@ Already delivered bytes cannot be recalled.
 
 | Path | Response contract |
 | --- | --- |
-| / and /people/demo/ | Serve the exact directory index as text/html with UTF-8. Missing slash returns local 308 only for a proven index. Preserve query at nginx, never interpolate an upstream URL. No listings or SPA fallback. |
-| /_astro/app.hash.js and .css | text/javascript and text/css with UTF-8. Same-origin modules only. Allow the leading underscore in this segment explicitly. |
-| /data/v1/clock.json and /data/v1/manifest.json | application/json with UTF-8 and nosniff. No JSONP. Directory /data/v1/ never lists files. |
+| / and /guide/demo/ | Serve the exact directory index as text/html with UTF-8. Missing slash returns local 308 only for a proven index. Preserve query at nginx, never interpolate an upstream URL. No listings or SPA fallback. |
+| /_assets/demo.hash.js and .css | text/javascript and text/css with UTF-8. Same-origin modules only. Allow the leading underscore in this segment explicitly. |
+| /data/v1/sample.json and /data/v1/manifest.json | application/json with UTF-8 and nosniff. No JSONP. Directory /data/v1/ never lists files. |
 | /robots.txt and /sitemap.xml | text/plain and application/xml. Reject active XML, DTD and stylesheet instructions. |
-| Images and fonts | Allow signed-off static types such as image/png, image/jpeg, image/webp, image/x-icon and font/woff2 after byte checks. Reject SVG in the pilot until an isolated policy is reviewed. Use a raster icon or surface a build incompatibility. |
+| Images and fonts | Allow signed-off static types such as image/png, image/jpeg, image/webp, image/x-icon and font/woff2 after byte checks. Reject SVG by default until an isolated policy is reviewed. Use a raster icon or surface a build incompatibility. |
 
 Use slash-separated ASCII segments starting alphanumeric with dots, hyphens
 and underscores inside, except the reserved asset directory above. Reject
@@ -283,70 +277,44 @@ same-origin resource policy and a restrictive document CSP. Start with
 default-src 'none', script-src 'self', style-src 'self', connect-src 'self',
 img-src 'self', font-src 'self', worker-src 'none', object-src 'none',
 frame-ancestors 'none', base-uri 'none' and form-action 'none'. Block workers,
-embedding, remote scripts and inline script execution. Test the actual Astro
-output. Externalize inline bundles or require a separately reviewed hash
-policy. Never relax the shared viewer CSP to fit one consumer.
+embedding, remote scripts and inline script execution. Verify the policy with synthetic script,
+stylesheet and blocked inline payload fixtures. Never relax the shared viewer CSP.
 
-Bypass CDN caching for the pilot. Stable HTML, JS, CSS and JSON use private,
+Bypass CDN caching by default. Stable HTML, JS, CSS and JSON use private,
 no-cache, must-revalidate. Include site, generation, policy version, path,
 MIME and byte digest in the ETag. Return 304 only after a fresh authorized
 lookup with matching validator. Preserve the correct policy on revalidation.
 Change policy and generation together to force a new 200 even for identical
 bytes. Reject cross-host validators. Disable stale-on-error at every layer.
-For old open pages require builds to carry forward referenced immutable
-hashed assets within a bounded grace period. Validate retained asset digests
-and prohibit name reuse for different bytes. No fallback to a previous root
-on misses. Keep data readers compatible across adjacent versions or deploy
-versioned data paths and a version manifest. A switch is atomic for one
-request, never for a whole browser session. Concurrent tabs and cached copies
-can survive withdrawal.
+Before switching forward, check that the new manifest carries forward
+the prior immutable assets within the configured grace period. Verify their
+digests and reject reuse of an immutable path for different bytes. Resolve requests
+only from the active manifest. A switch is atomic for one request. Open tabs
+can outlive a rollback and already delivered bytes cannot be recalled.
+Test a warm B tab asking for a B-only chunk after rollback to A. Return 404,
+never serve it from a withdrawn root. Use a synthetic tab to retry the
+index once and verify no redirect or reload loop. A fresh request must
+revalidate against the new generation. Suspension overrides all grace periods.
 
-Rollback to A cannot add assets first introduced by B. For an ordinary
-rollback require the consumer to detect a missing lazy chunk, changed data
-manifest or incompatible JSON, abandon partial state and perform one guarded
-full navigation with revalidation. If the build still mismatches, show an
-explicit unavailable state without a reload loop. Test a warm B tab asking
-for a B-only chunk and B data after A returns. Keep 404 for the missing chunk,
-never fetch it from the withdrawn root. A generic publisher unable to handle
-this must accept broken old tabs explicitly or defer launch. Emergency
-suspension always denies old paths even within the grace window.
+## Synthetic checks
 
-## Consumer
+Use a disposable resolver and private TLS edge with two synthetic sites,
+`alpha.test` and `beta.test`. Serve different directories with identical
+paths. Compare byte digests, CSP and ETags. Send one site's validator to the
+other and require a fresh authorized response. Test a local slash redirect
+from `/guide/demo?view=1` to `/guide/demo/?view=1`. Unknown hosts must
+never select another site or redirect to one.
 
-AI Hysteria owns `tools/src/deploy/`, the trusted workflow, data checks and
-browser probes. Build main on changes and daily UTC recalculation. Pin SHA,
-date, methodology and panel versions, validate checksums, links and licences,
-exclude private, test and editorial-only data, and package the contents of
-dist with root index.html. Keep the site credential in a protected deployment
-job with no PR execution, third-party build scripts or writable checkout.
-Pass an immutable verified artifact between build and release. Use a protected dispatcher with a
-durable per-site increasing counter. At dispatch resolve the current main
-tip and UTC date, require current assessments and verified translations,
-and bind sequence to that SHA, date and rules. Seal the verified artifact
-digest into the dispatch record before staging. At activation compare the
-record with the latest dispatch, fresh main tip and UTC date. Cancel a stale
-build, including a manual rerun or stale daily checkout. Retries reuse their
-original dispatch and keys. No retry may mint a fresh sequence for old inputs.
-Run post-switch browser checks on an isolated runner without publication
-credentials. Reconcile accepted PRs against published records daily.
+Stage A and B on the first site. Lose the activation response, reconcile
+the receipt and retry the original request. Check that the generation changed
+once. Roll back to A, reject a delayed B activation, suspend the first site
+and restart the service. Check the second site's root, bytes and grants
+after every transition. Probe the disabled mode and loss of storage fencing
+without modifying any public infrastructure.
 
-Proposed CLI phases are prepare, stage, wait, activate and verify. Persist
-release ID, sequence, request keys, candidate digest, prior state and results
-outside dist. Bound calls and reconcile interruptions before retry. Use
-typed HTTP directly initially or a reviewed geesome-libs client exposing only
-these generic operations, error codes, cancellation and deadlines.
-[Existing client polling](https://github.com/galtproject/geesome-libs/blob/e163700/src/GeesomeClient.ts#L446-L510)
-is not the release protocol. No Astro assumptions, workflow credentials,
-Cloudflare automation or operator policy in the SDK. No SDK dependency is
-required for the server contract.
-
-For the proposed pilot serve HTTPS on **aihysteria.org** only. The edge owns
-a separate certificate and fixed HTTPS redirect for **aihysteria.fyi**.
-Verify `https://aihysteria.fyi/people/demo/?year=2026` goes directly to
-`https://aihysteria.org/people/demo/?year=2026` without loops, host reflection
-or path changes. The alias never selects a site. Test a second unrelated
-registrable domain with conflicting filenames and different CIDs on the same
-listener. Record TLS and route provisioning separately from publication.
+HTTP is the protocol boundary. Test deadlines, typed failures, cancellation
+and replay using synthetic receipts. Any geesome-libs implementation belongs
+in its own repository. An SDK release is optional for server verification.
 
 ## PR sequence
 
@@ -361,12 +329,9 @@ early slice cannot certify public launch. No future approval is implied.
 | `hosting-staging` · 2. Node staging and storage | Stage 1. Separate archive validation, jobs, lifecycle holds and maintenance integration. | Deterministic local tree and pin proofs survive interruption and disposable GC. No public activation. |
 | `hosting-activation` · 3. Node activation | Stages 1–2. Scoped API, receipts, switch, suspension and rollback. | Race and failure matrix passes across processes. Update apiDoc, route ownership, security and database inventories. |
 | `hosting-delivery` · 4. Node delivery | Design against stage 1 fixtures in parallel with 2. Integrate after 3. Own sites nginx, gateway, policy and synthetic Compose tests. | Two isolated sites, legacy regression suite, direct bypass checks and rollback in a disposable stack. No changes per new tenant. |
-| `hosting-client` · 5. Optional geesome-libs client | Contract fixtures after 1, interoperability after 3. Separate SDK PR before updating any consumer pin. | Bounded polling, typed failures and cancellation against real staging API. Omit if direct HTTP is sufficient. |
-| `hosting-consumer` · 6. AI Hysteria Tools and staging | Prepare build fixtures after 1. Activate only after 4 and any selected SDK version. Separate CLI, workflow, publication decision and runbook in that repository. | Owner agrees to the alternative. Reconcile H1/H2 with the new switch mechanism. Attach staging evidence before any public release. |
+| `hosting-client` · 5. Protocol compatibility | After activation, exercise the HTTP protocol and any available SDK adapter against shared fixtures. | Bounded polling, typed failures, safe replay and cancellation without requiring an SDK release. |
+| `hosting-isolation` · 6. Platform integration | After delivery and protocol checks, combine two synthetic sites on a disposable stack. | Verify host separation, interrupted activation, suspension, restart and rollback. Preserve redacted evidence. |
 
-Stages 5 and 6 are evidence handoffs in this repository. Stage 5 can
-close with a documented direct HTTP choice. Any SDK implementation belongs
-in geesome-libs. The consumer owns adoption, its CLI, workflows and H1/H2.
 Run `npm run roadmap:context -- hosting-registry --base origin/dev` with
 the relevant row ID to inspect prerequisites and criteria.
 
@@ -377,13 +342,11 @@ an already built independent tree. No dependency on those implementations.
 
 ## Acceptance
 
-Use synthetic data unless a separate staging authorization applies.
+Use only synthetic data and disposable infrastructure for these checks.
 The executable plan must reference the applicable checks from
 [hosting](../../app/modules/staticSiteGenerator/specs/hosting.json),
 [publication](../../app/modules/api/specs/publication.json) and
 [retention](../../app/modules/storage/specs/retention.json).
-The consumer [pilot target](https://github.com/MicrowaveDev/ai-histeria/blob/3c9ef65/docs/mvp.md#release)
-is measured separately from launch authorization.
 
 Run focused new contract and database tests, `bash bash/test-sites.sh`,
 `bash bash/test-isolated-site.sh`, affected owner and managed checks, inventory
@@ -395,17 +358,17 @@ public traffic require separate operator authorization.
 
 ## Operations
 
-Start disabled. Rehearse restore and failure on an isolated stack, then a
-canary on a clean test domain. Verify all reader and maintenance versions,
-binding uniqueness, pin inventory, alerts and a retained known-good release
-before broad traffic. Watch queue age, stale conflicts, grant failures,
+Start disabled. Rehearse restore and failure on an isolated stack.
+Test reader and maintenance compatibility, binding uniqueness, pin inventory,
+alerts and a retained known-good release. Keep enablement operator-only.
+Watch queue age, stale conflicts, grant failures,
 proof latency, retained bytes, pin drift, 4xx/5xx and edge probe results.
 Avoid credentials, raw URLs, bodies or high-cardinality tenant metrics.
 
 Before switch, abort on any failed gate. After switch, first reconcile
 receipt and current generation. On confirmed regression, the operator
 compares the failed generation, re-proves the retained root and policy,
-atomically promotes it as a new generation and repeats public probes. Never
+atomically promotes it as a new generation and repeats isolated probes. Never
 overwrite a newer release. With no safe predecessor block the route and
 investigate. For compromise deny at the edge first, revoke grants and
 binding, cancel jobs and streams, purge caches and verify rejection at every
@@ -418,5 +381,5 @@ readers return. Preserve registry data and tombstones.
 
 All [owner choices](../../app/modules/staticSiteGenerator/specs/decisions.json)
 remain proposed. Record the responsible owner's decision before changing a
-status. Deployment, changes to H1/H2 and production DNS or credential work
+status. Deployment, production DNS changes and credential work
 remain outside this proposal.

@@ -1,6 +1,7 @@
 # GeeSome Node Repository Instructions
 
 - This repo is the backend/API node for the GeeSome stack. Follow `AGENTS.md` in the repo root for local conventions.
+- Apply [hosted project boundaries](../AGENTS.md#hosted-project-boundaries) to code, docs, specs, decisions, tasks, review evidence, tests, examples, issues and PRs. Use synthetic fixtures only. Keep project identity, configuration and adoption decisions in that project’s repository.
 - Use `yarn install` for dependency setup and `yarn test` as the default verification command for code changes.
 - Do not assume `main` is the base branch here. Check the hub manifest or local Git state first.
 - Treat database migrations and static-site-generator migrations as high-risk. Review the relevant migration flow before adding or changing migrations.

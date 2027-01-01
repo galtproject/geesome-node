@@ -16,6 +16,22 @@ These instructions are repo-specific. Follow them when working inside `/Users/mi
 - The public README is `README.MD` with an uppercase extension.
 - Start docs discovery from `docs/README.md`; use `docs/modules.md` for module ownership and `docs/agent-map.md` for task-to-doc routing.
 
+## Hosted project boundaries
+
+GeeSome owns reusable platform behavior, API and SDK contracts, isolation
+and recovery guarantees. Keep each hosted project's identity, domains,
+repository links, content, milestones, integration choices, build settings,
+deployment workflow and performance targets in that project's own repository.
+Keep private operational values in the operator's secure configuration.
+
+Apply this boundary to code, documentation, specifications, decisions, plans,
+roadmap tasks, review evidence, examples, tests, commit messages, issue and PR
+titles and descriptions. Use only synthetic examples and fixtures, including
+reserved names such as `alpha.test` and `beta.test`. Never embed real project
+identifiers in negative tests or reports. Before handoff inspect the complete
+PR diff and current tracking text. Replace project-specific requirements with
+observable platform guarantees or remove them if they belong elsewhere.
+
 ## Production Updates
 
 - When a user asks how to update a production Geesome server over SSH, point them to the repo's existing upgrade script as the efficient path: `cd <geesome-node-dir> && npm run docker-upgrade` (or `bash/docker-upgrade`).
