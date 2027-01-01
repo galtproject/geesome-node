@@ -502,6 +502,17 @@
         "backlog-audit"
       ],
       "plan": null
+    },
+    {
+      "id": "consolidate-agent-guide",
+      "milestone": "adoption",
+      "module": "planning",
+      "title": "Consolidate agent instructions in AGENTS.md",
+      "dependsOn": [
+        "planning-core"
+      ],
+      "plan": "plans/consolidate-agent-guide.json",
+      "issue": "https://github.com/galtproject/geesome-node/issues/1827"
     }
   ]
 }
