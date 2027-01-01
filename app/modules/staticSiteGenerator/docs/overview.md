@@ -39,8 +39,12 @@ and [reviewed plan](../../../../planning/plans/hosting-registry.json).
 3. Audit the lockfile's public suffix data before enabling or updating it.
    Recheck existing zones and reserved names on any change. Use an isolated
    database role for administration. Restrict DDL, direct registry writes,
-   trigger changes and TRUNCATE to trusted maintenance. Resume legacy writes
-   only after checking parity. Older readers cannot select an independent
+   trigger changes and TRUNCATE to trusted maintenance. The legacy trigger
+   runs with caller privileges. Trusted legacy bind/revoke operators need
+   their normal siteDomains rights plus SELECT, INSERT and DELETE on
+   hostingBindings for the mirror. Treat them as privileged administrators,
+   never grant these rights to public readers. Check parity and exercise a
+   bind and revoke with the intended role before resuming legacy writes. Older readers cannot select an independent
    site because it has no legacy row.
 4. To disable, stop enrollment and grant consumers, remove the flag from
    every process and revoke affected grants. Disabling alone does not destroy
@@ -51,9 +55,12 @@ and [reviewed plan](../../../../planning/plans/hosting-registry.json).
 
 ### Local administrator commands
 
-Use a restricted local shell with the same explicit `DATABASE_HOST`, port,
-user, password and database name as the web service. Database access is the
-administrator boundary. Never expose this CLI as a remote command. Use the
+Use a restricted local shell. Point `DATABASE_HOST`, `DATABASE_PORT` and
+`DATABASE_NAME` at the service database. Supply dedicated administrator
+credentials in `DATABASE_USER` and `DATABASE_PASSWORD`. Never reuse the web
+service credentials. The role needs registry and grant DML, user row locks
+and permission to lock siteDomains in ROW EXCLUSIVE mode. Database access
+is the administrator boundary. Never expose this CLI as a remote command. Use the
 following synthetic arguments only in a disposable environment. Only an
 administrator sets `GEESOME_HOSTING_REGISTRY=1`, a comma-separated
 `GEESOME_HOSTING_RESERVED_ZONES` list (include the operator's own domains)
