@@ -23,4 +23,6 @@ jobs:
           node-version: 22.21.1
       - run: corepack yarn --cwd planning install --frozen-lockfile --ignore-scripts --non-interactive
       - run: npm run planning:test
+      - if: github.event_name == 'pull_request'
+        run: npm run roadmap:diff -- --base origin/dev
       - run: npm run planning:history -- ${{ github.event_name }}

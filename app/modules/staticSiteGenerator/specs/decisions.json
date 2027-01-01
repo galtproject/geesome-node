@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "decisions": [
+    {
+      "id": "D1",
+      "status": "proposed",
+      "text": "Which trusted edge and one-time proof process can establish exclusive domain control?",
+      "rationale": "SNI, authority validation and ownership changes must be enforced before routing."
+    },
+    {
+      "id": "D2",
+      "status": "proposed",
+      "text": "Choose publisher identity, grant expiry and rotation policy.",
+      "rationale": "A publisher controls first-party JavaScript on one origin. Rotation must fence old workers."
+    },
+    {
+      "id": "D3",
+      "status": "proposed",
+      "text": "Which static asset types and script policies can the isolated viewer safely support?",
+      "rationale": "SVG and inline scripts require separate review. Shared viewer restrictions must remain intact."
+    },
+    {
+      "id": "D4",
+      "status": "proposed",
+      "text": "Set measured archive, worker and storage limits, retention windows and replica budget.",
+      "rationale": "Unbounded staging and early retirement can exhaust capacity or break rollback."
+    },
+    {
+      "id": "D5",
+      "status": "proposed",
+      "text": "Choose the rollback actor and incident owner.",
+      "rationale": "Recovery must preserve newer generations and handle loss of a safe predecessor."
+    },
+    {
+      "id": "D6",
+      "status": "proposed",
+      "text": "Should geesome-libs expose the publication operations as a typed SDK?",
+      "rationale": "The HTTP protocol must remain independently testable with bounded retries and cancellation."
+    },
+    {
+      "id": "D7",
+      "status": "proposed",
+      "text": "Which registry constraints and reader checks enforce a single routing authority for each host?",
+      "rationale": "A missing, revoked or ambiguous binding must fail closed. Falling through to another mode could expose unrelated content or bypass suspension."
+    },
+    {
+      "id": "D8",
+      "status": "proposed",
+      "text": "Which operator role may enable the platform feature after validation?",
+      "rationale": "A synthetic test result cannot authorize public traffic. Keep enablement separate from publication grants and deny by default."
+    }
+  ]
+}

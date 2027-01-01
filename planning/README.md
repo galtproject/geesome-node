@@ -1,12 +1,12 @@
 # Planning changes on dev
 
-[Setup](#setup) · [Ownership](#ownership) · [Reviewed changes](#reviewed-changes) · [Migration plan](#migration-plan)
+[Setup](#setup) · [Ownership](#ownership) · [Specifications](#specifications-and-selection) · [Reviewed changes](#reviewed-changes) · [Migration plan](#migration-plan)
 
 ## Setup
 
 Use Node 22.21.1, Git with full history and Corepack (Yarn 1.22.22).
 Run everything from the repository root. Only the first command installs tools.
-The private planning package pins [App Master](https://github.com/MicrowaveDev/app-master/tree/156b96fd1816efac1097c8b6640b65e0b3ac1bbf)
+The private planning package pins [App Master](https://github.com/MicrowaveDev/app-master/tree/018d7015ddd6bbcd167a77cff73d1769613774ef)
 separately from application dependencies. Docker excludes this directory.
 
 ```sh
@@ -22,7 +22,7 @@ npm run requirements:search -- "TODO" --json
 ## Ownership
 
 - [Roadmap](roadmap.json) owns the order and dependencies of adopted work.
-  Only explicit dependencies block tasks. A milestone groups related items.
+  Dependencies and unresolved specifications can block delivery. A milestone groups related items.
   An unlinked item can appear in next. Keep deferred requests out until released
   by the owner. Confirm write boundaries before using parallel suggestions.
 - Each linked JSON plan owns one PR's contract, file map and review evidence.
@@ -40,10 +40,39 @@ npm run requirements:search -- "TODO" --json
   prerequisites, including explicit owner decisions where applicable, in
   the new tracking issue before admitting a distinct task.
 - Preserve [historical plans](../docs/plans/) and their decisions. Record
-  delivery and verification in [implemented.md](../docs/implemented.md) and
+  verified product delivery in [implemented.md](../docs/implemented.md) and
   update the README summary as required. Never fabricate historical reviews.
   External repositories retain their own plans. Check merged dependency SHAs
   and integration results explicitly before starting dependent work here.
+
+## Specifications and selection
+
+[Modules](../modules.json) register criteria and decisions near the code.
+Use the [format and review rules](https://github.com/MicrowaveDev/app-master/blob/018d7015ddd6bbcd167a77cff73d1769613774ef/playbooks/planning.md#specification-core).
+Use stable references on leaves. For an approved criterion committed before
+BASE, replace the local requirement text and check with a spec reference.
+Keep local IDs for evidence. A new design can introduce proposed criteria
+in its implementation without claiming delivery of those requirements.
+
+```sh
+npm run modules:list
+npm run spec:search -- Idempotency-Key
+npm run spec:context -- staticSiteGenerator/hosting/R1
+npm run spec:impact -- staticSiteGenerator/decisions/D1
+npm run roadmap:context -- hosting-registry --base origin/dev
+npm run roadmap:ready -- --base origin/dev
+npm run roadmap:review -- --base origin/dev
+npm run roadmap:breakdown -- --base origin/dev
+npm run roadmap:diff -- --base origin/dev
+```
+
+Next reports the action. Select execution only from ready or its disjoint
+parallel subset. Review includes repairs. Breakdown lists unsplit epics.
+No null plan, stale approval or requested change authorizes execution.
+Keep technical rationale in the [hosting design](../docs/plans/universal-static-hosting.md).
+Apply the [hosted project boundary](../AGENTS.md#hosted-project-boundaries)
+to plans, evidence and tracking text. Test reusable behavior with synthetic
+fixtures. Record private choices and workflows in the owning project only.
 
 ## Reviewed changes
 
@@ -51,9 +80,11 @@ npm run requirements:search -- "TODO" --json
    and run `npm run plan:new -- short-slug`. Fill the draft, map requirements
    to implementation, tests and review. Run
    `npm run plan:ready -- planning/plans/short-slug.json`. Read the pinned
-   [review guide](https://github.com/MicrowaveDev/app-master/blob/156b96fd1816efac1097c8b6640b65e0b3ac1bbf/playbooks/planning-review.md).
+   [review guide](https://github.com/MicrowaveDev/app-master/blob/018d7015ddd6bbcd167a77cff73d1769613774ef/playbooks/planning-review.md).
 2. Obtain independent pre-review before coding. Record approval, BASE and the
    complete file map including the plan and roadmap. Check ready again.
+   On renewed scope in an existing PR use a new BASE and record the full
+   merge base as preReview.prBase. Review the union of both diffs.
    Commit only the approved plan as PLAN. Keep BASE through PLAN exclusive
    to this file. Revisit scope changes with the requester and repeat review.
 3. Link the plan as `plans/short-slug.json` in the roadmap during implementation.
@@ -70,7 +101,9 @@ npm run requirements:search -- "TODO" --json
    ancestry. After merge update local dev and origin/dev, then run
    `npm run planning:history -- push` on dev.
 
-CI checks the actual PR head with full history. Every linked plan must be
+CI checks the actual PR head with full history. The PR history command
+includes `npm run roadmap:coverage -- --base origin/dev`. Every PR needs
+one report covering all changes since the merge base. Every linked plan must be
 landed or independently reviewed with no outstanding dependencies on a PR.
 On dev every linked plan must be landed. A stale report fails either check.
 Inspect its reason, working tree, base ref and commit ancestry before retrying.
@@ -86,17 +119,6 @@ A clean status alone cannot establish reviewer identity or product correctness.
    the graph and navigation before independent review. An open issue is evidence
    to investigate, never an instruction to rebuild or close it.
 3. Transfers depend on the audit directly or through a required predecessor.
-   Before merge use `npm run roadmap:next -- --base origin/dev` and
-   `npm run roadmap:parallel -- --base origin/dev`. On the reviewed report
-   neither should offer transferred tasks. Repeat with `--base HEAD` to
-   simulate landing locally. The first wave contains only independent roots.
-   Confirm against refreshed dev after a merge preserving report identities.
-4. Work in document order within the P1–P4 bands. The CLI can show lower
-   priority work immediately. Parallel is a greedy module and file filter.
-   Unplanned tasks have no file maps. Check shared fixtures, documentation
-   and roadmap writes manually and serialize integration. Never treat a null
-   plan as approval. A gate requiring a decision stays outside the graph.
-5. For corrections preserve the landed reports and original criteria. Use a
-   reviewed follow-up to correct the graph, index and tests together. If the
-   transfer must be reversed, reconcile later plans before restoring an active
-   TODO. Keep one queue throughout.
+   Check the source mapping and compare status with origin/dev and HEAD.
+   Preserve landed reports. Correct later findings in a new reviewed plan.
+   Work within P1–P4 bands and serialize shared writes, including the graph.

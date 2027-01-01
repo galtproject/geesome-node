@@ -16,6 +16,22 @@ These instructions are repo-specific. Follow them when working inside `/Users/mi
 - The public README is `README.MD` with an uppercase extension.
 - Start docs discovery from `docs/README.md`; use `docs/modules.md` for module ownership and `docs/agent-map.md` for task-to-doc routing.
 
+## Hosted project boundaries
+
+GeeSome owns reusable platform behavior, API and SDK contracts, isolation
+and recovery guarantees. Keep each hosted project's identity, domains,
+repository links, content, milestones, integration choices, build settings,
+deployment workflow and performance targets in that project's own repository.
+Keep private operational values in the operator's secure configuration.
+
+Apply this boundary to code, documentation, specifications, decisions, plans,
+roadmap tasks, review evidence, examples, tests, commit messages, issue and PR
+titles and descriptions. Use only synthetic examples and fixtures, including
+reserved names such as `alpha.test` and `beta.test`. Never embed real project
+identifiers in negative tests or reports. Before handoff inspect the complete
+PR diff and current tracking text. Replace project-specific requirements with
+observable platform guarantees or remove them if they belong elsewhere.
+
 ## Production Updates
 
 - When a user asks how to update a production Geesome server over SSH, point them to the repo's existing upgrade script as the efficient path: `cd <geesome-node-dir> && npm run docker-upgrade` (or `bash/docker-upgrade`).
@@ -50,8 +66,8 @@ These instructions are repo-specific. Follow them when working inside `/Users/mi
 - For model-sync tables that exist only on unreleased `dev` work and have not reached production/stable release, keep iterative schema changes in the model definition instead of committing temporary migrations. Before promoting a release, add real migrations for schema changes that must upgrade already deployed production tables, production indexes on existing data, constraints, data cleanup/backfills, and type/column changes.
 - When touching contracts shared with `geesome-libs` or `@geesome/ui`, review downstream impact before calling the task complete.
 - When changing or consuming user-visible `@geesome/ui` behavior, treat the UI e2e/screenshot evidence as part of the node-side verification. The matching `geesome-ui` PR should run `npm run test:e2e:screens`, inspect the JSON screenshot sidecars for broken images, horizontal overflow, unexpected scroll movement, and missing controls, and keep generated screenshots, reports, caches, and `dist` out of Git.
-- Use [Planning Core](planning/README.md) and `planning/roadmap.json` as the sole ordered queue. Install the isolated tools, refresh `origin/dev`, run `npm run roadmap:next -- --base origin/dev` and search existing requirements. Use one JSON plan per PR. Preserve historical Markdown plans and the approved audit.
-- Obtain independent pre-review before coding and commit the approved plan alone. Link it during implementation, verify, then obtain independent post-review and commit the report separately. Run `npm run planning:test`, `npm run plan:done -- planning/plans/<slug>.json` and `npm run planning:history -- pull_request` on the clean report. Leave merging to the owner and preserve commit identities. Only landed dependencies unlock work.
+- Use [Planning Core](planning/README.md) and `planning/roadmap.json` as the sole ordered queue. Install the isolated tools, refresh `origin/dev`, inspect `npm run roadmap:next -- --base origin/dev`, then use `npm run roadmap:context -- <id> --base origin/dev` and requirements search. Check `roadmap:ready` before execution. Use `modules.json` and module specs for criteria and decisions. Review `spec:impact` before changes. A proposal or research task never grants product approval. Use one JSON plan per PR. Preserve historical Markdown plans and the approved audit.
+- Obtain independent pre-review before coding and commit the approved plan alone. Link it during implementation, verify, then obtain independent post-review and commit the report separately. Review the full `roadmap:diff -- --base origin/dev` including carried changes. PR history requires full coverage. Run `npm run planning:test`, `npm run plan:done -- planning/plans/<slug>.json` and `npm run planning:history -- pull_request` on the clean report. Leave merging to the owner and preserve commit identities. Only landed dependencies unlock work.
 - For migrated items find the roadmap ID in `docs/todo.md`. Run `npm run todo:sections` and `npm run todo:context -- <section-id>` with application dependencies or use the Node equivalents in the planning guide. Read the original criteria at the pinned revision and include their reference in the new plan. Preserve source IDs and transfer decisions. Keep holds outside the graph until prerequisites and owner decisions are documented.
 - During triage update the roadmap for newly actionable work. Preserve existing plan IDs, record verified results in `docs/implemented.md` and keep README navigation current. Never mirror the queue in Markdown.
 - Keep generated API documentation aligned with route changes. When adding, removing, renaming, or changing any `app.ms.api.*` or `module.on*` API handler, update the nearby apiDoc annotations in the same change: URL, method, auth header, path/query/body fields, success/error docs, and examples when the contract changes. Run `npm run generate-docs` or an equivalent targeted apiDoc smoke before handoff. Record new API documentation work in the roadmap.

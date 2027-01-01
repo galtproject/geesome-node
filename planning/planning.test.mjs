@@ -4,7 +4,7 @@ import {mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'nod
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import test from 'node:test';
-import {validateGraph, validateRoadmap} from '@microwavedev/app-master/planning';
+import {checkCoverage, nextItems, parallelItems, readyItems, roadmapStatus, validateGraph, validateRoadmap} from '@microwavedev/app-master/planning';
 import {checkHistory} from './history.mjs';
 
 const sections = [
@@ -136,32 +136,46 @@ test('all original ranges survive and every transfer waits for audit landing', (
   assert.throws(() => checkAudit(index, graph), /missing transfer/);
 });
 
-test('next and parallel respect the audit report and unresolved predecessors', () => {
-  const query = (command, base = 'origin/dev') => JSON.parse(execFileSync(process.execPath, [
-    'planning/node_modules/@microwavedev/app-master/planning/cli.js',
-    'roadmap', command, '--base', base, '--json'
-  ], {encoding: 'utf8'}));
-  const {items} = query('status');
-  const next = query('next');
-  const parallel = query('parallel');
-  const ids = rows => rows.map(item => item.id);
-  if (items.find(item => item.id === 'backlog-audit').status !== 'landed') {
-    for (const rows of [next, parallel]) {
-      assert.ok(ids(rows).every(id => !migrated.includes(id)));
-    }
+test('the execution queue excludes planning, groups, repairs and blocked work', () => {
+  for (const base of ['origin/dev', 'HEAD']) {
+    const options = {base};
+    const {items} = roadmapStatus(undefined, options);
+    const next = nextItems(undefined, options);
+    const ready = readyItems(undefined, options);
+    const parallel = parallelItems(undefined, options);
+    const eligible = items.filter(item => item.plan && item.kind !== 'epic' &&
+      item.status === 'approved' && !item.blockedBy.length &&
+      (!item.pending.length || item.kind === 'research') &&
+      !readPlan(item.plan).stages.slice(0, -1).every(stage => stage.tasks.every(task => task.done)));
+    assert.deepEqual(ready, eligible);
+    assert.ok(next.every(item => !item.blockedBy.length && item.action && !['landed', 'reviewed'].includes(item.status)));
+    assert.ok(ready.every(item => next.some(row => row.id === item.id)));
+    assert.ok(parallel.every(item => ready.some(row => row.id === item.id)));
+    assert.equal(new Set(parallel.map(item => item.module)).size, parallel.length);
+    const paths = parallel.flatMap(item => readPlan(item.plan).preReview.files.map(row => row.path));
+    assert.equal(new Set(paths).size, paths.length);
   }
-  // On the audit report itself HEAD simulates a preserving merge. Later
-  // development may legitimately plan or finish individual transferred items.
-  const audit = items.find(item => item.id === 'backlog-audit');
-  if (audit.status === 'reviewed' && items.every(item => !migrated.includes(item.id) || !item.plan)) {
-    const roots = items.filter(item => migrated.includes(item.id) && item.dependsOn.every(id => id === audit.id));
-    const firstByModule = roots.filter((item, i) => roots.findIndex(other => other.module === item.module) === i);
-    const transferred = item => migrated.includes(item.id);
-    assert.deepEqual(ids(query('next', 'HEAD').filter(transferred)), ids(roots));
-    assert.deepEqual(ids(query('parallel', 'HEAD').filter(transferred)), ids(firstByModule));
-  }
-  const eligible = items.filter(item => !item.blockedBy.length && !['landed', 'reviewed'].includes(item.status));
-  assert.deepEqual(ids(next), ids(eligible));
-  assert.ok(ids(parallel).every(id => ids(next).includes(id)));
-  assert.equal(new Set(parallel.map(item => item.module)).size, parallel.length);
+});
+
+function readPlan(path) {
+  return JSON.parse(readFileSync(join('planning', path), 'utf8'));
+}
+
+test('a product change without a current PR plan fails coverage', t => {
+  const cwd = mkdtempSync(join(tmpdir(), 'coverage-'));
+  t.after(() => rmSync(cwd, {recursive: true}));
+  const git = (...args) => execFileSync('git', args, {cwd, encoding: 'utf8'}).trim();
+  const file = join(cwd, 'roadmap.json');
+  writeFileSync(file, JSON.stringify({version: 1, project: 'Fixture', milestones: [], items: []}));
+  git('init', '-q');
+  git('config', 'user.name', 'Test');
+  git('config', 'user.email', 'test@example.test');
+  git('config', 'commit.gpgsign', 'false');
+  git('add', '.');
+  git('commit', '-qm', 'base');
+  const base = git('rev-parse', 'HEAD');
+  writeFileSync(join(cwd, 'product.js'), 'export const value = 1');
+  git('add', '.');
+  git('commit', '-qm', 'product');
+  assert.throws(() => checkCoverage(file, {base}), /reviewed plan/);
 });
