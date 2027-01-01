@@ -2,7 +2,26 @@
   "version": 1,
   "project": "GeeSome Node",
   "milestones": [
-    {"id": "adoption", "title": "Adopt reviewed plans without losing backlog history"}
+    {
+      "id": "adoption",
+      "title": "Adopt reviewed plans without losing backlog history"
+    },
+    {
+      "id": "p1",
+      "title": "P1 · Chat reliability and API boundaries"
+    },
+    {
+      "id": "p2",
+      "title": "P2 · Static publishing and runtime verification"
+    },
+    {
+      "id": "p3",
+      "title": "P3 · Media, groups and imports"
+    },
+    {
+      "id": "p4",
+      "title": "P4 · Storage and issue reconciliation"
+    }
   ],
   "items": [
     {
@@ -18,7 +37,336 @@
       "milestone": "adoption",
       "module": "planning",
       "title": "Reconcile active TODO sections with delivery evidence before migrating tasks",
-      "dependsOn": ["planning-core"],
+      "dependsOn": [
+        "planning-core"
+      ],
+      "plan": "plans/backlog-audit.json"
+    },
+    {
+      "id": "chat-attachments",
+      "milestone": "p1",
+      "module": "chat",
+      "title": "Reproduce and resolve pending encrypted two-node attachment delivery (#1616, #1518)",
+      "dependsOn": [
+        "backlog-audit"
+      ],
+      "plan": null
+    },
+    {
+      "id": "chat-recovery",
+      "milestone": "p1",
+      "module": "chat",
+      "title": "Prove two-browser recovery across restarts, reordered repairs, NAT and peering",
+      "dependsOn": [
+        "chat-attachments"
+      ],
+      "plan": null
+    },
+    {
+      "id": "chat-retention",
+      "milestone": "p1",
+      "module": "chat",
+      "title": "Specify queue telemetry, retry deadlines, quotas and explicit ciphertext cleanup",
+      "dependsOn": [
+        "chat-recovery"
+      ],
+      "plan": null
+    },
+    {
+      "id": "chat-legacy",
+      "milestone": "p1",
+      "module": "chat",
+      "title": "Document compatibility and retirement options for legacy server-encrypted conversations",
+      "dependsOn": [
+        "chat-retention"
+      ],
+      "plan": null
+    },
+    {
+      "id": "route-ownership",
+      "milestone": "p1",
+      "module": "api",
+      "title": "Complete token-only ownership evidence for remaining modules (#874)",
+      "dependsOn": [
+        "backlog-audit"
+      ],
+      "plan": null
+    },
+    {
+      "id": "public-routes",
+      "milestone": "p1",
+      "module": "api",
+      "title": "Complete public route resource and abuse regression coverage (#875)",
+      "dependsOn": [
+        "backlog-audit"
+      ],
+      "plan": null
+    },
+    {
+      "id": "credential-boundaries",
+      "milestone": "p1",
+      "module": "api",
+      "title": "Verify write-only credentials and client-only chat keys across route families",
+      "dependsOn": [
+        "backlog-audit"
+      ],
+      "plan": null
+    },
+    {
+      "id": "mls-readiness",
+      "milestone": "p1",
+      "module": "chat",
+      "title": "Reassess maintained browser MLS candidates against removal and recovery fixtures",
+      "dependsOn": [
+        "chat-legacy",
+        "route-ownership",
+        "public-routes",
+        "credential-boundaries"
+      ],
+      "plan": null
+    },
+    {
+      "id": "site-settings",
+      "milestone": "p2",
+      "module": "staticSiteGenerator",
+      "title": "Verify and complete persisted render defaults, numeric bounds and CSS validation",
+      "dependsOn": [
+        "backlog-audit"
+      ],
+      "plan": null
+    },
+    {
+      "id": "site-distribution",
+      "milestone": "p2",
+      "module": "staticSiteGenerator",
+      "title": "Check generated frontend distribution over IPFS beyond gateway rendering (#573)",
+      "dependsOn": [
+        "site-settings"
+      ],
+      "plan": null
+    },
+    {
+      "id": "runner-baseline",
+      "milestone": "p2",
+      "module": "runtime",
+      "title": "Align image and video test ports and provision the schedule test database (#1711)",
+      "dependsOn": [
+        "backlog-audit"
+      ],
+      "plan": null
+    },
+    {
+      "id": "publication-fixtures",
+      "milestone": "p2",
+      "module": "socNetPublishing",
+      "title": "Verify route permissions and repair classified publication HTTP fixtures (#1617)",
+      "dependsOn": [
+        "backlog-audit"
+      ],
+      "plan": null
+    },
+    {
+      "id": "retention-fixtures",
+      "milestone": "p2",
+      "module": "storage",
+      "title": "Verify prepared-image retention predicates in terminal query fixtures (#1711)",
+      "dependsOn": [
+        "backlog-audit"
+      ],
+      "plan": null
+    },
+    {
+      "id": "offline-hydration",
+      "milestone": "p2",
+      "module": "staticSiteGenerator",
+      "title": "Reproduce and resolve nested post hydration in a fresh offline archive (#1711)",
+      "dependsOn": [
+        "backlog-audit"
+      ],
+      "plan": null
+    },
+    {
+      "id": "node24",
+      "milestone": "p2",
+      "module": "runtime",
+      "title": "Compare fresh Node 24 native imports and Docker results with Node 22",
+      "dependsOn": [
+        "runner-baseline",
+        "publication-fixtures",
+        "retention-fixtures",
+        "offline-hydration",
+        "chat-attachments"
+      ],
+      "plan": null
+    },
+    {
+      "id": "dependency-review",
+      "milestone": "p2",
+      "module": "runtime",
+      "title": "Reassess remaining wallet, request and API documentation dependency chains",
+      "dependsOn": [
+        "backlog-audit"
+      ],
+      "plan": null
+    },
+    {
+      "id": "sticker-import",
+      "milestone": "p3",
+      "module": "media",
+      "title": "Reproduce the channel sticker file-size failure using an import fixture (#662)",
+      "dependsOn": [
+        "backlog-audit"
+      ],
+      "plan": null
+    },
+    {
+      "id": "preview-types",
+      "milestone": "p3",
+      "module": "media",
+      "title": "Verify preview driver input and output type policy with malformed fixtures (#609)",
+      "dependsOn": [
+        "backlog-audit"
+      ],
+      "plan": null
+    },
+    {
+      "id": "gif-svg",
+      "milestone": "p3",
+      "module": "media",
+      "title": "Define isolated GIF and SVG acceptance and rendering limits (#136)",
+      "dependsOn": [
+        "preview-types"
+      ],
+      "plan": null
+    },
+    {
+      "id": "composition-proof",
+      "milestone": "p3",
+      "module": "media",
+      "title": "Check existing composition API and safe sticker rendering against #1272",
+      "dependsOn": [
+        "gif-svg"
+      ],
+      "plan": null
+    },
+    {
+      "id": "content-views",
+      "milestone": "p3",
+      "module": "content",
+      "title": "Specify file, photo and sticker metadata and rendering compatibility (#423)",
+      "dependsOn": [
+        "backlog-audit"
+      ],
+      "plan": null
+    },
+    {
+      "id": "upload-resume",
+      "milestone": "p3",
+      "module": "content",
+      "title": "Design bounded resumable parts, quota accounting and idempotent finalization (#196)",
+      "dependsOn": [
+        "backlog-audit"
+      ],
+      "plan": null
+    },
+    {
+      "id": "thread-contract",
+      "milestone": "p3",
+      "module": "group",
+      "title": "Specify thread ordering, permissions and remote reply identity (#646)",
+      "dependsOn": [
+        "backlog-audit"
+      ],
+      "plan": null
+    },
+    {
+      "id": "thread-fixtures",
+      "milestone": "p3",
+      "module": "group",
+      "title": "Exercise cursor traversal and moderation on wide and deep mixed threads",
+      "dependsOn": [
+        "thread-contract"
+      ],
+      "plan": null
+    },
+    {
+      "id": "import-fixtures",
+      "milestone": "p3",
+      "module": "socNetImport",
+      "title": "Inventory Telegram and Twitter-compatible gaps with bounded offline fixtures (#608, #604)",
+      "dependsOn": [
+        "backlog-audit"
+      ],
+      "plan": null
+    },
+    {
+      "id": "import-recovery",
+      "milestone": "p3",
+      "module": "socNetImport",
+      "title": "Verify restart-safe progress, identity, updates, deletion and retries",
+      "dependsOn": [
+        "import-fixtures"
+      ],
+      "plan": null
+    },
+    {
+      "id": "import-context",
+      "milestone": "p3",
+      "module": "socNetImport",
+      "title": "Preserve quotes, replies, reposts and media provenance across retries",
+      "dependsOn": [
+        "import-recovery"
+      ],
+      "plan": null
+    },
+    {
+      "id": "storage-compatibility",
+      "milestone": "p4",
+      "module": "storage",
+      "title": "Review receipt, hold and worker state compatibility before storage changes (#1565)",
+      "dependsOn": [
+        "backlog-audit"
+      ],
+      "plan": null
+    },
+    {
+      "id": "storage-workers",
+      "milestone": "p4",
+      "module": "storage",
+      "title": "Bound durable validation and execution with restart-safe receipts (#1565)",
+      "dependsOn": [
+        "storage-compatibility"
+      ],
+      "plan": null
+    },
+    {
+      "id": "gc-fairness",
+      "milestone": "p4",
+      "module": "storage",
+      "title": "Verify reserved GC admission, drain and fairness across processes (#1565)",
+      "dependsOn": [
+        "storage-workers"
+      ],
+      "plan": null
+    },
+    {
+      "id": "producer-trust",
+      "milestone": "p4",
+      "module": "storage",
+      "title": "Document identity and trust criteria for proposed protocol-owned storage producers",
+      "dependsOn": [
+        "backlog-audit"
+      ],
+      "plan": null
+    },
+    {
+      "id": "issue-evidence",
+      "milestone": "p4",
+      "module": "triage",
+      "title": "Compare open key, pinning, federation and Bluesky acceptance with merged evidence",
+      "dependsOn": [
+        "backlog-audit"
+      ],
       "plan": null
     }
   ]

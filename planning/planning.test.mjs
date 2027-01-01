@@ -30,7 +30,7 @@ function todo(...args) {
   return execFileSync(process.execPath, ['check/todoSectionContext.ts', ...args], {encoding: 'utf8', stdio: 'pipe'});
 }
 
-test('each active TODO marker returns its own complete context', () => {
+test('each historical TODO marker returns its own complete context', () => {
   const ids = [...todo('--list').matchAll(/^- (\S+) /gm)].map(match => match[1]);
   assert.deepEqual(ids, sections);
   const markdown = readFileSync('docs/todo.md', 'utf8').replace(/\r\n/g, '\n');
@@ -79,4 +79,89 @@ test('CI requires review on PR heads and landing on dev', () => {
     assert.throws(() => checkHistory([{...item, status}], 'pull_request'), new RegExp(status));
   }
   checkHistory([{...item, status: 'landed'}], 'push');
+});
+
+const auditBase = 'd313f6f00ed5250bb10b5bd35b35950aacb328f5';
+const source = execFileSync('git', ['show', auditBase + ':docs/todo.md'], {encoding: 'utf8'}).split('\n');
+const index = readFileSync('docs/todo.md', 'utf8').replace(/\r\n/g, '\n');
+
+// Freeze provenance, not later task status or additions to the graph.
+const transfers = {
+  'browser-first-chat-e2ee': 'chat-attachments chat-recovery chat-retention chat-legacy mls-readiness',
+  'api-security-remaining': 'route-ownership public-routes credential-boundaries',
+  'static-site-settings-delivery': 'site-settings site-distribution',
+  'runtime-dependency-followups': 'runner-baseline publication-fixtures retention-fixtures offline-hydration node24 dependency-review',
+  'media-content-views-uploads': 'sticker-import preview-types gif-svg composition-proof content-views upload-resume',
+  'group-thread-feed-evolution': 'thread-contract thread-fixtures',
+  'social-backup-import': 'import-fixtures import-recovery import-context',
+  'production-storage-database-tuning': 'storage-compatibility storage-workers gc-fairness producer-trust',
+  'open-issue-reconciliation': 'issue-evidence'
+};
+const migrated = Object.values(transfers).flatMap(ids => ids.split(' '));
+
+function checkAudit(markdown, graph) {
+  const items = new Map(graph.items.map(item => [item.id, item]));
+  assert.equal(items.get('backlog-audit')?.plan, 'plans/backlog-audit.json');
+  assert.ok(markdown.includes(auditBase + '/docs/todo.md#L1-L39'));
+  for (const id of sections) {
+    const marker = `<!-- todo-section: ${id} -->`;
+    const start = source.indexOf(marker);
+    const end = source.indexOf('<!-- /todo-section -->', start);
+    assert.ok(start >= 0 && end > start);
+    const context = markdown.split(marker)[1].split('<!-- /todo-section -->')[0];
+    assert.ok(context.includes(`${auditBase}/docs/todo.md#L${start + 1}-L${end + 1})`), id);
+    assert.match(context, /Evidence — /);
+    const refs = [...context.matchAll(/^- Roadmap `([a-z0-9-]+)`/gm)].map(match => match[1]);
+    assert.deepEqual(refs, transfers[id]?.split(' ') ?? [], 'source mapping ' + id);
+  }
+
+  // validateRoadmap already rejects cycles and unknown dependencies.
+  function waitsForAudit(id) {
+    return id === 'backlog-audit' || items.get(id).dependsOn.some(waitsForAudit);
+  }
+  for (const id of migrated) {
+    assert.ok(items.has(id), 'missing transfer ' + id);
+    assert.ok(waitsForAudit(id), 'missing audit dependency ' + id);
+  }
+}
+
+test('all original ranges survive and every transfer waits for audit landing', () => {
+  const graph = validateRoadmap();
+  checkAudit(index, graph);
+  assert.throws(() => checkAudit(index.replace('Roadmap `chat-attachments`', ''), graph), /source mapping/);
+  const first = graph.items.find(item => item.id === 'chat-attachments');
+  first.dependsOn = ['planning-core'];
+  assert.throws(() => checkAudit(index, graph), /missing audit dependency/);
+  graph.items = graph.items.filter(item => item !== first);
+  assert.throws(() => checkAudit(index, graph), /missing transfer/);
+});
+
+test('next and parallel respect the audit report and unresolved predecessors', () => {
+  const query = (command, base = 'origin/dev') => JSON.parse(execFileSync(process.execPath, [
+    'planning/node_modules/@microwavedev/app-master/planning/cli.js',
+    'roadmap', command, '--base', base, '--json'
+  ], {encoding: 'utf8'}));
+  const {items} = query('status');
+  const next = query('next');
+  const parallel = query('parallel');
+  const ids = rows => rows.map(item => item.id);
+  if (items.find(item => item.id === 'backlog-audit').status !== 'landed') {
+    for (const rows of [next, parallel]) {
+      assert.ok(ids(rows).every(id => !migrated.includes(id)));
+    }
+  }
+  // On the audit report itself HEAD simulates a preserving merge. Later
+  // development may legitimately plan or finish individual transferred items.
+  const audit = items.find(item => item.id === 'backlog-audit');
+  if (audit.status === 'reviewed' && items.every(item => !migrated.includes(item.id) || !item.plan)) {
+    const roots = items.filter(item => migrated.includes(item.id) && item.dependsOn.every(id => id === audit.id));
+    const firstByModule = roots.filter((item, i) => roots.findIndex(other => other.module === item.module) === i);
+    const transferred = item => migrated.includes(item.id);
+    assert.deepEqual(ids(query('next', 'HEAD').filter(transferred)), ids(roots));
+    assert.deepEqual(ids(query('parallel', 'HEAD').filter(transferred)), ids(firstByModule));
+  }
+  const eligible = items.filter(item => !item.blockedBy.length && !['landed', 'reviewed'].includes(item.status));
+  assert.deepEqual(ids(next), ids(eligible));
+  assert.ok(ids(parallel).every(id => ids(next).includes(id)));
+  assert.equal(new Set(parallel.map(item => item.module)).size, parallel.length);
 });

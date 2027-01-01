@@ -27,12 +27,18 @@ npm run requirements:search -- "TODO" --json
   by the owner. Confirm write boundaries before using parallel suggestions.
 - Each linked JSON plan owns one PR's contract, file map and review evidence.
   Search by path and scenario before changing earlier decisions.
-- [Active TODO](../docs/todo.md) owns unmigrated work. For a transfer, retain
-  the original section ID and issue in the new plan source, preserve acceptance
-  criteria and replace the transferred text with a pointer where needed.
-  Keep remaining work in the section. Update the ID list in
-  [the regression test](planning.test.mjs) in the same PR as any intentional
-  addition, reordering or retirement. Review the diff for lost work.
+- [TODO source index](../docs/todo.md) records the #1823 transfer decisions.
+  Find the selected roadmap ID there. Use `node check/todoSectionContext.ts --list`
+  and `node check/todoSectionContext.ts <section-id>` with Node 22.21.1 alone.
+  The original `npm run todo:sections` and `npm run todo:context -- <section-id>`
+  use the application's tsx install. Read the pinned source lines for the full
+  requirements, including cross-cutting checks, and cite them and relevant
+  issues in the new plan. For offline use run
+  `git show d313f6f00ed5250bb10b5bd35b35950aacb328f5:docs/todo.md`.
+  Preserve the 16 markers and the original transfer map as history.
+  Add new work to the graph only. For a held outcome record satisfaction of
+  prerequisites, including explicit owner decisions where applicable, in
+  the new tracking issue before admitting a distinct task.
 - Preserve [historical plans](../docs/plans/) and their decisions. Record
   delivery and verification in [implemented.md](../docs/implemented.md) and
   update the README summary as required. Never fabricate historical reviews.
@@ -72,16 +78,25 @@ A clean status alone cannot establish reviewer identity or product correctness.
 
 ## Migration plan
 
-1. For [#1821](https://github.com/galtproject/geesome-node/issues/1821) the
-   coordinator owns [the bootstrap contract](plans/planning-core.json).
-   From dev 4d0ae459, the first TODO marker nested the second at line 41.
-   Restore the boundary and verify all 16 contexts. In parallel the isolated
-   CLI can be checked without installing the application. Integrate both
-   checks in CI, obtain independent review and verify the report before merge.
-2. After landing, the backlog audit owner compares each section with issues,
-   historical plans and shipped evidence. Propose bounded slices, dependencies
-   and retained deferrals for review. Keep product changes and deployment
-   outside the audit. No Docker sites pilot has been selected.
-3. To roll back adoption, revert tooling, workflow, instructions and scripts
-   together through a reviewed PR. Keep the TODO fix and preserve evidence in
-   Git. Reconcile any subsequent transfers before retiring the roadmap.
+1. [Bootstrap](plans/planning-core.json) landed in d313f6f0 with the original
+   16 contexts restored. Keep the report and the historical plans unchanged.
+2. [Audit](plans/backlog-audit.json) covers #1823. From d313f6f0 the coordinator
+   compares source sections with Git, code, issue scope and delivery records.
+   Section checks may proceed independently. One editor integrates provenance,
+   the graph and navigation before independent review. An open issue is evidence
+   to investigate, never an instruction to rebuild or close it.
+3. Transfers depend on the audit directly or through a required predecessor.
+   Before merge use `npm run roadmap:next -- --base origin/dev` and
+   `npm run roadmap:parallel -- --base origin/dev`. On the reviewed report
+   neither should offer transferred tasks. Repeat with `--base HEAD` to
+   simulate landing locally. The first wave contains only independent roots.
+   Confirm against refreshed dev after a merge preserving report identities.
+4. Work in document order within the P1–P4 bands. The CLI can show lower
+   priority work immediately. Parallel is a greedy module and file filter.
+   Unplanned tasks have no file maps. Check shared fixtures, documentation
+   and roadmap writes manually and serialize integration. Never treat a null
+   plan as approval. A gate requiring a decision stays outside the graph.
+5. For corrections preserve the landed reports and original criteria. Use a
+   reviewed follow-up to correct the graph, index and tests together. If the
+   transfer must be reversed, reconcile later plans before restoring an active
+   TODO. Keep one queue throughout.
