@@ -110,7 +110,7 @@
           ],
           "text": "Challenge the implementation, specification changes, all writer paths, concurrency and rollback.",
           "check": "Compare every requirement with reproducible results. Record limits. Require independent re-review after fixes.",
-          "done": false
+          "done": true
         }
       ]
     }
@@ -211,5 +211,16 @@
     ],
     "prBase": "b5dadbc2a6cfca98c5c02cfcdda6ea52532fe7bc"
   },
-  "postReview": null
+  "postReview": {
+    "plan": "94c826e7e3a7cf41010015a09fab38607b7ccc83",
+    "commit": "8f31ba27fcb626e39beb37cf44d4210de9af18ef",
+    "verdict": "approved",
+    "evidence": {
+      "R1": "Independent review covered both specification deltas and the complete PR. D1–D8 match the pilot authorization. Registry context uses D1, D2, D7 and D8. D7 impact retains later stages. Wider specs remain proposed.",
+      "R2": "npm run test:hosting-registry passed 8/8 on isolated PostgreSQL 17 and Docker PostgreSQL 14. Checked disabled enrollment, owner and zone rejection, manual attestations, synthetic TXT, ambiguous, expired and replayed proofs and suspension. No live DNS or ingress check.",
+      "R3": "One siteDomains row per name. Model sync, migrations and database:migration-integrity on PostgreSQL 17 preserved an existing pin and flags. 305 passed, 0 failed, 14 optional skips. Tested migration before and after sync, guarded down, both SQL race orders, missing trigger, mixed modes and expired reservations. Restricted legacy role could bind, approve and delete legacy rows but could neither read details nor delete revoked registrations. bash bash/test-sites.sh passed, including filtered CLI and HTTP 421 for a reserved host.",
+      "R4": "Focused tests verify single output and verifier storage, scope, owner from the domain row, publisher, site, rotation, epoch, revocation and expiry. Forced read committed and tested queued revocation plus rollback on expiry during SQL. Protected job policy belongs to the issuer.",
+      "R5": "Two independent reviewers approved the renewed implementation. All 16 cumulative paths match. Updated operator guide covers old list visibility, role limits and rollback. Frozen installs and 8 planning tests passed. Additional TypeScript check reproduced the same nine diagnostics on dev. Full Docker run and remote CI tracked in the PR. No delivery or launch."
+    }
+  }
 }
