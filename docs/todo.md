@@ -1,601 +1,200 @@
-# GeeSome Node Active TODO
+# GeeSome Node TODO source index
 
-## Purpose
+[Roadmap](../planning/roadmap.json) alone orders work. This is the #1823 audit at
+[d313f6f0](https://github.com/galtproject/geesome-node/blob/d313f6f00ed5250bb10b5bd35b35950aacb328f5/docs/todo.md#L1-L39).
+The 16 stable IDs retrieve original acceptance criteria, including negative cases,
+and the reason for each transfer or hold. Read the linked source before planning.
+Roadmap references here are historical IDs, never live status. Evidence paths
+and short commits refer to that revision. See [delivery records](implemented.md).
+The review compared 65 open issues before #1823. Issue state alone proves
+neither completion nor a regression. No issue was closed by this audit.
 
-This file contains only unfinished work and operational follow-ups. Delivered
-foundations and their verification history live in
-[implemented.md](./implemented.md).
-
-Use the stable `todo-section` markers with:
-
-```bash
-npm run todo:sections
-npm run todo:context -- <section-id>
-```
-
-When a section is completed, move its durable outcome and verification evidence
-to `implemented.md`, remove it from this file, and update the README summary in
-the same pull request.
+Original priorities (lines 31–39) place browser chat first, live federation
+second, route checks third, sites fourth, CPU attribution fifth and bounded
+maintenance next. Live federation and incident capture keep their priority
+when operators have the prerequisites. They cannot start from the CLI.
+P1 groups chat and route checks before expansion. P2 covers sites and runtime,
+P3 covers media, groups and imports, P4 covers storage and issue evidence.
+Priority is document order, not a dependency between unrelated tasks.
+All transfers wait for this audit. Other edges below reflect required inputs.
 
 <!-- todo-section: client-release-production-validation -->
 ## Client release production validation
 
-- Build and validate the first Windows x64 client installer on Windows, then publish a signed
-  descriptor through the configured operator node; no production installer has been advertised.
-- Original publisher must retain its signing key locally; ordinary node owners use bundled public
-  trust and signed-release import without that private key. Choose an explicit manual retention
-  policy before pruning old release rows/pins.
+[Original criteria L20–29](https://github.com/galtproject/geesome-node/blob/d313f6f00ed5250bb10b5bd35b35950aacb328f5/docs/todo.md#L20-L29)
 
+Evidence — e916be10 and 3c2fe640 (#1677, #1682), `app/modules/clientReleases/import.ts` and `trust.ts` support signed import using public trust.
+- Operator gate — verify the first Windows x64 build and installer on Windows and publish a signed descriptor from the original publisher only. Distribution support is not proof of advertisement. Keep the signing key local.
+- Decision — require explicit manual retention rules before pruning release rows or pins.
 <!-- /todo-section -->
-
-## Current Priority
-
-1. Complete browser-first secure chat beyond direct messages.
-2. Complete the ActivityPub/Bluesky operator-run release gates.
-3. Finish API route ownership and public-route abuse coverage.
-4. Complete static-site settings and delivery polish.
-5. Attribute content-serving CPU incidents before changing runtime behavior.
-6. Continue bounded runtime/dependency, media/upload, group/feed, and
-   social-import follow-ups.
-
-
 
 <!-- todo-section: activitypub-bluesky-live-interop-smoke -->
 ## ActivityPub/Bluesky: Live Release Gates
 
-Goal: prove the implemented federation and native Bluesky paths against real
-systems without making live credentials or public services part of deterministic
-CI.
+[Original criteria L43–81](https://github.com/galtproject/geesome-node/blob/d313f6f00ed5250bb10b5bd35b35950aacb328f5/docs/todo.md#L43-L81)
 
-Remaining work:
-
-- Run the credentialed native Bluesky write lifecycle with a disposable account:
-  account verification, create, idempotent repeat, update, delete, source import,
-  source refresh, and image-upload-failure public-link fallback.
-- Run full public staging-node ActivityPub exchange with an external actor:
-  discovery, actor/outbox/object reads, signed inbox/shared-inbox delivery,
-  follow/accept, Create, Update, Delete/Tombstone, and retry behavior.
-- Run an externally signed ActivityPub ownership challenge when compatible
-  tooling is available. Record a clear skip when the selected hosted service
-  cannot sign the required request.
-- Record secret-free reports and feed demonstrated product/protocol gaps into
-  focused follow-up issues or pull requests. Do not reopen completed foundations
-  without new evidence.
-
-Existing commands:
-
-- `npm run activitypub:interop-smoke`
-- `npm run activitypub:remote-server-smoke`
-- `npm run activitypub:bluesky-bridge-smoke`
-- `npm run activitypub:ownership-challenge-smoke`
-- `npm run bluesky:atproto-smoke`
-- `npm run bluesky:credentialed-smoke`
-
-Release gate:
-
-- Deterministic tests remain required.
-- Missing disposable credentials, a public staging node, or an external signer
-  must be reported as a skip, not a pass.
-- Keep the runbook in
-  `app/modules/activityPub/docs/live-interoperability.md` aligned with results.
+Evidence — 7e3035dd, fa39f888, `app/modules/activityPub/docs/live-interoperability.md` and `check/blueskyCredentialedSmoke.ts`. Preserve all six commands and deterministic tests. #426 and source policies do not prove live compatibility.
+- Operator gate — disposable Bluesky credentials for verify, create, repeat, update, delete, import, refresh and upload fallback.
+- Operator gate — public staging node and external actor for discovery, signed delivery, follow, updates, tombstones and retry.
+- External gate — compatible signer for the ownership challenge. Record each absent prerequisite as a skip. Require secret-free reports, update the runbook and isolate demonstrated gaps.
 <!-- /todo-section -->
 
 <!-- todo-section: browser-first-chat-e2ee -->
 ## Secure Chat: Browser-First E2EE
 
-Goal: complete the browser-first end-to-end encrypted chat foundation without
-allowing GeeSome nodes to receive plaintext messages, plaintext attachments, or
-user/device private keys.
+[Original criteria L83–257](https://github.com/galtproject/geesome-node/blob/d313f6f00ed5250bb10b5bd35b35950aacb328f5/docs/todo.md#L83-L257)
 
-Architecture decision:
-
-- Follow
-  [Reliable IPFS Chat Research](./ipfs-chat-reliability-research.md).
-- Use a durable, signed, append-only encrypted event log as the source of truth.
-- Treat Fluence, libp2p PubSub, WebSocket notifications, and future direct
-  browser transports as replaceable live hints. Losing every hint must delay
-  delivery without losing a message.
-- Optimize delivery for mutually reachable, running GeeSome/IPFS nodes, while
-  retaining an encrypted outbound queue when a recipient node is temporarily
-  unavailable.
-- Use reciprocal Kubo peering to improve live node-to-node connectivity.
-  Bootstrap peers are discovery entry points and must not be treated as durable
-  relays, mailboxes, or delivery guarantees.
-- Keep PostgreSQL as the operational authorization, head, acknowledgement, and
-  retry index. Consider encrypted IPLD event batches or checkpoints for portable
-  replication only after the operational path is proven.
-- Model encrypted multi-member chat as a `PrivateGroup` specialization that
-  reuses `Group`, `Post`, `PostsContents`, group heads, and missing-post repair.
-  Keep device-key membership, membership/key epochs, delivery policy, and
-  private publication callbacks inside the `PrivateGroup` module. Preserve the
-  existing direct `ChatEvent` path until a tested compatibility/migration
-  decision is made. Follow the
-  [conversation data model review](../app/modules/chat/docs/conversation-data-model-review.md)
-  before adding group membership persistence.
-- Use MLS 1.0 for group membership and future-message key rotation according to
-  [Group Chat E2EE Protocol Decision](./chat-group-e2ee-protocol-decision.md).
-  Matrix remains an operational reference rather than the group wire protocol.
-
-Current safety boundary:
-
-- Browser/device key generation, protected local storage, encrypted recovery,
-  registration, revocation, direct-message encryption/decryption, ordered
-  reads, client dedupe, and delivery-state UI are implemented in `geesome-ui`.
-- `geesome-node` stores signed opaque envelopes, assigns deterministic local
-  sequence numbers, retries authenticated HTTPS delivery, verifies
-  recipient-signed acknowledgements, and repairs missing ranges from signed
-  source heads. It does not receive browser private keys or message plaintext.
-- Signed user manifests advertise canonical identity-bound chat transport when
-  configured. Older profiles remain valid and produce an actionable unavailable
-  state instead of falling back to plaintext.
-- Direct messages and encrypted attachment lifecycle are the implemented E2EE
-  foundation. Chat must not be described as production-secure for groups until
-  MLS membership/key rotation, explicit event retention, and real multi-node
-  browser tests are complete.
-
-Remaining delivery order:
-
-1. Promote the independent-process restart and reordered-repair scenarios into
-   real two-browser/two-node tests. Add NAT, bootstrap discovery, peer
-   reconnection after daemon restart, and reciprocal-peering persistence around
-   the now-covered encrypted attachment transfer and retryable fetch recovery
-   between separate IPFS nodes.
-2. Define operator-visible queue/reconciliation metrics and explicit encrypted
-   event retention, retry deadline, quota, and cleanup policy. Migrate or
-   explicitly retire the legacy server-encrypted path without relabelling old
-   conversations as E2EE.
-3. Integrate MLS group chat through the staged checklist below. Start with a
-   maintained browser dependency that passes GeeSome's required behavior tests;
-   do not add partial production routes around a dependency that fails them.
-
-MLS group-chat integration checklist:
-
-1. Select and pin a maintained browser dependency. Run the same deterministic
-   create, join, add, remove, restart, interrupted-update, and larger-group
-   scenarios against every candidate.
-2. Add a small `geesome-libs` adapter that owns versioned MLS byte encoding,
-   GeeSome device identity binding, application-message framing, and shared
-   cross-package fixtures. Keep package-specific calls out of product modules.
-3. Add a stable private-group capability and a `PrivateGroup` module that owns
-   private post callbacks, versioned account/device membership, epoch
-   transitions, and delivery policy. Do not rewrite existing direct
-   `ChatEvent` envelopes.
-4. Add browser-owned MLS state storage in `geesome-ui`, including atomic state
-   updates, restart recovery, clear-on-logout/device-removal behavior, and an
-   explicit unrecoverable-state screen. GeeSome nodes must receive only opaque
-   protocol values.
-5. After the dependency passes, add bounded node storage and delivery contracts
-   for private-group metadata, one-time join packages, device-specific Welcome
-   values, proposals, commits, and encrypted posts. Reuse group post/content
-   relations and missing-post repair together with the existing durable queue
-   and acknowledgement machinery.
-6. Implement group creation and device join first. Then add another device,
-   remove a device, remove an account's remaining devices, restore a device as a
-   new member, and reconcile database membership with the current MLS epoch as
-   explicit user actions.
-7. Serialize membership updates through the canonical group node. Reject stale
-   expected epochs, reload the accepted update, discard interrupted local work,
-   and let the browser rebuild the requested change when it is still allowed.
-8. Add private-group post and encrypted-attachment UI using the existing chat
-   surface. Only authors may delete their shared messages/attachments; other
-   members may only hide an item or evict its local cache. Show joining, waiting
-   for an update, retrying, unsupported client, removed device, and unavailable
-   older history states in ordinary user language.
-9. Add real two-browser/two-node tests for restart, temporary node
-   unreachability, duplicate and reordered events, interrupted membership
-   updates, simultaneous updates, device removal, attachment delivery, and
-   bounded history repair.
-10. Enable the feature only for newly created private groups behind a capability
-   flag. Keep direct messages unchanged and keep older group chats visibly on
-   their existing mode until an explicit migration flow exists.
-11. Implement the staged
-    [legacy chat to private-group migration plan](../app/modules/chat/docs/conversation-data-model-review.md#migration-plan):
-    keep `legacy-only`, `projected`, and `native-private-group` states explicit;
-    project immutable events idempotently without decrypting or re-signing;
-    verify both representations; then change the new-chat default. Retain the
-    legacy reader and rows through the rollback observation period.
-
-MLS implementation findings:
-
-- **Open:** In the July 2026 browser check, membership changes were not applied
-  consistently. After one device was removed from the test group, that device
-  could still process a group message sent afterward.
-- **Open:** The reviewed packages did not provide all browser restart,
-  device-management, and interrupted-update recovery operations required by
-  the checklist.
-- During implementation, add every unexpected behavior here with its date,
-  affected flow, smallest reproduction, expected result, actual result, package
-  version, and status (`open`, `verified`, `resolved`, or `deferred`). Resolve or
-  explicitly defer each entry before enabling the capability by default.
-
-Transport requirements:
-
-- Treat every live transport as optional online propagation, not durable
-  storage.
-- Define idempotent send and deterministic dedupe by `messageId`.
-- Define deterministic sequence/log-head comparison and conflict behavior.
-- Reconcile heads after subscription, reconnect, and at a bounded periodic
-  interval while both nodes are running.
-- Authenticate the repair peer against the expected GeeSome static identity and
-  IPFS peer ID; an IP address or URL alone is insufficient.
-- Keep encrypted content pinned on the sender until the receiving node confirms
-  fetch, verification, persistence, and pinning. A successful PubSub publish
-  must not be presented as remote receipt.
-- Queue opaque encrypted delivery when a recipient node is unavailable and
-  resume after either node restarts. Never store plaintext or client private
-  keys in queue state.
-- Enforce configurable retry deadlines and quotas. A deadline or permanent
-  rejection stops automatic retries but must remain visible and must not
-  silently delete encrypted content or pins. Cleanup is explicit or governed by
-  a separately documented retention policy.
-- Use opaque, rotatable topic identifiers or direct streams so public topic
-  names do not expose account/group names.
-- Test browser-compatible WebTransport/WebRTC/relay paths separately from the
-  authenticated HTTP/WebSocket durable sync baseline.
-
-Verification:
-
-- Cross-package compatibility fixtures for envelope encoding and key wrapping.
-- Browser tests with two users where either node cannot inspect plaintext.
-- Duplicate, delayed, reordered, briefly disconnected, and retry scenarios
-  between otherwise running nodes.
-- A test that drops 100% of PubSub/communicator notifications and still
-  recovers every locally accepted event through sequence/head reconciliation.
-- Recipient restart after persistence but before acknowledgement, browser
-  resubmission after a rejected local save, brief network partition,
-  reciprocal-peering reconnect, and database/storage failure scenarios.
-- Concurrent worker lease recovery, quota/expiry, permanent rejection, and
-  membership-removal cancellation.
-- Membership removal and key rotation proving removed devices cannot decrypt new
-  messages.
-- Encrypted attachment upload/download and corruption/tamper failure tests.
-- A regression proving the node persists and returns opaque envelopes without
-  possessing client private keys.
-- Operational metrics for queue depth/age, oldest unacknowledged event, retry
-  count, permanent failures, head divergence, reconciliation lag, fetch/pin
-  failures, and peer availability.
+Evidence — ca0ee9a6 and `app/modules/chat/delivery.ts` cover opaque direct delivery, retries and some attachment limits. #1616 and #1518 still need proof. Gallery fixture 8f67441b is separate. Confirm release smoke readiness separately before any operator publication. See [protocol decision](chat-group-e2ee-protocol-decision.md) and [model review](../app/modules/chat/docs/conversation-data-model-review.md).
+- Roadmap `chat-attachments` — Lines 138–142 and 211–256. Run both pending cases in `test/chatTwoNodeReliability.test.ts`. Require actual verified fetch, persistence and pin before acknowledgement, including delayed retry and tamper failure.
+- Roadmap `chat-recovery` — Extend process fixtures after attachment recovery. Lose all hints, reorder and duplicate events, interrupt saves, restart both peers and reconnect. Verify identity, sequence repair, leases, outbound queue and reciprocal peering. Separate optional browser transports from durable sync.
+- Roadmap `chat-retention` — Use the recovery traces to define queue age, lag, failures and peer metrics. Bound quotas and retries without silent loss of messages or pins. Verify expiry and permanent rejection.
+- Roadmap `chat-legacy` — Use retention rules to design migration or explicit retirement. Never relabel old chats or change the reader before rollback evidence.
+- Roadmap `mls-readiness` — After reliability, legacy boundaries and API checks, compare maintained candidates offline against lines 153–155 and 198–209. Record versioned reproductions including larger groups, restart, interrupted updates and removed-device exclusion. July findings in 02335ad9 remain unresolved.
+- Held (#2, #33) — lines 156–196 require a passing candidate, reviewed shared adapter and browser state. c8dd6e66 and 124adb31 (`app/modules/privateGroup/index.ts`) do not establish group E2EE. Keep existing direct envelopes. Require opaque Welcome and epoch storage, serialized membership, removal and restore, UI permissions, two-browser tests, capability gating and idempotent legacy projection with rollback before any default change. No key material or plaintext on nodes.
 <!-- /todo-section -->
 
 <!-- todo-section: api-security-remaining -->
 ## API And Encryption Security: Remaining Coverage
 
-Goal: complete the route-level authorization and abuse review before expanding
-public federation and secure-chat surfaces.
+[Original criteria L259–288](https://github.com/galtproject/geesome-node/blob/d313f6f00ed5250bb10b5bd35b35950aacb328f5/docs/todo.md#L259-L288)
 
-Remaining work:
-
-- Finish the token-only route ownership matrix for modules not yet covered by the
-  async-operation and core group mutation passes.
-- Add public-route abuse coverage for ActivityPub discovery/inbox paths, content
-  serving, uploads, authentication, remote fetches, and other unauthenticated or
-  externally triggered work.
-- Verify request size, pagination, timeout, concurrency, replay, rate-limit, and
-  SSRF boundaries where each route can cause storage, network, database, or CPU
-  work.
-- Keep API/social/Pinata/ActivityPub secrets write-only and add negative tests
-  whenever a new credential-bearing route appears.
-- Review browser-first chat boundaries as part of the E2EE design: the node may
-  publish public device keys and store ciphertext but must never receive client
-  private keys.
-
-Verification:
-
-- `npm run security:route-inventory:update`
-- Review `docs/security-route-inventory.md` and
-  `docs/security-route-ownership.md`.
-- `npm run security:route-inventory`
-- Focused authorization and abuse tests for every changed route.
+Evidence — a83a0254 and 67f868a7 cover async operations and core group actors. See [ownership matrix](security-route-ownership.md) and [route inventory](security-route-inventory.md).
+- Roadmap `route-ownership` — #874 still lists categories, content, catalog, generation, actions, pin and import boundaries. Verify actor isolation with focused tests.
+- Roadmap `public-routes` — #875 covers discovery and inbox, serving, authentication, uploads and remote work. Document defensive resource, replay and request limits for each family.
+- Roadmap `credential-boundaries` — Preserve write-only API, social, Pinata and federation secrets. Test negative cases and client-only chat keys. Regenerate and check the inventory for route changes. All three reviews precede any group or public federation expansion.
 <!-- /todo-section -->
 
 <!-- todo-section: static-site-settings-delivery -->
 ## Static Sites: Settings And Delivery
 
-Goal: finish operator-visible static-site settings and distribution without
-regressing the stabilized renderer.
+[Original criteria L290–313](https://github.com/galtproject/geesome-node/blob/d313f6f00ed5250bb10b5bd35b35950aacb328f5/docs/todo.md#L290-L313)
 
-Remaining work:
-
-- Complete the active static-site settings slice with explicit defaults,
-  validation, normalized numeric render settings, bounded custom CSS, compatible
-  stored options, and persisted normalized options.
-- Keep the completed group-avatar favicon fallback behavior covered.
-- Handle generated-site frontend delivery/distribution as a separate task after
-  settings are stable.
-- Preserve fresh Vue SSR app/router state per render and keep generated clients
-  free from diagnostic console noise while retaining the intentional developer
-  banner.
-
-Verification:
-
-- Focused `staticSiteGenerator` and render tests.
-- Repeated multi-page rendering to detect cross-page state leakage.
-- Generated frontend publication smoke and browser review.
+Evidence — `app/modules/staticSiteGenerator/index.ts`, 6e95cddd and 7ca03909 cover generation and resource limits. [Gateway verification](plans/generated-site-delivery.md) at 073d0213 (#1807) covers interactive delivery, with rollout pending.
+- Roadmap `site-settings` — Confirm the gap for existing stored options, normalize defaults and numeric inputs, bound custom CSS and check persistence. Preserve avatar fallback, fresh SSR state and quiet clients with the intentional banner. Exercise repeated rendering.
+- Roadmap `site-distribution` — After settings stabilize, compare publication and retrieval with #573 using generated frontend smoke and browser checks. Distinguish the already implemented gateway from distribution. No live rollout or Docker hosting decision.
 <!-- /todo-section -->
 
 <!-- todo-section: content-serving-cpu-attribution -->
 ## Content Serving: CPU Attribution
 
-Goal: turn CPU saturation reports into a reproducible GeeSome, Kubo, proxy,
-PostgreSQL, media-conversion, request, background-job, or storage-I/O profile
-before changing application behavior.
+[Original criteria L315–347](https://github.com/galtproject/geesome-node/blob/d313f6f00ed5250bb10b5bd35b35950aacb328f5/docs/todo.md#L315-L347)
 
-Current foundation:
-
-- Opt-in runtime snapshots correlate process CPU, event-loop utilization/delay,
-  memory, system load, and bounded API/gateway request interval counters.
-- Profiling avoids paths, query values, headers, bodies, user IDs, and response
-  payloads.
-- The operator workflow is documented in
-  [runtime-performance-diagnostics.md](./runtime-performance-diagnostics.md).
-
-Next incident work:
-
-- Capture the GeeSome runtime profiler, `pidstat`/`top`, nginx metrics, Kubo
-  stats, and PostgreSQL activity over the same incident window.
-- If GeeSome CPU and event-loop utilization are high, capture a bounded Node CPU
-  profile and add a focused benchmark for the hottest route or job.
-- If system load is high while GeeSome CPU is low, investigate Kubo, nginx,
-  PostgreSQL, media conversion, or storage I/O first.
-- Do not use expected Docker dependency/frontend builds as evidence of a runtime
-  content-serving incident.
-
-Verification:
-
-- Keep profiler unit tests for completed/aborted request counts, interval reset,
-  and numeric CPU/event-loop fields.
-- Keep API/gateway tests quiet and unchanged when profiling is disabled.
+Evidence — afed31cd, `test/runtimeProfilerUnit.test.ts` and [runtime diagnostics](runtime-performance-diagnostics.md) establish opt-in interval counters. #750 lacks a correlated diagnosis.
+- Operator gate — wait for a real incident. Correlate sanitized process, proxy, Kubo, database, media and I/O samples. Only profile Node and benchmark a hot path if its CPU and loop data implicate it. Exclude builds. Preserve abort, reset and disabled-mode tests. No speculative runtime change.
 <!-- /todo-section -->
 
 <!-- todo-section: runtime-dependency-followups -->
 ## Runtime And Dependency Follow-Ups
 
-Goal: keep the supported runtime and package graph maintainable without unsafe
-major-version overrides.
+[Original criteria L349–380](https://github.com/galtproject/geesome-node/blob/d313f6f00ed5250bb10b5bd35b35950aacb328f5/docs/todo.md#L349-L380)
 
-Remaining work:
-
-- Test Node 24 as the next compatibility target while Node 22 remains the
-  supported baseline.
-- Reassess remaining audit findings in legacy wallet/Web3 provider, `request` /
-  `tough-cookie`, and Bootstrap/API-doc chains. Prefer replacing or removing the
-  owning dependency over blind transitive overrides.
-- Repair the baseline verification gaps recorded under #1711: align hard-coded
-  image/video HTTP test ports with the runner, provision the schedule test's
-  `geesome_test` database, include the required publication `contentType`,
-  update terminal-retention query mocks for the prepared-image-upload clause,
-  and fix nested offline-post hydration. Keep the two-node attachment delivery
-  investigation in #1616 separate.
-- Keep shared dependency versions aligned across `geesome-node`,
-  `geesome-libs`, and `geesome-ui`; treat Vue, ethers, MIME, Sequelize, and
-  storage-stack major changes as explicit migrations.
-- Run focused native/runtime-sensitive checks for bcrypt, sharp, keccak, media
-  tooling, Sequelize, Kubo/Helia, and frontend publication when their dependency
-  paths change.
-
-Verification:
-
-- Fresh Node 24 install/import smoke and Docker suite.
-- `yarn audit --groups dependencies --level high`
-- Targeted module tests followed by `npm run test:docker`.
+Evidence — cdd5b6f5 (#1711) and [baseline failures](implemented.md#dependency-security) separate verification failures from dependency changes. Later focused batches (#1718, #1721) did not repeat the full suite.
+- Roadmap `runner-baseline` — Align 7782 in `test/imageCompositionIntegration.test.ts` and `test/videoWatermarkIntegration.test.ts` with the runner. Provision the isolated geesome_test database used in `test/publicationDestinationSchedule.test.ts`.
+- Roadmap `publication-fixtures` — #1617's 38-route assumption has changed. `test/localClient.test.ts` now counts 58 and includes shuffle. Check actual authorization and the missing contentType in `test/localClientIntegration.test.ts` without weakening permissions or replay isolation.
+- Roadmap `retention-fixtures` — 598bbcc2 addressed the external clause in `test/storageTerminalRetentionUnit.test.ts`. Check prepared uploads separately and replace stale positional assumptions only where reproduced.
+- Roadmap `offline-hydration` — ac0f2f69 addressed static blog rich text, leaving the #1711 archive result unconfirmed. Recheck fresh nested offline posts after gallery and modal steps on both recorded Playwright versions. Keep #1616 in chat.
+- Roadmap `node24` — Use the four baseline results and attachment reproduction for a comparable Docker run. Keep Node 22 supported. Test fresh imports, bcrypt, sharp, keccak, media, Sequelize, Kubo/Helia and frontend publication.
+- Roadmap `dependency-review` — Run the production Yarn audit on the current lock, assess wallet/Web3, request/cookie and Bootstrap/docs owners. Coordinate shared versions across packages. Preserve explicit major migrations and focused plus Docker checks.
 <!-- /todo-section -->
 
 <!-- todo-section: media-content-views-uploads -->
 ## Media, Content Views, And Uploads
 
-Goal: make media ingestion and presentation predictable across file, photo,
-sticker, animation, and composed-image use cases without widening unsafe preview
-or browser-rendering behavior.
+[Original criteria L382–414](https://github.com/galtproject/geesome-node/blob/d313f6f00ed5250bb10b5bd35b35950aacb328f5/docs/todo.md#L382-L414)
 
-Open issue-backed work:
-
-- Reproduce and fix the sticker bug in
-  [#662](https://github.com/galtproject/geesome-node/issues/662).
-- Define portable image composition with SVG sticker inputs in
-  [#1272](https://github.com/galtproject/geesome-node/issues/1272), keeping
-  untrusted SVG active content outside browser execution paths.
-- Add explicit preview-driver type policy for
-  [#609](https://github.com/galtproject/geesome-node/issues/609).
-- Clarify file/photo/sticker content views from
-  [#423](https://github.com/galtproject/geesome-node/issues/423) across API
-  metadata and frontend rendering.
-- Design resumable chunked upload for
-  [#196](https://github.com/galtproject/geesome-node/issues/196) with bounded
-  parts, idempotent completion, cleanup, quota accounting, and restart behavior.
-- Revisit GIF/SVG acceptance from
-  [#136](https://github.com/galtproject/geesome-node/issues/136) with MIME
-  sniffing, sanitizer/render policy, size limits, and preview isolation.
-
-Verification:
-
-- Deterministic media fixtures, including malformed MIME/extension combinations.
-- Browser rendering tests proving untrusted SVG cannot execute active content.
-- Upload interruption/resume, duplicate part, quota, cleanup, and restart tests.
-- Mobile/desktop post/content view E2E without broken previews or layout overflow.
+Evidence — 761e092f (#1447) bounds WebP previews in `app/modules/drivers/preview/image.ts`. Multipart preservation (#1345) and prepared images (#1668) are narrower than resumable uploads.
+- Roadmap `sticker-import` — #662 reports a size comparison failure. Reproduce in `app/modules/telegramClient/importClient.ts` and the content path before proposing a fix. Raw composition sticker handling (0ec14d94) is distinct.
+- Roadmap `preview-types` — #609 still needs explicit format evidence. Distinguish stream and size support from MIME policy. Test unsupported encoders and extension mismatches.
+- Roadmap `gif-svg` — #136 depends on the preview policy. Check `app/modules/drivers/preview/gif.ts`, sniffing, sanitizer isolation, limits and negative browser fixtures.
+- Roadmap `composition-proof` — #1272 already has APIs (16c1206e), scoped SVG handling (bd360896, 34f37a2e) and `test/imageCompositionSvg.test.ts`. Compare authorization, identity, concurrency, docs and full-suite evidence with the isolated rendering policy before any delta. External consumer work stays separate.
+- Roadmap `content-views` — #423 needs an API metadata contract for file, photo and sticker views. Require downstream mobile and desktop evidence for rendering and overflow before declaring UI delivery.
+- Roadmap `upload-resume` — #196 needs bounded parts, duplicate handling, restart, quota, cleanup and idempotent completion. Include interruption fixtures. No assumption of resumability from multipart support.
 <!-- /todo-section -->
 
 <!-- todo-section: group-thread-feed-evolution -->
 ## Groups: Thread And Feed Evolution
 
-Goal: support thread/feed-oriented group views while preserving existing
-group/post API behavior and large-group pagination guarantees.
+[Original criteria L416–438](https://github.com/galtproject/geesome-node/blob/d313f6f00ed5250bb10b5bd35b35950aacb328f5/docs/todo.md#L416-L438)
 
-Remaining work:
-
-- Define thread group semantics, root/reply ordering, moderation, permissions,
-  counters, and compatibility with existing `replyToId`/relation metadata.
-- Design API and UI behavior around cursor pagination rather than loading full
-  groups.
-- Preserve ActivityPub/Bluesky reply and quote identity when rendering mixed
-  local and remote context.
-- Add large-thread fixtures before adding denormalized counters or new indexes.
-
-Verification:
-
-- Group/post permission and relation tests.
-- Cursor-pagination tests for deep and wide threads.
-- Frontend mobile/desktop E2E for collapsed, expanded, deleted, and remote-context
-  replies.
+Evidence — b96f0e82 and 4335cda3 cover timeline scaling and subgroup feeds. `app/modules/group/index.ts` has replyToId and cursor paths, not proof of a thread contract.
+- Roadmap `thread-contract` — #646 define root and reply ordering, counters, moderation and permissions with existing relations. Preserve ActivityPub and Bluesky reply and quote identity. Broader timeline work (#517) stays deferred.
+- Roadmap `thread-fixtures` — Use the contract for wide and deep cursor fixtures before adding indexes or counters. Require permission and relation checks plus downstream mobile and desktop evidence for collapse, expansion, deletion and remote context.
 <!-- /todo-section -->
 
 <!-- todo-section: social-backup-import -->
 ## Social Backup And Import
 
-Goal: improve reliable backup/import workflows for Telegram and
-Twitter-compatible sources without bypassing moderation, identity, or bounded
-async-operation rules.
+[Original criteria L440–463](https://github.com/galtproject/geesome-node/blob/d313f6f00ed5250bb10b5bd35b35950aacb328f5/docs/todo.md#L440-L463)
 
-Remaining work:
-
-- Inventory current Telegram/Twitter-compatible import gaps using real bounded
-  fixtures and operator feedback.
-- Keep imports resumable and idempotent with stable source identity, explicit
-  update/delete semantics, bounded pagination, and durable progress.
-- Preserve replies, reposts, quotes, media provenance, and remote placeholders
-  where source APIs expose them.
-- Route long-running imports through shared async operations and make retries
-  safe after restart.
-
-Verification:
-
-- Deterministic source fixtures and importer tests.
-- Restart/resume, duplicate-page, deletion, media-failure, and rate-limit tests.
-- Production-like dry runs that do not require live credentials in CI.
+Evidence — 39b61351 added source identity constraints. `app/modules/socNetImport/index.ts` already uses async operations and last-message progress. Both `app/modules/twitterClient/importClient.ts` and `app/modules/telegramClient/importClient.ts` have reply paths.
+- Roadmap `import-fixtures` — Reproduce duplicate and thread cases (#608, #604) with bounded sanitized fixtures and available operator feedback. Use offline dry runs. No new scraping (#618) or external accounts.
+- Roadmap `import-recovery` — Test duplicate pages, stable identities, checkpoints, updates, deletion, rate limits and restart behavior against those fixtures. Keep long jobs on the shared queue.
+- Roadmap `import-context` — Check preservation after replay, including media failures, placeholders and source-supported provenance (#491, #493, #518). Bot, live backup and access-method decisions remain separate.
 <!-- /todo-section -->
 
 <!-- todo-section: local-social-publishing -->
-
-Server execution and canonical socNetPublishing naming are implemented in #1572;
-see [implemented work](implemented.md#server-social-publishing-and-canonical-api-1572).
-Authorized live-provider rollout remains an operator task.
 ## Local Social Publishing
 
-Goal: keep scheduled jobs in the node while social accounts and execution stay
-on the user's local client. Target Threads, Instagram and Reddit.
+[Original criteria L465–487](https://github.com/galtproject/geesome-node/blob/d313f6f00ed5250bb10b5bd35b35950aacb328f5/docs/todo.md#L465-L487)
 
-Plan: [Local social publishing](./plans/local-social-publishing.md).
-
-Remaining work:
-
-- Verify an explicitly authorized real-account scheduled post for Threads,
-  Instagram and Reddit, including account/app eligibility and public media access.
-- Server-side execution remains a separate stage; explicit client destination catalog/claims are implemented in #1570.
-
-Verification:
-
-- Provider mocks do not substitute for credentialed smoke evidence. Keep uncertain
-  outcomes for manual review and never automatically requeue a send.
+Evidence — ea6e43f8 (#1570) delivered client destination claims. The preamble supersedes line 481. Server execution landed in 9aaf6c65 (#1572), with report recovery in 943d3c91 (#1708). See `app/modules/socNetPublishing/serverPublisher.ts` and [local workflow](plans/local-social-publishing.md).
+- Operator gate — require separate explicit authorization and scheduled-post evidence for Threads, Instagram and Reddit. Check account and app eligibility plus public media access for each. Mocks are insufficient. Manually reconcile uncertain outcomes without automatic resend.
 <!-- /todo-section -->
 
 <!-- todo-section: production-storage-database-tuning -->
 ## Production Storage And Database Tuning
 
-Goal: maintain the completed scalability and storage-analyzer foundations using
-production evidence rather than adding speculative models or migrations.
+[Original criteria L489–526](https://github.com/galtproject/geesome-node/blob/d313f6f00ed5250bb10b5bd35b35950aacb328f5/docs/todo.md#L489-L526)
 
-Storage architecture follow-up [#1565](https://github.com/galtproject/geesome-node/issues/1565) after #1563: first audit GC-safe pinned writes in geesome-libs and choose append-only retention
-versus automatic reclamation. Multipart staging, quiet-period scheduling and
-phase timing are delivered in [#1568](storage-idle-gc-uploads.md). Remaining work:
-bound other long validation/execution in durable worker stages, reserve GC
-admission and verify cross-process drain/fairness. Keep operation fences through unpinned writes. See [the phased plan](storage-admission-plan.md).
-
-Remaining work:
-
-- Rerun restored-database migration, integrity, derived-state, pressure, and
-  storage-space reports against larger production-like dumps when available.
-- Tune storage-space DHT/provider sampling only after observing actual Kubo cost;
-  add richer availability/popularity signals without calling provider counts
-  exact global popularity.
-- Define identity/trust policy before adding canonical `StorageObject` producers
-  for generated/static outputs, ActivityPub objects, or other protocol-owned
-  artifacts.
-- Consider static-ID history archiving only when a concrete recovery or audit
-  requirement justifies it.
-- Prepare release-bound migrations and migration-integrity checks when promoting
-  unreleased `dev` schemas to production. Do not store temporary development-only
-  table-creation migrations in Git.
-- Add provider-specific status adapters before reconciling additional pinning
-  services or custom endpoints; uncertainty must remain fail-closed.
-
-Verification:
-
-- `npm run database:migration-rehearsal` against a confirmed restored backup.
-- `npm run database:migration-integrity`
-- `npm run database:derived-state-integrity`
-- `npm run database:storage-space-report`
-- Deterministic mocked Kubo/provider tests plus bounded production observation.
+Evidence — [admission plan](storage-admission-plan.md), e661c111 (#1563), 18c41d53 and 3f0e54e5 (#1566) establish admission, pinned import proofs and retention by default with explicit retirement in `app/modules/storage/index.ts`. eb7ed149 (#1568) covers multipart staging, quiet periods and timings. Read isolation (03651fd8, #1560) cannot prove GC fairness.
+- Roadmap `storage-compatibility` — #1565 first review a capability and state transition plan. Preserve accepted keys, journals, pending holds and old clients. Verify the pinned libs contract before widening safe writes.
+- Roadmap `storage-workers` — Apply the reviewed plan to bounded validation and execution. Check immutable receipts, retries, hold lifetime and crash recovery against `app/storageLifecycle.ts`. Preserve fences through unpinned child writes.
+- Roadmap `gc-fairness` — Exercise reserved admission and cross-process drain against those workers with disposable saturation fixtures. No live stress or replay.
+- Roadmap `producer-trust` — Define identity and trust criteria before any generated, static or federation StorageObject producer. Adding producers requires separate scope.
+- External gates — only use confirmed restored dumps for migration, integrity, derived-state, pressure and storage reports. Observe real Kubo cost before tuning bounded sampling in `app/modules/storageSpace/index.ts`. Truncated provider counts cannot measure exact popularity. Retain the command and mock checklist in lines 519–525.
+- Conditional decisions — no static-ID archive absent a recovery case. Prepare migrations and integrity checks at release promotion only. Additional providers await selection and specific status adapters. 10346c41 and `app/modules/pin/providerAdapter.ts` cover Pinata with unknown endpoints failing closed.
 <!-- /todo-section -->
 
 <!-- todo-section: open-issue-reconciliation -->
 ## Open Issue Reconciliation
 
-Goal: keep the issue tracker aligned with shipped behavior and this active plan.
+[Original criteria L528–556](https://github.com/galtproject/geesome-node/blob/d313f6f00ed5250bb10b5bd35b35950aacb328f5/docs/todo.md#L528-L556)
 
-Current findings:
-
-- Several open issues overlap work recorded as implemented, including API-key
-  permissions, Pinata automation, ActivityPub API foundations, and recent
-  Bluesky policy UI consumption.
-- Verify each issue's acceptance criteria against `dev`; close it when complete,
-  or rewrite the remaining gap and add it to the relevant deterministic section.
-- Do not treat an open issue number alone as proof that a shipped foundation must
-  be rebuilt.
-
-Initial reconciliation set:
-
-- [#522](https://github.com/galtproject/geesome-node/issues/522)
-- [#495](https://github.com/galtproject/geesome-node/issues/495)
-- [#426](https://github.com/galtproject/geesome-node/issues/426)
-- [#1214](https://github.com/galtproject/geesome-node/issues/1214)
-- [#1216](https://github.com/galtproject/geesome-node/issues/1216)
-- [#1218](https://github.com/galtproject/geesome-node/issues/1218)
-
-Verification:
-
-- Link the implementing pull request or commit when closing an issue.
-- If acceptance criteria remain, record only the concrete delta in this TODO.
+Evidence — all six initial issues were open in the snapshot. No automatic closure or rebuild follows from that state.
+- Roadmap `issue-evidence` — Compare the following acceptance evidence with current dev, recording a linked commit and concrete gaps only. This is a read-only comparison. Issue edits need separate authorization.
+- #522 — permission ceilings and disabled keys plus manual publishing scopes (cdb9ec06, `test/manualApiKeyScopes.test.ts`). Confirm negative cases for current routes.
+- #495 — 10346c41 and a4d044fa cover automatic Pinata reconciliation and operator recovery. Check manual pinning separately from provider confirmation.
+- #426 — `app/modules/activityPub/api.ts` and 08087182 cover API and challenge foundations. Keep the three external proofs separate.
+- #1214 — a2ff8ffe introduced import controls. Check bounded queued values and rejected imports without partial state in `app/modules/bluesky/index.ts`.
+- #1216 — 6d2343e7 added defaults. Verify subscription reports, refresh, review imports and one-off overrides.
+- #1218 — 612be1b5 consumed UI 631526c. Verify the subsequent UI pin in `package.json`, lock and frontend publication smoke before concluding parity.
 <!-- /todo-section -->
 
 <!-- todo-section: deferred-protocol-epics -->
 ## Deferred Protocol And Client Epics
 
-These remain valid but are not ahead of the active priorities above:
+[Original criteria L558–570](https://github.com/galtproject/geesome-node/blob/d313f6f00ed5250bb10b5bd35b35950aacb328f5/docs/todo.md#L558-L570)
 
-- Local/in-browser IPNS accounts and client-side signing.
-- PubSub/service communication and remote node backup.
-- Timeline/search, post-history, and additional group/content presentation modes.
-- Matrix, Filecoin, and decentralized search integrations.
-- Mobile app and browser extension.
-
-Each epic should receive its own deterministic TODO section before implementation.
+Evidence — `app/modules/staticId/index.ts` and [module contract](../app/modules/staticId/docs/overview.md) cover local bindings and online hints. 02335ad9 selects MLS. Existing cursors (b96f0e82) do not activate wider epics.
+- Deferred by priority — browser IPNS accounts and signing (#115), PubSub communication and remote backup (#55), timeline, search, history and extra views (#517, #563, #492, #31), Matrix, Filecoin and decentralized search (#619, #617, #603), mobile and extension (#7, #6). Require separate scopes and explicit reprioritization for each.
 <!-- /todo-section -->
 
 <!-- todo-section: creator-membership-cutover -->
 ## Creator membership migration and website cutover (#1425)
 
-Backend module foundations are recorded in [implemented.md](implemented.md).
-Remaining work follows the [audited migration plan](plans/creator-membership-migration.md):
+[Original criteria L572–584](https://github.com/galtproject/geesome-node/blob/d313f6f00ed5250bb10b5bd35b35950aacb328f5/docs/todo.md#L572-L584)
 
-- For the agreed MicrowaveGirls retirement, preserve the existing new GeeSome ledger/seed; do not import the former ledger or replace the seed. Audit outstanding old obligations separately and retain their recovery records.
-- Connect the retained MicrowaveGirls owner screens to the bounded GeeSome invoice/refund DTOs and existing owner operations; verify permissions, immutable site/owner/group binding and real browser flows on both domains.
-- Verify deployed versions and single-runtime ownership before retiring the former allocators and money workers. Code availability alone does not establish production cutover.
-- Creator snapshot theme, nonce-aware browser client and paired public/full publication are delivered. Subscription controls discovery; obtained plaintext CIDs remain accessible, by the accepted immutable snapshot design.
-- Add explicit existing-account Google linking if required; never auto-link by email.
-
+Evidence — a93b69da (#1425), 661b8a07 (#1441), `app/modules/staticSiteGenerator/site/public/creator/useMembershipSession.ts` and 7911a384 (#1502) cover backend, nonce-aware client, paired snapshots and scoped owner payment projections. [Consolidation decision](plans/creator-membership-migration.md#microwavegirls-consolidation-continuation-1502) supersedes older stages. Subscription controls discovery. Plaintext CIDs remain readable.
+- Excluded — no old ledger import or replacement of the new seed. Keep recovery records and audit existing obligations separately with authorized access.
+- External gates — retained MicrowaveGirls screens require client adaptation, invoice and refund permission checks, immutable site, owner and group binding and both domains in a browser. Verify deployed versions and single-worker ownership before retiring former allocators or workers. No production cutover inferred.
+- Decision — only add explicit existing-account Google linking if required. Never link by email automatically.
 <!-- /todo-section -->
 
 <!-- todo-section: site-presentation-editor -->
 ## Site presentation editor and preview (deferred)
 
-Explicitly deferred by the user while delivering the owner-defined presentation
-manifest (#1468). API configuration, producer presets and restricted HTML-shell
-source editing (#1470) are delivered; visual editing and draft preview remain backlog.
+[Original criteria L586–601](https://github.com/galtproject/geesome-node/blob/d313f6f00ed5250bb10b5bd35b35950aacb328f5/docs/todo.md#L586-L601)
 
-- Build a form/block-order editor against the existing versioned settings API and
-  the closed presentation schema; expose validation errors and preserve unknown
-  newer versions instead of silently downgrading them.
-- Add isolated draft preview for public and full projections, with access checks
-  and no accidental publication or exposure of paid data.
-- Keep arbitrary templates/CSS/JS execution outside this editor's trust model.
-
-Contract and rollout: [site-presentation.md](site-presentation.md).
+Evidence — 9871a91c (#1468) and 26fc64b0 (#1470) cover trusted blocks, presets and restricted shell editing. See `app/modules/membership/siteSettings.ts` and [presentation contract](plans/site-presentation.md). Managed layouts (#1764) do not lift the owner deferral.
+- Owner deferred — block-order editor with validation and preservation of newer schema versions, plus isolated draft preview for public and full projections. Require access checks, no publication or paid leakage and no arbitrary template, CSS or script execution. Reopen only on explicit scope change.
 <!-- /todo-section -->

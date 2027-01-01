@@ -4,13 +4,11 @@ Use this map after loading the repo instructions in `AGENTS.md`.
 
 ## Planning And History
 
-- Read [todo.md](./todo.md) for unfinished work only.
-- Use `npm run todo:sections`, then
-  `npm run todo:context -- <section-id>` before implementing a plan section.
-- Read [implemented.md](./implemented.md) for delivered foundations and preserved
-  verification history.
-- When a section is delivered, move its durable outcome to `implemented.md`
-  instead of leaving completed implementation history in the active TODO.
+- Select unblocked work using the [planning guide](../planning/README.md)
+  and [Roadmap](../planning/roadmap.json).
+- Locate the roadmap ID in the [TODO source index](./todo.md). Retrieve its
+  original criteria via `npm run todo:sections` and `npm run todo:context -- <section-id>`.
+- Keep [implemented.md](./implemented.md) for verified delivery and history.
 
 ## API Work
 
@@ -42,8 +40,8 @@ Useful live endpoints:
 
 ## ActivityPub And Bluesky
 
-- Run `npm run todo:sections`, then `npm run todo:context -- <section-id>` for
-  the next ActivityPub/Bluesky implementation slice before editing.
+- Check `npm run todo:context -- activitypub-bluesky-live-interop-smoke`
+  for operator prerequisites. No authorization follows from a roadmap entry.
 - Read `app/modules/activityPub/docs/activitypub-research.md`.
 - Read `app/modules/activityPub/docs/activitypub-user-flows.md`.
 - Read `app/modules/activityPub/docs/overview.md` and
