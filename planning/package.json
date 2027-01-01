@@ -3,6 +3,6 @@
   "private": true,
   "packageManager": "yarn@1.22.22",
   "devDependencies": {
-    "@microwavedev/app-master": "https://codeload.github.com/MicrowaveDev/app-master/tar.gz/018d7015ddd6bbcd167a77cff73d1769613774ef"
+    "@microwavedev/app-master": "https://codeload.github.com/MicrowaveDev/app-master/tar.gz/ec4c6dd957b248e4c592ab983530dfb19cf00d90"
   }
 }

@@ -6,8 +6,8 @@
   "requirements": [
     {
       "id": "R1",
-      "text": "Prove control with a single-use expiring DNS TXT challenge. Keep group, managed, owner, standalone and Kubo routes unchanged. Reserve a fresh registrable domain across all writers and verify one-time domain proof.",
-      "check": "Competing enrollments, stale challenge, wrong tenant, rotated key, legacy API reuse, changed policy and revoked worker all fail closed. No rights to unrelated sites or general user operations.",
+      "text": "Bind a single-use expiring DNS TXT challenge to site, hostname and owner. Reserve an entire fresh registrable domain across all writers. Suspend on transfer, expiry or lost control. Require fresh verification after ownership or policy changes. Never recycle revoked domains.",
+      "check": "Reject expired, reused and mismatched proofs. Even with valid proof, reject previously used zones with inherited cookies, service workers or sensitive routes. Race a new binding against legacy parent, sibling and child claims in both orders. Only compatible claims survive. Verify suspension on transfer, denial of re-enrollment after revocation and unchanged group, managed, owner, standalone and Kubo behavior.",
       "links": [
         "staticSiteGenerator/decisions/D1",
         "staticSiteGenerator/decisions/D2",
@@ -16,8 +16,8 @@
     },
     {
       "id": "R2",
-      "text": "Serve one coherent manifest per authorized host and generation. Validate authority and path before normalization and recheck policy before headers. Serve /_assets/demo.hash.js and CSS as same-origin assets, /data/v1/sample.json and /data/v1/manifest.json as nosniff JSON, /robots.txt and /sitemap.xml as validated static files. No directory listings, fallback or proxy-generated partial responses.",
-      "check": "Two synthetic origins and negative authority cases, unknown hosts, nested 308 with query, 404, GET/HEAD, conditional GET, policy changes, unregistered alias and direct-port probes. Same bytes under JS and JSON use path-specific MIME. Revocation overrides a warm ETag. Require 421 on unknown hosts, 404 on missing entries, 405 on other methods and 503 on unavailable storage. Check no-store on errors and no unauthorized 304 or 206.",
+      "text": "Serve only the authorized generation and manifest. Reject conflicting authority, SNI mismatch, reserved or ambiguous paths before rewrites. Recheck access before headers. No listings, fallback or stale-on-error. Bind validators to host, generation, policy, path, MIME and bytes.",
+      "check": "Check GET and bodyless HEAD parity, local index-only 308 preserving query, no-store errors (421 unknown host, 404 missing path, 405 invalid method, 503 storage unavailable). Identical bytes with another host, policy or generation require 200. Only a fresh authorized match permits 304. Ignore Range with full 200 in this mode and preserve legacy 206. Verify /_assets/demo.hash.js, CSS, /data/v1/sample.json, /data/v1/manifest.json, /robots.txt and /sitemap.xml use path-specific MIME and nosniff, even for shared bytes.",
       "links": [
         "staticSiteGenerator/decisions/D1",
         "staticSiteGenerator/decisions/D3"
@@ -25,24 +25,24 @@
     },
     {
       "id": "R3",
-      "text": "Isolate executable HTML to sites nginx. Enforce CSP, deterministic MIME and bounded asset grace. After rollback never serve withdrawn assets.",
-      "check": "Use fresh and warm synthetic browser sessions. Verify scripts, CSS, JSON, sitemap and navigation, blocked cross-site reads and workers. During A → B → A a B-only asset returns 404. Revalidation serves A with the current policy. Preserve owner withdrawal and managed viewer tests.",
+      "text": "Only trusted sites nginx may serve executable HTML. Preserve the direct gateway sandbox and isolated CSP. On forward activation verify all immutable assets within the grace window. Never serve a withdrawn asset after rollback.",
+      "check": "Probe forged response headers and direct access. In cold and warm synthetic browsers verify scripts, styling, navigation and JSON, with inline and remote code, workers and cross-origin reads blocked. Reject B if a protected A asset is missing or changed. After A → B → A a B-only asset returns 404 and revalidation serves current A. Preserve owner withdrawal and managed viewer tests.",
       "links": [
         "staticSiteGenerator/decisions/D3"
       ]
     },
     {
       "id": "R4",
-      "text": "Launch disabled. Reconcile receipts, grant revocation and retained holds before rollback or retirement.",
-      "check": "Rehearse lock loss at commit and a failed switch in isolation. Block routes with no verified predecessor. Deny compromised hosts at every edge and preserve tombstones.",
+      "text": "Reconcile receipts and holds after failure. Roll back only to a freshly verified retained root under the current policy and expected generation. Block the affected route when safe recovery is impossible.",
+      "check": "Lose the fence at commit and inspect the receipt before retrying. Race rollback with a newer activation and verify the newer generation survives. Remove the predecessor and confirm denial instead of fallback. On compromise deny at every edge, revoke grants and preserve tombstones.",
       "links": [
         "staticSiteGenerator/decisions/D5"
       ]
     },
     {
       "id": "R5",
-      "text": "Enforce one routing authority per hostname across modes, including after revocation and restart.",
-      "check": "Bind alpha.test and beta.test to different roots with the same paths. Race competing bindings, revoke alpha.test and retry with a warm validator. Require 421 for the revoked host and unchanged bytes on beta.test. Reject cross-host redirects and validators.",
+      "text": "Resolve exactly one routing mode per hostname. Never fall through on missing, conflicting or revoked bindings. Revoking a grant stops its writes without disabling public reads. Site revocation invalidates every grant and denies reads. Cancel active streams on suspension.",
+      "check": "Bind alpha.test and beta.test to distinct roots with identical paths. Try a foreign validator, alias and conflicting binding. Require no cross-host redirects or data. Revoke a grant, then suspend during a stream. After revocation and restart require 421 even with a warm ETag, denial for all site grants and unchanged bytes on beta.test.",
       "links": [
         "staticSiteGenerator/decisions/D1",
         "staticSiteGenerator/decisions/D7"
@@ -51,7 +51,7 @@
     {
       "id": "R6",
       "text": "Keep feature enablement independent of site grants and disabled by default.",
-      "check": "In a disposable stack attempt enablement with a publisher grant and verify denial. Simulate an operator enabling the mode, loss of a required fence and restart. Confirm fail-closed routing and unchanged legacy responses.",
+      "check": "In a disposable stack verify default denial and reject enablement with a publisher grant. Simulate operator enablement, loss of a required fence and restart. Confirm fail-closed routing and unchanged legacy responses.",
       "links": [
         "staticSiteGenerator/decisions/D8"
       ]

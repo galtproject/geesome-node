@@ -46,6 +46,7 @@
     "spec:context": "node planning/node_modules/@microwavedev/app-master/planning/cli.js spec context",
     "spec:search": "node planning/node_modules/@microwavedev/app-master/planning/cli.js spec search",
     "spec:impact": "node planning/node_modules/@microwavedev/app-master/planning/cli.js spec impact",
+    "spec:review": "node planning/node_modules/@microwavedev/app-master/planning/cli.js spec review",
     "roadmap:context": "node planning/node_modules/@microwavedev/app-master/planning/cli.js roadmap context",
     "roadmap:ready": "node planning/node_modules/@microwavedev/app-master/planning/cli.js roadmap ready",
     "roadmap:review": "node planning/node_modules/@microwavedev/app-master/planning/cli.js roadmap review",
