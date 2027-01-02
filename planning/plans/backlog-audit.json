@@ -1,0 +1,243 @@
+{
+  "title": "Reconcile all sixteen TODO sections with delivery evidence",
+  "source": "https://github.com/galtproject/geesome-node/issues/1823 at d313f6f00ed5250bb10b5bd35b35950aacb328f5",
+  "scope": "Audit and planning only. No product implementation, issue edits, external actions, other repositories, deployments or merge. Preserve historical plans, original criteria and unconfirmed work.",
+  "stages": [
+    {
+      "kind": "requirements",
+      "owner": "Coordinator",
+      "orchestration": "Compare the request with current behavior. Agree on acceptance criteria. Assign an independent review using the pre-implementation review guide. Show the approved file map and commit it in preReview before coding.",
+      "tasks": [
+        {
+          "refs": [
+            "R1"
+          ],
+          "text": "Map all sixteen original section IDs and mixed outcomes to pinned criteria, code, Git history, delivery evidence and relevant issues.",
+          "check": "Check all source ranges against d313f6f0, compare open issue inventory, exercise all contexts and review uncertain outcomes.",
+          "done": true
+        },
+        {
+          "refs": [
+            "R2"
+          ],
+          "text": "Move actionable work into ordered milestones with specific titles and justified dependencies. Hold owner decisions, external gates and deferred work outside scheduling.",
+          "check": "Validate graph and trace every new ID to source. No premature plan links. Test missing mappings, cycles and blocked items.",
+          "done": true
+        },
+        {
+          "refs": [
+            "R3"
+          ],
+          "text": "Keep a single editable queue, update project instructions and record the audit outcome without claiming product delivery.",
+          "check": "Inspect README, AGENTS, docs index and agent map, planning guide, implemented record and TODO provenance. Preserve all old plans and bootstrap evidence.",
+          "done": true
+        },
+        {
+          "refs": [
+            "R4"
+          ],
+          "text": "Prove the audit gates migrated work and next and parallel behave before and after landing.",
+          "check": "Exercise real CLI against origin/dev and report HEAD, compare eligible sets and module conflicts. Run planning tests, history and clean plan done.",
+          "done": true
+        }
+      ]
+    },
+    {
+      "kind": "implementation",
+      "owner": "Coordinator",
+      "orchestration": "After isolated PLAN one editor owns the mapped planning and documentation files. Evidence checks for independent sections may run in parallel. Integrate the map before graph tests. Hold uncertain scope outside scheduling and stop for missing history. Obtain independent post-review on IMPL.",
+      "tasks": [
+        {
+          "refs": [
+            "R1"
+          ],
+          "text": "Implement: Map all sixteen original section IDs and mixed outcomes to pinned criteria, code, Git history, delivery evidence and relevant issues.",
+          "check": "Check all source ranges against d313f6f0, compare open issue inventory, exercise all contexts and review uncertain outcomes.",
+          "done": true
+        },
+        {
+          "refs": [
+            "R2"
+          ],
+          "text": "Implement: Move actionable work into ordered milestones with specific titles and justified dependencies. Hold owner decisions, external gates and deferred work outside scheduling.",
+          "check": "Validate graph and trace every new ID to source. No premature plan links. Test missing mappings, cycles and blocked items.",
+          "done": true
+        },
+        {
+          "refs": [
+            "R3"
+          ],
+          "text": "Implement: Keep a single editable queue, update project instructions and record the audit outcome without claiming product delivery.",
+          "check": "Inspect README, AGENTS, docs index and agent map, planning guide, implemented record and TODO provenance. Preserve all old plans and bootstrap evidence.",
+          "done": true
+        },
+        {
+          "refs": [
+            "R4"
+          ],
+          "text": "Implement: Prove the audit gates migrated work and next and parallel behave before and after landing.",
+          "check": "Exercise real CLI against origin/dev and report HEAD, compare eligible sets and module conflicts. Run planning tests, history and clean plan done.",
+          "done": true
+        }
+      ]
+    },
+    {
+      "kind": "verification",
+      "owner": "Coordinator",
+      "orchestration": "Integrate the changes and verify the same revision against the requirements. Return failures to the implementer and rerun checks.",
+      "tasks": [
+        {
+          "refs": [
+            "R1"
+          ],
+          "text": "Test: Map all sixteen original section IDs and mixed outcomes to pinned criteria, code, Git history, delivery evidence and relevant issues.",
+          "check": "Check all source ranges against d313f6f0, compare open issue inventory, exercise all contexts and review uncertain outcomes.",
+          "done": true
+        },
+        {
+          "refs": [
+            "R2"
+          ],
+          "text": "Test: Move actionable work into ordered milestones with specific titles and justified dependencies. Hold owner decisions, external gates and deferred work outside scheduling.",
+          "check": "Validate graph and trace every new ID to source. No premature plan links. Test missing mappings, cycles and blocked items.",
+          "done": true
+        },
+        {
+          "refs": [
+            "R3"
+          ],
+          "text": "Test: Keep a single editable queue, update project instructions and record the audit outcome without claiming product delivery.",
+          "check": "Inspect README, AGENTS, docs index and agent map, planning guide, implemented record and TODO provenance. Preserve all old plans and bootstrap evidence.",
+          "done": true
+        },
+        {
+          "refs": [
+            "R4"
+          ],
+          "text": "Test: Prove the audit gates migrated work and next and parallel behave before and after landing.",
+          "check": "Exercise real CLI against origin/dev and report HEAD, compare eligible sets and module conflicts. Run planning tests, history and clean plan done.",
+          "done": true
+        }
+      ]
+    },
+    {
+      "kind": "review",
+      "owner": "subagent",
+      "orchestration": "Give an independent reviewer the post-implementation review guide, the request, plan, and BASE, PLAN, and IMPL SHAs. Check the diff against the requirements and file map. Verify tests and safety. Record postReview and publish the report in the PR.",
+      "tasks": [
+        {
+          "refs": [
+            "R1"
+          ],
+          "text": "Independently verify: Map all sixteen original section IDs and mixed outcomes to pinned criteria, code, Git history, delivery evidence and relevant issues.",
+          "check": "Check all source ranges against d313f6f0, compare open issue inventory, exercise all contexts and review uncertain outcomes.",
+          "done": true
+        },
+        {
+          "refs": [
+            "R2"
+          ],
+          "text": "Independently verify: Move actionable work into ordered milestones with specific titles and justified dependencies. Hold owner decisions, external gates and deferred work outside scheduling.",
+          "check": "Validate graph and trace every new ID to source. No premature plan links. Test missing mappings, cycles and blocked items.",
+          "done": true
+        },
+        {
+          "refs": [
+            "R3"
+          ],
+          "text": "Independently verify: Keep a single editable queue, update project instructions and record the audit outcome without claiming product delivery.",
+          "check": "Inspect README, AGENTS, docs index and agent map, planning guide, implemented record and TODO provenance. Preserve all old plans and bootstrap evidence.",
+          "done": true
+        },
+        {
+          "refs": [
+            "R4"
+          ],
+          "text": "Independently verify: Prove the audit gates migrated work and next and parallel behave before and after landing.",
+          "check": "Exercise real CLI against origin/dev and report HEAD, compare eligible sets and module conflicts. Run planning tests, history and clean plan done.",
+          "done": true
+        }
+      ]
+    }
+  ],
+  "preReview": {
+    "base": "d313f6f00ed5250bb10b5bd35b35950aacb328f5",
+    "verdict": "approved",
+    "files": [
+      {
+        "path": "planning/plans/backlog-audit.json",
+        "change": "R1–R4 audit contract and evidence",
+        "check": "ready and done"
+      },
+      {
+        "path": "docs/todo.md",
+        "change": "R1 preserve section IDs and map outcomes to source lines",
+        "check": "Compare original criteria, priority and preambles against code and issues"
+      },
+      {
+        "path": "planning/roadmap.json",
+        "change": "R2 link audit and order actionable work",
+        "check": "Validate dependencies, titles, scope and unplanned future work"
+      },
+      {
+        "path": "planning/planning.test.mjs",
+        "change": "R1 R2 R4 enforce coverage and gates",
+        "check": "Run positive and negative controls and CLI checks"
+      },
+      {
+        "path": "planning/README.md",
+        "change": "R3 audit plan and migration rules",
+        "check": "Check upgrade and review instructions"
+      },
+      {
+        "path": "README.MD",
+        "change": "R3 replace duplicate queue",
+        "check": "Check project navigation"
+      },
+      {
+        "path": "AGENTS.md",
+        "change": "R3 route prioritization through roadmap",
+        "check": "Verify new instructions preserve evidence"
+      },
+      {
+        "path": "docs/implemented.md",
+        "change": "R3 record audit only",
+        "check": "Check no unverified delivery claims"
+      },
+      {
+        "path": "docs/README.md",
+        "change": "R3 update docs index",
+        "check": "Check queue link"
+      },
+      {
+        "path": "docs/agent-map.md",
+        "change": "R3 update agent routing",
+        "check": "Check deterministic context guidance"
+      },
+      {
+        "path": ".github/copilot-instructions.md",
+        "change": "R3 align triage instructions",
+        "check": "Check single source of priority"
+      }
+    ],
+    "risks": [
+      "Priorities outside section markers and introductory evidence before a heading could be lost.",
+      "Unlinked roadmap entries can surface too early."
+    ],
+    "recommendations": [
+      "First review requested correcting both documentation entry points. Expanded map approved on repeat review.",
+      "Check every migrated task waits for audit landing."
+    ]
+  },
+  "postReview": {
+    "plan": "e5c1acff22b0eab75efa7b872650de9aeafe73e6",
+    "commit": "462b7b1f3b4f2928b9df925be365e6762f001602",
+    "verdict": "approved",
+    "evidence": {
+      "R1": "Compared all 16 contexts and original ranges at d313f6f0, preserved original issue numbers and verified ancestry of cited commits. Reviewed code and 65 open issues. Independent review caught the #55 mismatch. Rechecked its statistics scope and the separate #491, #493 and #518 outcomes on 462b7b1f.",
+      "R2": "Validated 34 items. All 32 migrated IDs map to nine sections and transitively require the audit. Seven sections remain outside scheduling. No future approval or plan was created. Missing source, dependency and transfer controls failed as expected.",
+      "R3": "Independent review confirmed all 11 paths, README and instruction routing, provenance and delivery record. Existing bootstrap evidence and historical plans are unchanged. Checked new relative links and whitespace.",
+      "R4": "Seven tests passed on the corrected IMPL. Against origin/dev only backlog-audit was eligible for next and parallel before the report. The tests exercise simulated landing on the reviewed report. Clean report verification and hosted results are recorded in the PR."
+    }
+  }
+}

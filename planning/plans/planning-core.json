@@ -1,0 +1,283 @@
+{
+  "title": "Introduce Planning Core and Roadmap",
+  "source": "https://github.com/galtproject/geesome-node/issues/1821",
+  "scope": "Planning tools, isolated dependencies, documentation, TODO boundaries and CI only. Preserve old plans. No product, release, other repository or sites changes.",
+  "stages": [
+    {
+      "kind": "requirements",
+      "owner": "Coordinator",
+      "orchestration": "Compare the request with current behavior. Agree on acceptance criteria. Assign an independent review using the pre-implementation review guide. Show the approved file map and commit it in preReview before coding.",
+      "tasks": [
+        {
+          "refs": [
+            "R1"
+          ],
+          "text": "Restore stable TODO slices without losing content or deferred work",
+          "check": "Check all 16 IDs and contexts with the real parser and reject malformed input. Compare the TODO diff against dev.",
+          "done": true
+        },
+        {
+          "refs": [
+            "R2"
+          ],
+          "text": "Provide root CLI scripts with an isolated SHA-pinned App Master and Yarn lock outside the Docker image",
+          "check": "Install with Yarn Classic frozen and scripts disabled, validate, search and run ready without application dependencies.",
+          "done": true
+        },
+        {
+          "refs": [
+            "R3"
+          ],
+          "text": "Seed a small dependency graph for bootstrap and subsequent backlog reconciliation",
+          "check": "Check unique plan links and blocking before landing, test cycles and verify next against a local report ref.",
+          "done": true
+        },
+        {
+          "refs": [
+            "R4"
+          ],
+          "text": "Check Git evidence in a dedicated read-only dev workflow",
+          "check": "Inspect full history and actual PR head configuration, reject stale evidence and verify plan done on a clean report.",
+          "done": true
+        },
+        {
+          "refs": [
+            "R5"
+          ],
+          "text": "Define sources of truth and the independent review and merge process",
+          "check": "Check instructions, migration boundaries, commands and references against the implementation.",
+          "done": true
+        }
+      ]
+    },
+    {
+      "kind": "implementation",
+      "owner": "Coordinator",
+      "orchestration": "After pre-review and isolated PLAN, one writer owns mapped files. TODO checks and tooling can proceed independently before integrating CI and documentation. Stop on lost history or scope expansion. Hand off a clean IMPL to independent review.",
+      "tasks": [
+        {
+          "refs": [
+            "R1"
+          ],
+          "text": "Implement and document: Restore stable TODO slices without losing content or deferred work",
+          "check": "Check all 16 IDs and contexts with the real parser and reject malformed input. Compare the TODO diff against dev.",
+          "done": true
+        },
+        {
+          "refs": [
+            "R2"
+          ],
+          "text": "Implement and document: Provide root CLI scripts with an isolated SHA-pinned App Master and Yarn lock outside the Docker image",
+          "check": "Install with Yarn Classic frozen and scripts disabled, validate, search and run ready without application dependencies.",
+          "done": true
+        },
+        {
+          "refs": [
+            "R3"
+          ],
+          "text": "Implement and document: Seed a small dependency graph for bootstrap and subsequent backlog reconciliation",
+          "check": "Check unique plan links and blocking before landing, test cycles and verify next against a local report ref.",
+          "done": true
+        },
+        {
+          "refs": [
+            "R4"
+          ],
+          "text": "Implement and document: Check Git evidence in a dedicated read-only dev workflow",
+          "check": "Inspect full history and actual PR head configuration, reject stale evidence and verify plan done on a clean report.",
+          "done": true
+        },
+        {
+          "refs": [
+            "R5"
+          ],
+          "text": "Implement and document: Define sources of truth and the independent review and merge process",
+          "check": "Check instructions, migration boundaries, commands and references against the implementation.",
+          "done": true
+        }
+      ]
+    },
+    {
+      "kind": "verification",
+      "owner": "Coordinator",
+      "orchestration": "Integrate the changes and verify the same revision against the requirements. Return failures to the implementer and rerun checks.",
+      "tasks": [
+        {
+          "refs": [
+            "R1"
+          ],
+          "text": "Exercise: Restore stable TODO slices without losing content or deferred work",
+          "check": "Check all 16 IDs and contexts with the real parser and reject malformed input. Compare the TODO diff against dev.",
+          "done": true
+        },
+        {
+          "refs": [
+            "R2"
+          ],
+          "text": "Exercise: Provide root CLI scripts with an isolated SHA-pinned App Master and Yarn lock outside the Docker image",
+          "check": "Install with Yarn Classic frozen and scripts disabled, validate, search and run ready without application dependencies.",
+          "done": true
+        },
+        {
+          "refs": [
+            "R3"
+          ],
+          "text": "Exercise: Seed a small dependency graph for bootstrap and subsequent backlog reconciliation",
+          "check": "Check unique plan links and blocking before landing, test cycles and verify next against a local report ref.",
+          "done": true
+        },
+        {
+          "refs": [
+            "R4"
+          ],
+          "text": "Exercise: Check Git evidence in a dedicated read-only dev workflow",
+          "check": "Inspect full history and actual PR head configuration, reject stale evidence and verify plan done on a clean report.",
+          "done": true
+        },
+        {
+          "refs": [
+            "R5"
+          ],
+          "text": "Exercise: Define sources of truth and the independent review and merge process",
+          "check": "Check instructions, migration boundaries, commands and references against the implementation.",
+          "done": true
+        }
+      ]
+    },
+    {
+      "kind": "review",
+      "owner": "subagent",
+      "orchestration": "Give an independent reviewer the post-implementation review guide, the request, plan, and BASE, PLAN, and IMPL SHAs. Check the diff against the requirements and file map. Verify tests and safety. Record postReview and publish the report in the PR.",
+      "tasks": [
+        {
+          "refs": [
+            "R1"
+          ],
+          "text": "Independently verify: Restore stable TODO slices without losing content or deferred work",
+          "check": "Check all 16 IDs and contexts with the real parser and reject malformed input. Compare the TODO diff against dev.",
+          "done": true
+        },
+        {
+          "refs": [
+            "R2"
+          ],
+          "text": "Independently verify: Provide root CLI scripts with an isolated SHA-pinned App Master and Yarn lock outside the Docker image",
+          "check": "Install with Yarn Classic frozen and scripts disabled, validate, search and run ready without application dependencies.",
+          "done": true
+        },
+        {
+          "refs": [
+            "R3"
+          ],
+          "text": "Independently verify: Seed a small dependency graph for bootstrap and subsequent backlog reconciliation",
+          "check": "Check unique plan links and blocking before landing, test cycles and verify next against a local report ref.",
+          "done": true
+        },
+        {
+          "refs": [
+            "R4"
+          ],
+          "text": "Independently verify: Check Git evidence in a dedicated read-only dev workflow",
+          "check": "Inspect full history and actual PR head configuration, reject stale evidence and verify plan done on a clean report.",
+          "done": true
+        },
+        {
+          "refs": [
+            "R5"
+          ],
+          "text": "Independently verify: Define sources of truth and the independent review and merge process",
+          "check": "Check instructions, migration boundaries, commands and references against the implementation.",
+          "done": true
+        }
+      ]
+    }
+  ],
+  "preReview": {
+    "base": "4d0ae4597ccaf715bdc815a568304695083600b9",
+    "verdict": "approved",
+    "files": [
+      {
+        "path": "planning/plans/planning-core.json",
+        "change": "R1–R5 contract and independent reviews",
+        "check": "plan ready and clean report plan done"
+      },
+      {
+        "path": "docs/todo.md",
+        "change": "R1 close first section before Current Priority",
+        "check": "Only missing marker added, 16 contexts readable"
+      },
+      {
+        "path": "package.json",
+        "change": "R2 root CLI and check scripts",
+        "check": "Run from root without application dependencies"
+      },
+      {
+        "path": "planning/package.json",
+        "change": "R2 private package with pinned archive",
+        "check": "Verify full 156b96f SHA and install without scripts"
+      },
+      {
+        "path": "planning/yarn.lock",
+        "change": "R2 lock archive integrity",
+        "check": "Frozen Yarn Classic install without drift"
+      },
+      {
+        "path": ".dockerignore",
+        "change": "R2 exclude planning tree",
+        "check": "Check Docker COPY scope"
+      },
+      {
+        "path": "planning/roadmap.json",
+        "change": "R3 link bootstrap and gate backlog audit",
+        "check": "Validate graph and next before and after landing"
+      },
+      {
+        "path": "planning/planning.test.mjs",
+        "change": "R1–R3 parser and graph regressions",
+        "check": "Check 16 IDs and contexts, malformed sections, cycles and duplicate links"
+      },
+      {
+        "path": "planning/history.mjs",
+        "change": "R4 enforce history verdicts",
+        "check": "Reject stale evidence and unlanded push, accept reviewed PR and landed report"
+      },
+      {
+        "path": ".github/workflows/planning.yml",
+        "change": "R4 separate read-only dev workflow",
+        "check": "Actual PR head, full history, explicit dev base, no persisted credentials, isolated frozen install"
+      },
+      {
+        "path": "planning/README.md",
+        "change": "R5 migration plan and commands",
+        "check": "Validate commands, ownership, preserved history and rollback"
+      },
+      {
+        "path": "AGENTS.md",
+        "change": "R5 route new work through planning",
+        "check": "Retain TODO and implemented rules, document review and merge sequence"
+      }
+    ],
+    "risks": [
+      "A synthetic merge head can invalidate a reviewed report.",
+      "A missing bootstrap link or empty graph can pass a vacuous status check.",
+      "A permanent 16-ID invariant would block future valid TODO retirement."
+    ],
+    "recommendations": [
+      "Require bootstrap and its exact link, inspect actual status values, and test missing or stale reports.",
+      "Document updating the TODO baseline alongside future justified changes.",
+      "Keep optional Docker sites and product changes out of this PR."
+    ]
+  },
+  "postReview": {
+    "plan": "fbcd5119a3a1aa333f513eb96278a3df3cdf6ccb",
+    "commit": "2ab9eeda61afc02582735d087c2eda88fe9a8d0b",
+    "verdict": "approved",
+    "evidence": {
+      "R1": "The original parser failed at line 41. All 16 contexts passed and removing the inserted boundary restored the exact original bytes. The malformed input test reproduced the failure.",
+      "R2": "Node 22.21.1 and Yarn 1.22.22 installed the pinned archive with an empty cache, frozen lock and scripts disabled. Root CLI new, ready and search worked without app dependencies. Docker excludes planning.",
+      "R3": "All five planning tests passed including cycle and duplicate link rejection. With origin/dev at 4d0ae459 only planning-core appeared in next and parallel. The audit was blocked by planning-core.",
+      "R4": "Independent review confirmed the full checkout and PR head selection. Missing refs, incomplete IMPL, stale reports and reviewed-only push status were rejected. The status tests accepted reviewed PR and landed push cases. Final report and hosted checks follow this commit.",
+      "R5": "Independent review matched all 12 paths to the approved map. Local Markdown links resolved, existing scripts and historical plans were unchanged. The guide documents review, ownership, migration and rollback."
+    }
+  }
+}

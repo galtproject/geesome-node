@@ -342,21 +342,13 @@ geesomeClient.init().then(async () => {
 - Invite system for new users
 - Auto-backup social networks channels(Telegram)
 
-## TODO:
+## TODO
 
-- Complete the remaining operator-run ActivityPub/Bluesky release gates: credentialed native Bluesky writes, public staging-node inbox/outbox exchange, and external signed-ownership proof compatibility.
-- Complete browser-first secure chat with a maintained group membership/key-rotation implementation, retention quotas, and real multi-node browser tests. Private keys and plaintext remain on user devices; nodes persist and route only opaque encrypted envelopes and delivery metadata.
-- Finish API route ownership and public-route abuse coverage before expanding federation and secure-chat surfaces.
-- Complete static-site settings validation and generated frontend delivery while preserving the stabilized renderer.
-- Attribute reported content-serving CPU saturation across GeeSome, Kubo, PostgreSQL, nginx, media conversion, and storage I/O before changing runtime behavior.
-- Test Node 24 as the next runtime target and continue bounded cleanup of legacy moderate dependency chains.
-- Fix remaining sticker/media preview issues and design safe resumable uploads without allowing active SVG content into browser render paths.
-- Expand group views toward thread/feed use cases while preserving current APIs and large-group cursor pagination.
-- Improve resumable, idempotent Telegram and Twitter-compatible backup/import workflows.
-- Tune the completed database scalability, pinning, and storage analyzer foundations from restored-production and live Kubo/provider evidence.
-- Keep local browser IPNS signing, PubSub backup, Matrix/Filecoin/search integrations, and mobile/browser apps as separate epics.
-
-See [docs/todo.md](./docs/todo.md) for active deterministic implementation sections and [docs/implemented.md](./docs/implemented.md) for delivered foundations and verification history.
+Use the [Roadmap](planning/roadmap.json) for priorities and dependencies.
+The [planning guide](planning/README.md) explains how to select unblocked work.
+The [TODO source index](docs/todo.md) preserves the 16 original sections,
+acceptance criteria and operator gates. See [implemented work](docs/implemented.md)
+for delivery evidence.
 
 ## GeeSome Services
 You can develop your own GeeSome service in any programming language for extend GeeSome node functional by

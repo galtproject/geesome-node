@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "id": "publication",
+  "title": "Site-scoped publication protocol",
+  "status": "proposed",
+  "requirements": [
+    {
+      "id": "R1",
+      "text": "Under /v1/static-sites/{siteId} require a dedicated bearer grant matching site, owner, publisher, scope and epoch. Authorize before receipt lookup or replay. Rotation, expiry and revocation fence workers and writes. Keep rollback operator-only.",
+      "check": "Exercise state, stage, upload, read, activate and cancel. Deny cookies, user and general upload credentials. Reject a different publisher reading a receipt on the same site. Rotate a grant mid-upload and replay a completed request after revocation. Neither can publish or disclose a result. Verify secret and key redaction and no access to unrelated operations.",
+      "links": [
+        "staticSiteGenerator/decisions/D2"
+      ]
+    },
+    {
+      "id": "R2",
+      "text": "Bind each Idempotency-Key to site, publisher and canonical mutation. Fence concurrent uploads, validation and activation. Switch only a ready release of the same site with matching digest, generation, CID and fresh sequence. Commit pointer, holds, generation, watermark, receipt and audit atomically.",
+      "check": "Race two publishers and late completions. Allow one writer per lease and one switch per expectation. Cancel during upload or validation and reject late results. Reject expired keys, changed bytes and cross-operation reuse. Lose replies around commit and restart. Replay returns the original outcome without new effects. A newer identical CID advances generation and watermark once without repinning. A → B → A rollback advances generation without reducing the watermark or admitting stale activation.",
+      "links": [
+        "staticSiteGenerator/decisions/D2",
+        "staticSiteGenerator/decisions/D5"
+      ]
+    },
+    {
+      "id": "R3",
+      "text": "Expose typed failures and bounded HTTP reconciliation independently of any SDK.",
+      "check": "Check 401/403 for invalid or revoked rights, 404 for opaque foreign IDs, 409 for conflicting replay or stale generation, 413 for limits, 422 for invalid trees, 429 with Retry-After for pressure and 503 for unavailable proof or storage. On timeout query GET /receipts/{key} and GET /state before retrying the same request. Verify capped polling, deadlines and cancellation with synthetic receipts and any available geesome-libs adapter."
+    }
+  ]
+}

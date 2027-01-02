@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "modules": [
+    {
+      "id": "staticSiteGenerator",
+      "path": "app/modules/staticSiteGenerator"
+    },
+    {
+      "id": "api",
+      "path": "app/modules/api"
+    },
+    {
+      "id": "storage",
+      "path": "app/modules/storage"
+    }
+  ]
+}

@@ -16,6 +16,22 @@ These instructions are repo-specific. Follow them when working inside `/Users/mi
 - The public README is `README.MD` with an uppercase extension.
 - Start docs discovery from `docs/README.md`; use `docs/modules.md` for module ownership and `docs/agent-map.md` for task-to-doc routing.
 
+## Hosted project boundaries
+
+GeeSome owns reusable platform behavior, API and SDK contracts, isolation
+and recovery guarantees. Keep each hosted project's identity, domains,
+repository links, content, milestones, integration choices, build settings,
+deployment workflow and performance targets in that project's own repository.
+Keep private operational values in the operator's secure configuration.
+
+Apply this boundary to code, documentation, specifications, decisions, plans,
+roadmap tasks, review evidence, examples, tests, commit messages, issue and PR
+titles and descriptions. Use only synthetic examples and fixtures, including
+reserved names such as `alpha.test` and `beta.test`. Never embed real project
+identifiers in negative tests or reports. Before handoff inspect the complete
+PR diff and current tracking text. Replace project-specific requirements with
+observable platform guarantees or remove them if they belong elsewhere.
+
 ## Production Updates
 
 - When a user asks how to update a production Geesome server over SSH, point them to the repo's existing upgrade script as the efficient path: `cd <geesome-node-dir> && npm run docker-upgrade` (or `bash/docker-upgrade`).
@@ -50,9 +66,12 @@ These instructions are repo-specific. Follow them when working inside `/Users/mi
 - For model-sync tables that exist only on unreleased `dev` work and have not reached production/stable release, keep iterative schema changes in the model definition instead of committing temporary migrations. Before promoting a release, add real migrations for schema changes that must upgrade already deployed production tables, production indexes on existing data, constraints, data cleanup/backfills, and type/column changes.
 - When touching contracts shared with `geesome-libs` or `@geesome/ui`, review downstream impact before calling the task complete.
 - When changing or consuming user-visible `@geesome/ui` behavior, treat the UI e2e/screenshot evidence as part of the node-side verification. The matching `geesome-ui` PR should run `npm run test:e2e:screens`, inspect the JSON screenshot sidecars for broken images, horizontal overflow, unexpected scroll movement, and missing controls, and keep generated screenshots, reports, caches, and `dist` out of Git.
-- Keep `docs/todo.md` aligned when triaging GitHub issues or changing the README TODO list. Keep only unfinished work there; when a section is delivered, move its durable outcome and verification evidence to `docs/implemented.md` in the same change.
-- Before implementing the next item from `docs/todo.md`, use deterministic TODO section context instead of broad manual scanning: run `npm run todo:sections` to list stable section ids, then `npm run todo:context -- <section-id>` for the slice you will implement. Keep `<!-- todo-section: ... -->` markers unique and stable when changing the plan, and add a new section marker when adding a new actionable slice.
-- Keep generated API documentation aligned with route changes. When adding, removing, renaming, or changing any `app.ms.api.*` or `module.on*` API handler, update the nearby apiDoc annotations in the same change: URL, method, auth header, path/query/body fields, success/error docs, and examples when the contract changes. Run `npm run generate-docs` or an equivalent targeted apiDoc smoke before handoff. If the API-doc roadmap/status changes, update `docs/todo.md` too.
+- Use [Planning Core](planning/README.md) and `planning/roadmap.json` as the sole ordered queue. Install the isolated tools, refresh `origin/dev`, inspect `npm run roadmap:next -- --base origin/dev`, then use `npm run roadmap:context -- <id> --base origin/dev` and requirements search. Check `roadmap:ready` before execution. Use `modules.json` and module specs for criteria and decisions. Review `spec:impact` before changes. A proposal or research task never grants product approval. Use one JSON plan per PR. Preserve historical Markdown plans and the approved audit.
+- For specifications, decisions or changes to observable behavior, follow the [specification review handoff](planning/README.md#independent-specification-review) before implementation and again on IMPL. Give the independent reviewer the separate guide and full `npm run --silent spec:review -- --base <BASE>` output. Review the affected contract even with an empty delta. Resolve findings and repeat review before recording approval.
+- Obtain independent pre-review before coding and commit the approved plan alone. Link it during implementation, verify, then obtain independent post-review and commit the report separately. Review the full `roadmap:diff -- --base origin/dev` including carried changes. PR history requires full coverage. Run `npm run planning:test`, `npm run plan:done -- planning/plans/<slug>.json` and `npm run planning:history -- pull_request` on the clean report. Leave merging to the owner and preserve commit identities. Only landed dependencies unlock work.
+- For migrated items find the roadmap ID in `docs/todo.md`. Run `npm run todo:sections` and `npm run todo:context -- <section-id>` with application dependencies or use the Node equivalents in the planning guide. Read the original criteria at the pinned revision and include their reference in the new plan. Preserve source IDs and transfer decisions. Keep holds outside the graph until prerequisites and owner decisions are documented.
+- During triage update the roadmap for newly actionable work. Preserve existing plan IDs, record verified results in `docs/implemented.md` and keep README navigation current. Never mirror the queue in Markdown.
+- Keep generated API documentation aligned with route changes. When adding, removing, renaming, or changing any `app.ms.api.*` or `module.on*` API handler, update the nearby apiDoc annotations in the same change: URL, method, auth header, path/query/body fields, success/error docs, and examples when the contract changes. Run `npm run generate-docs` or an equivalent targeted apiDoc smoke before handoff. Record new API documentation work in the roadmap.
 - Keep the security route inventory aligned with route changes. When adding, removing, renaming, or changing API handlers, run `npm run security:route-inventory:update`, review the auth/permission notes in `docs/security-route-inventory.md`, and then run `npm run security:route-inventory` before handoff.
 - Keep the database scalability inventory aligned with large-list and large-table changes. When changing group/content models, migrations, post listing queries, static-site/RSS group-post loading, social-import post scans, or generated manifest post iteration, run `npm run database:scalability:update`, review `docs/database-scalability-review.md`, and then run `npm run database:scalability` before handoff.
 - Keep the migration integrity audit aligned with recent migrations. When adding a migration, update `check/databaseMigrationIntegrity.ts` with the final-state indexes, column types, dedupe invariants, relation checks, or an explicit skip rationale, then run `npm run database:migration-integrity` against a migrated Postgres database; use `-- --skip-migration-meta` only for model-sync test databases that did not run Sequelize migrations. Model-sync-only new tables may still add final-state checks, but they should not be listed as covered migrations unless a real migration file exists.
@@ -60,7 +79,7 @@ These instructions are repo-specific. Follow them when working inside `/Users/mi
 - After restored-backup rehearsals that include groups/posts, also run `npm run database:derived-state-integrity` against the migrated database. Use `CONFIRM_DERIVED_STATE_REPAIR=1 DERIVED_STATE_REPAIR=1 DATABASE_NAME=<db> npm run database:derived-state-integrity -- --repair` only after backup/approval when local published post manifest/static-directory or group manifest derived state needs regeneration.
 - Match the project code style documented in `docs/code-style.md` for new code. The hard rule (no inline `if`) applies project-wide; the rest of the doc captures the dominant patterns and where files diverge.
 - For dependency-security or Dependabot follow-ups, check open dependency-related issues and PRs before branching. If an open dependency PR already exists and the new work fits its scope, continue that PR branch and push the additional dependency fix there instead of opening parallel dependency PRs.
-- Treat chat encryption as unfinished unless the private keys stay in clients. Backend-side encryption is only a PoC and must not be documented as complete E2EE.
+- Treat chat encryption as unfinished unless private keys stay on clients. Describe group chat as end-to-end encrypted only when the frontend encrypts and decrypts messages using user-held private keys and recipient or device public keys. Backend-side encryption is only a PoC and must not be documented as complete E2EE.
 - Treat libp2p chat transport as an online propagation layer, not as durable chat storage. Stable chat work must include opaque message persistence, acknowledgements, retry/backfill, ordering, and offline/device-sync behavior above pubsub.
 - Fast-delivery issues usually map to existing modules:
   - `pin` for Pinata/pinning work.

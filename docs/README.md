@@ -21,7 +21,8 @@ API reference output with handwritten architecture, operations, and module notes
 - [Agent-friendly asset API](./agent-friendly-api.md): discovery-first curl and
   executable Node upload/verification workflow.
 - [API problem codes](./api-problems.md): stable error codes and client behavior.
-- [Active TODO](./todo.md): unfinished deterministic implementation sections.
+- [Roadmap](../planning/roadmap.json) owns task order and dependencies.
+- [TODO source index](./todo.md) preserves migration decisions and original criteria.
 - [Local social publishing plan](./plans/local-social-publishing.md): scheduled
   node jobs executed by a local client for Threads, Instagram and Reddit.
 - [Implemented work](./implemented.md): delivered foundations and verification
@@ -30,9 +31,9 @@ API reference output with handwritten architecture, operations, and module notes
 - [Image optimization and local IPFS retirement plan](./image-optimization-retirement-plan.md):
   persisted image renditions, site/archive replacement, safe cleanup and disk reclamation.
 
-For implementation slices, list deterministic TODO section ids with
-`npm run todo:sections`, then print the exact context for one slice with
-`npm run todo:context -- <section-id>`.
+Choose work using the [planning guide](../planning/README.md). For migrated
+items look up the roadmap ID in the source index and use `npm run todo:sections`
+and `npm run todo:context -- <section-id>` to retrieve its context.
 
 ## Runtime Discovery
 

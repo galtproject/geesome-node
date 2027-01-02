@@ -1,0 +1,28 @@
+name: Planning
+on:
+  pull_request:
+    branches: [dev]
+  push:
+    branches: [dev]
+
+permissions:
+  contents: read
+
+jobs:
+  planning:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.21.1
+      - run: corepack yarn --cwd planning install --frozen-lockfile --ignore-scripts --non-interactive
+      - run: npm run planning:test
+      - if: github.event_name == 'pull_request'
+        run: npm run roadmap:diff -- --base origin/dev
+      - run: npm run planning:history -- ${{ github.event_name }}

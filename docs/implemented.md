@@ -1,5 +1,21 @@
 # GeeSome Node Implemented Work
 
+## Independent hosting registry (#1833)
+
+The [local registry](../app/modules/staticSiteGenerator/docs/overview.md#independent-hosting-registry)
+adds disabled-by-default enrollment, exact hostname reservations and scoped grant
+checks. See the [PostgreSQL and review evidence](../planning/plans/single-domain-registry.json).
+Publication, activation and site delivery remain future work.
+
+## TODO audit and roadmap transfer (#1823)
+
+The [audit](../planning/plans/backlog-audit.json) reconciled the 16 sections
+from d313f6f0. The [source index](todo.md) retains pinned criteria and decisions
+for each section. The [roadmap](../planning/roadmap.json) received 32 unplanned
+tasks across nine sections. Seven sections supplied only gates, decisions or
+deferrals. The transfer records no product delivery, live verification or issue
+closure. Older references to active TODO sections below describe their time.
+
 ## Publication recovery and provider cooldowns (#1708)
 
 Server social workers retain an unacknowledged result only in process memory and
