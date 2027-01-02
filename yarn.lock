@@ -8625,9 +8625,9 @@ js-sha3@0.8.0, js-sha3@^0.8.0:
   integrity sha512-gF1cRrHhIzNfToc802P800N8PpXS+evLLXfsVpowqmAFR9uwbi89WvXg2QspOmXL8QL86J4T1EpFu+yUkwJY3Q==
 
 js-yaml@^4.1.0:
-  version "4.3.2"
-  resolved "https://registry.npmjs.org/js-yaml/-/js-yaml-4.3.2.tgz#8e44fb14a2643c59726bb15787b5f1512cb3d3fb"
-  integrity sha512-SFNOvSJ+Dgf/9An904Yx+CgSlIPCkIpao4qo51lpee25TIRejdH3rhR4EZMGoNx3/TP3O+wzWuiTFl4sqbltzA==
+  version "4.4.1"
+  resolved "https://registry.npmjs.org/js-yaml/-/js-yaml-4.4.1.tgz#7bd3bb0b0f185ed3a1dcbd9d58990027c918a2f8"
+  integrity sha512-svwIS0SE9q6RonYg6FL30Xo+7Lia6Rr4/YcsYiOjxmxjiMQIiaAtB/qD8/8hgmyEJ+UM1eckVlHRbN9Ambu6VQ==
   dependencies:
     argparse "^2.0.1"
 
