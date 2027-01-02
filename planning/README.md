@@ -21,6 +21,11 @@ npm run requirements:search -- "TODO" --json
 
 ## Ownership
 
+Universal static hosting is [paused after the registry](../docs/hosting-pause.md).
+Keep stages 2–6 outside the queue until the owner explicitly resumes work.
+Use `npm run roadmap:context -- universal-static-hosting --base origin/dev`
+for the tracking epic. The hosting-pause report covers documentation only.
+
 - [Roadmap](roadmap.json) owns the order and dependencies of adopted work.
   Dependencies and unresolved specifications can block delivery. A milestone groups related items.
   An unlinked item can appear in next. Keep deferred requests out until released

@@ -16,6 +16,10 @@ The `staticSiteGenerator` module renders GeeSome groups and content lists into s
 
 ## Independent hosting registry
 
+**[Paused after registration](../../../../docs/hosting-pause.md).** Keep the
+registry disabled by default. The operator reference below grants no launch
+or deployment approval.
+
 This first stage reserves names and authorizes future publication operations.
 It adds no HTTP routes, upload storage, activation, rollback command or serving.
 See the [pilot decisions](../specs/decisions.json), [proposal and API schemas](../../../../docs/plans/universal-static-hosting.md)

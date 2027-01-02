@@ -161,7 +161,7 @@
       "id": "universal-static-hosting",
       "milestone": "p2",
       "module": "staticSiteGenerator",
-      "title": "Universal static IPFS hosting for independent publishers",
+      "title": "Paused by owner after registry — universal static IPFS hosting (see docs/hosting-pause.md)",
       "dependsOn": [],
       "plan": null,
       "kind": "epic",
@@ -169,7 +169,15 @@
       "refs": [
         "staticSiteGenerator/hosting/R1",
         "api/publication/R1",
-        "storage/retention/R1"
+        "storage/retention/R1",
+        "storage/retention/R2",
+        "api/publication/R2",
+        "staticSiteGenerator/hosting/R4",
+        "staticSiteGenerator/hosting/R2",
+        "staticSiteGenerator/hosting/R3",
+        "api/publication/R3",
+        "staticSiteGenerator/hosting/R5",
+        "staticSiteGenerator/hosting/R6"
       ]
     },
     {
@@ -192,96 +200,15 @@
       "plan": "plans/single-domain-registry.json"
     },
     {
-      "id": "hosting-staging",
+      "id": "hosting-pause",
       "milestone": "p2",
-      "module": "storage",
-      "title": "2. Stage bounded archives and protect verified roots",
-      "kind": "task",
-      "parent": "universal-static-hosting",
-      "issue": "https://github.com/galtproject/geesome-node/issues/1825",
+      "module": "planning",
+      "title": "Document the hosting pause and preserve the staging investigation",
+      "kind": "research",
       "dependsOn": [
         "hosting-registry"
       ],
-      "refs": [
-        "storage/retention/R1",
-        "storage/retention/R2"
-      ],
-      "plan": null
-    },
-    {
-      "id": "hosting-activation",
-      "milestone": "p2",
-      "module": "api",
-      "title": "3. Activate, suspend and roll back scoped releases",
-      "kind": "task",
-      "parent": "universal-static-hosting",
-      "issue": "https://github.com/galtproject/geesome-node/issues/1825",
-      "dependsOn": [
-        "hosting-staging"
-      ],
-      "refs": [
-        "api/publication/R1",
-        "api/publication/R2",
-        "storage/retention/R2",
-        "staticSiteGenerator/hosting/R4"
-      ],
-      "plan": null
-    },
-    {
-      "id": "hosting-delivery",
-      "milestone": "p2",
-      "module": "staticSiteGenerator",
-      "title": "4. Verify isolated sites delivery and recovery on disposable infrastructure",
-      "kind": "task",
-      "parent": "universal-static-hosting",
-      "issue": "https://github.com/galtproject/geesome-node/issues/1825",
-      "dependsOn": [
-        "hosting-activation"
-      ],
-      "refs": [
-        "staticSiteGenerator/hosting/R2",
-        "staticSiteGenerator/hosting/R3",
-        "staticSiteGenerator/hosting/R4"
-      ],
-      "plan": null
-    },
-    {
-      "id": "hosting-client",
-      "milestone": "p2",
-      "module": "api",
-      "title": "5. Verify the HTTP contract against protocol fixtures and any available SDK adapter",
-      "kind": "task",
-      "parent": "universal-static-hosting",
-      "issue": "https://github.com/galtproject/geesome-node/issues/1825",
-      "dependsOn": [
-        "hosting-activation"
-      ],
-      "refs": [
-        "api/publication/R3"
-      ],
-      "plan": null
-    },
-    {
-      "id": "hosting-isolation",
-      "milestone": "p2",
-      "module": "staticSiteGenerator",
-      "title": "6. Verify multi-site isolation, suspension and rollback in a disposable stack",
-      "kind": "task",
-      "parent": "universal-static-hosting",
-      "issue": "https://github.com/galtproject/geesome-node/issues/1825",
-      "dependsOn": [
-        "hosting-delivery",
-        "hosting-client"
-      ],
-      "refs": [
-        "staticSiteGenerator/hosting/R5",
-        "staticSiteGenerator/hosting/R6",
-        "staticSiteGenerator/hosting/R3",
-        "api/publication/R2",
-        "storage/retention/R2",
-        "staticSiteGenerator/hosting/R1"
-      ],
-      "plan": null
+      "plan": "plans/hosting-pause.json"
     },
     {
       "id": "runner-baseline",
