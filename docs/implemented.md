@@ -1,14 +1,5 @@
 # GeeSome Node Implemented Work
 
-## Independent hosting registry (#1831)
-
-The [local registry](../app/modules/staticSiteGenerator/docs/overview.md#independent-hosting-registry)
-adds disabled-by-default enrollment, legacy zone exclusion and scoped grant
-checks. See the [PostgreSQL and review evidence](../planning/plans/hosting-registry.json).
-The [single-domain upgrade](../planning/plans/single-domain-registry.json)
-keeps one row per name and moves private state by UUID (#1833).
-Publication, activation and site delivery remain future work.
-
 ## TODO audit and roadmap transfer (#1823)
 
 The [audit](../planning/plans/backlog-audit.json) reconciled the 16 sections
