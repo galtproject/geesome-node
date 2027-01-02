@@ -1,10 +1,11 @@
 # Universal static IPFS hosting through Docker sites
 
-Proposal for [#1825](https://github.com/galtproject/geesome-node/issues/1825) against
-`26d2d6fc`. [Design review](../../planning/plans/static-hosting-design.json) and
-[roadmap](../../planning/roadmap.json) distinguish the design from future
-`universal-static-hosting` work. No endpoint, grant, deployment or domain change
-is delivered here. The sections below explain proposed mechanisms. The [module registry](../../modules.json) locates the acceptance criteria.
+The [original design](../../planning/plans/static-hosting-design.json)
+and [roadmap](../../planning/roadmap.json) separate the proposed protocol
+from the [implemented registry](../../app/modules/staticSiteGenerator/docs/overview.md#independent-hosting-registry).
+Only enrollment and scoped authorization primitives are implemented in stage 1.
+The remaining sections describe the intended contracts for later stages.
+No deployment or public serving is authorized.
 
 [Boundary](#boundary) · [Enrollment](#enrollment) · [API](#api) ·
 [Admission](#admission) · [Release protocol](#release-protocol) ·
@@ -44,14 +45,12 @@ No DNS writes or gateway administration rights belong in publication grants.
    onboarding. Require matching SNI and validated authority at the edge.
    Preserve the validated Host over an authenticated private hop or loopback.
    Block public bypasses to the origin, web, Kubo gateway and administrative RPC.
-2. A local operator command proposes a site UUID, owner, canonical lower-case
-   ASCII hostname, policy version and quotas. Reject IP literals, public
-   suffixes, ambiguous IDNs, trailing dots, ports, nested tenant domains and
-   aliases. Verify exclusive control of a fresh registrable domain, including
-   siblings, with no inherited cookies, previous workers or sensitive routes.
-   Use maintained public suffix data and manual ownership review. Reserve the
-   entire domain against cross-tenant reuse. Require a second domain for a
-   second tenant. No domain recycling after revocation.
+2. A local operator command assigns a site UUID, owner, canonical lower-case
+   ASCII hostname and policy version. Staging will enforce quotas. Reject IP literals,
+   ambiguous IDNs, trailing dots, ports, wildcards and aliases. The operator
+   verifies a fresh hostname, checks for public suffixes, inherited cookies,
+   previous workers and sensitive routes, and rejects unsafe shared state.
+   Each hostname requires separate approval. Never recycle a revoked name.
 3. Prove control once using a random, single-use, time-limited DNS TXT challenge
    bound to site, hostname and owner. Verify via trusted
    resolver, record time and evidence digest, expire unused reservations.
@@ -60,19 +59,18 @@ No DNS writes or gateway administration rights belong in publication grants.
    operator verification on ownership or policy changes. Monitor renewal
    separately from releases. No per-release domain challenge.
 4. Introduce a shared hostname reservation registry with unique canonical host,
-   mode, owner and immutable target ID. Backfill existing siteDomains under a
-   binding-write pause. Check legacy collisions and reserved base domains,
+   mode, owner and immutable target ID. Extend siteDomains in place under a
+   binding-write pause. Keep one row per name and store proof and grants
+   separately by site UUID. Check legacy collisions and reserved hostnames,
    fail closed on conflicts and make both legacy and new bind/revoke paths
    participate in one transaction. Enforce exclusivity even with older writers
    using database constraints or disable them before opening enrollment.
    Never add a new public mode through a lookup miss. Roll out readers before
    writes. A revoked or conflicting reservation cannot fall through to legacy.
-   Serialize all binders on one database row per registrable domain before
-   checking exact hosts. A legacy-only zone may keep existing siblings but
-   cannot admit a universal site. An exclusive zone rejects every competing
-   parent, child and sibling bind, including through legacy commands. Lock
-   creation uses a unique zone key and retry on conflict. Revalidate suffix
-   data changes before admitting more names. Race both bind orders in tests.
+   The existing domain primary key resolves concurrent claims for the same
+   name. Race both bind orders. Parent, child and sibling names can have
+   independent owners. Never inherit proofs, grants or routing from another
+   hostname. Expiry or revocation affects only the exact name.
 5. The operator issues a separate expiring credential bound to site ID,
    publisher identity, grant version and scopes. Store a verifier only, return
    the secret once and redact it at every layer. Keep independent operator
@@ -124,7 +122,7 @@ before retrying. Never infer a failed activation from timeout.
 
 ## Admission
 
-Provisional platform limits for measurement, independent of the owner verifier.
+Pilot starting limits for measurement, independent of the owner verifier.
 Start with one staging job per site, two workers per node, 64 MiB archive,
 128 MiB expanded, 8 MiB per file, 1 MiB per HTML document, 4096 entries
 including directories, depth 8, path 240 ASCII bytes, 100:1 expansion cap,
@@ -208,7 +206,7 @@ protect these writes. Disable the mode if the fence is unavailable.
    and other storage users. A Kubo pin is not a reference counter. Keep at least
    the last verified predecessor and all roots needed by the asset grace
    window. Candidate policy for staging is 24 hours and for rollback seven
-   days, subject to quota and owner approval. Reject a release before switch
+   days, subject to quota and separate timing approval. Reject a release before switch
    if guarantees cannot fit. Never silently evict protected roots.
 6. Start with explicit retirement only. Acquire exclusive mode directly for
    retirement and GC. Never upgrade an existing shared fence. Recheck
@@ -325,7 +323,7 @@ early slice cannot certify public launch. No future approval is implied.
 
 | Stage and owner | Prerequisite and write scope | Exit evidence |
 | --- | --- | --- |
-| `hosting-registry` · 1. Node contract and registry | Land this proposal. Resolve policy decisions needed for a disabled prototype. Specify API schemas, state transitions, database constraints, access matrix, operator CLI and feature flag. | Two hosts cannot claim the same namespace. Legacy enrollment and revocation tests pass. Document release migration, downgrade and integrity checks under repository rules. |
+| `hosting-registry` · 1. Node contract and registry | Land this proposal. Resolve policy decisions needed for a disabled prototype. Specify API schemas, state transitions, database constraints, access matrix, operator CLI and feature flag. | Two sites cannot claim the same hostname. Legacy enrollment and revocation tests pass. Document release migration, downgrade and integrity checks under repository rules. |
 | `hosting-staging` · 2. Node staging and storage | Stage 1. Separate archive validation, jobs, lifecycle holds and maintenance integration. | Deterministic local tree and pin proofs survive interruption and disposable GC. No public activation. |
 | `hosting-activation` · 3. Node activation | Stages 1–2. Scoped API, receipts, switch, suspension and rollback. | Race and failure matrix passes across processes. Update apiDoc, route ownership, security and database inventories. |
 | `hosting-delivery` · 4. Node delivery | Design against stage 1 fixtures in parallel with 2. Integrate after 3. Own sites nginx, gateway, policy and synthetic Compose tests. | Two isolated sites, legacy regression suite, direct bypass checks and rollback in a disposable stack. No changes per new tenant. |
@@ -379,7 +377,8 @@ readers return. Preserve registry data and tombstones.
 
 ## Decisions
 
-All [owner choices](../../app/modules/staticSiteGenerator/specs/decisions.json)
-remain proposed. Record the responsible owner's decision before changing a
-status. Deployment, production DNS changes and credential work
-remain outside this proposal.
+The owner accepted [D1–D8](../../app/modules/staticSiteGenerator/specs/decisions.json)
+for the pilot in the direct instruction tracked by [#1831](https://github.com/galtproject/geesome-node/issues/1831).
+The registry plan uses D1, D2, D7 and D8. Full end-to-end requirements remain
+proposed and linked to later verification stages. No acceptance here authorizes
+public launch, DNS changes, a production credential or infrastructure work.

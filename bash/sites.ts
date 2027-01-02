@@ -81,7 +81,8 @@ try {
                 : origin ? '"independentOrigin" = false, "managedOrigin" = $managed, "approvedOwnerCid" = NULL'
                 : '"approvedOwnerCid" = $approved';
             const [rows] = await db.query(`UPDATE "siteDomains" SET ${change}
-                WHERE domain = $domain AND "staticSiteId" = $id RETURNING *`,
+                WHERE domain = $domain AND "staticSiteId" = $id RETURNING domain, "staticSiteId", "staticId", "userId", "groupId", "creatorId",
+                    "managedOrigin", "independentOrigin", "approvedOwnerCid"`,
                 {bind: {domain, id: Number(id), managed: manage, approved: approve ? cid : null}, transaction});
             if (!rows.length) {
                 throw Error('Unknown domain or unexpected site ID');
@@ -90,13 +91,15 @@ try {
         });
         console.table(updated);
     } else if (revoke) {
-        const [deleted] = await db.query('DELETE FROM "siteDomains" WHERE domain = $domain RETURNING domain', {bind: {domain}});
+        const [deleted] = await db.query('DELETE FROM "siteDomains" WHERE domain = $domain AND "staticSiteId" IS NOT NULL RETURNING domain', {bind: {domain}});
         if (!deleted.length) {
             throw Error('Unknown domain');
         }
         console.log(deleted);
     } else {
-        console.table(await db.query('SELECT * FROM "siteDomains" ORDER BY domain', {type: QueryTypes.SELECT}));
+        console.table(await db.query(`SELECT domain, "staticSiteId", "staticId", "userId", "groupId", "creatorId",
+            "managedOrigin", "independentOrigin", "approvedOwnerCid" FROM "siteDomains"
+            WHERE "staticSiteId" IS NOT NULL ORDER BY domain`, {type: QueryTypes.SELECT}));
     }
 } finally {
     await db.close();
