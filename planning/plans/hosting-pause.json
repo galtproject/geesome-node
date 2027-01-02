@@ -81,7 +81,7 @@
           ],
           "text": "Verify every requirement from the first stage and look for a reproducible counterexample.",
           "check": "Every requirement has evidence on the reviewed commit. No blockers remain.",
-          "done": false
+          "done": true
         }
       ]
     }
@@ -128,5 +128,14 @@
       "Follow deferred-work rules. Preserve original graph via pinned Git source. Verify the unchanged proposed requirements even on an empty delta."
     ]
   },
-  "postReview": null
+  "postReview": {
+    "plan": "5b144bf8c5b2ca0dbf2aefb6d88aa011df59d711",
+    "commit": "d1582f317f59a7b7c1c6431d5abf9097b43def20",
+    "verdict": "approved",
+    "evidence": {
+      "R1": "Independent review compared the six paths, graph and next, ready, review, breakdown and parallel. Five deferred IDs absent. Tracking epic retains 11 references. Registry, milestones and unrelated tasks unchanged. All eight planning tests passed.",
+      "R2": "Verified explicit owner resumption, admission and recovery as the first step, original task graph and five dependencies including the final join. Both specification reviews had empty deltas. D1–D8 including exact hostname D7 stay accepted. Storage R1 and R2 stay proposed.",
+      "R3": "Reviewer traced staging findings to 149ba229, including pin and offline proof ordering, storage fences and cleanup. The handoff leaves alternatives and tests open. No runtime changes or launch claims."
+    }
+  }
 }
