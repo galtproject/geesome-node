@@ -110,7 +110,7 @@
           ],
           "text": "Challenge the implementation, specification changes, all writer paths, concurrency and rollback.",
           "check": "Compare every requirement with reproducible results. Record limits. Require independent re-review after fixes.",
-          "done": false
+          "done": true
         }
       ]
     }
@@ -218,5 +218,16 @@
     ],
     "prBase": "c703fc8bda8f2491d80bdfb8557dd64413e905a8"
   },
-  "postReview": null
+  "postReview": {
+    "plan": "d911219279ff41dc088c820a3406c0d3c13d6e1f",
+    "commit": "64ce3e4a47ee3ae6f801853355f77999707149e1",
+    "verdict": "approved",
+    "evidence": {
+      "R1": "Independent review covered both specification deltas. The owner revised D7 to exact hostnames. Search returns D7 and hosting/R1. Reverse impact contains the registry and downstream stages. Other pilot decisions retained.",
+      "R2": "Synthetic DNS checks and explicit reserved hostnames passed. Parent, child and sibling claims allow distinct owners. No suffix inference. Operators check history, public suffixes and inherited cookies. No live DNS or launch.",
+      "R3": "9/9 registry tests passed on PostgreSQL 17 and Docker PostgreSQL 14. Both concurrent write orders waited on the domain primary key. Tested stale schemas, protected downgrade and limited legacy role. Migrated a populated legacy database and retained the pin and flag. Audit 305 passed, 0 failed, 14 optional skips.",
+      "R4": "Checked verifier-only storage, single output, site, owner, publisher, scope, epoch, queued revocation and expiry during SQL. A child grant survived parent revocation. An expired sibling reservation was reclaimed independently.",
+      "R5": "Independent reviewer approved all 17 cumulative paths. Frozen install without direct tldts passed. Dynamic sites Docker checks, planning 8/8 and inventories passed. Additional TypeScript diagnostics match the nine previous errors. Docker verification scoped to registry and sites."
+    }
+  }
 }
