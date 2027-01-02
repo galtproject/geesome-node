@@ -40,8 +40,8 @@
     {
       "id": "D7",
       "status": "accepted",
-      "text": "Use one PostgreSQL registry. Reserve the entire registrable zone exclusively against all writers, including legacy bindings. Never fall through to another mode.",
-      "rationale": "Missing or ambiguous authority must not expose unrelated content or bypass suspension. Source: direct owner approval of the recommended pilot choices D1–D8, recorded in #1831."
+      "text": "Use one PostgreSQL registry. Reserve only the exact canonical hostname across all writers, including legacy bindings. Parent, child and sibling hostnames may be enrolled independently. Never fall through to another mode or inherit authority from a related name.",
+      "rationale": "The owner revised the original whole-domain policy in #1834 to allow independently managed subdomains. A unique hostname prevents conflicting claims without reserving unrelated names. Each host still requires its own control and isolation checks."
     },
     {
       "id": "D8",

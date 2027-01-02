@@ -4,8 +4,10 @@ const {DataTypes: T} = require('sequelize');
 
 // The migration also runs on restored databases before application model sync.
 module.exports = async function syncHosting(db) {
-    // Never mix this schema with the withdrawn development-only mirror.
-    const [[{obsolete}]] = await db.query(`SELECT to_regclass('"hostingBindings"') IS NOT NULL AS obsolete`);
+    // Never mix this schema with the withdrawn development-only layouts.
+    const [[{obsolete}]] = await db.query(`SELECT to_regclass('"hostingBindings"') IS NOT NULL
+        OR EXISTS (SELECT FROM pg_attribute WHERE attrelid=to_regclass('"siteDomains"')
+            AND attname='zone' AND NOT attisdropped) AS obsolete`);
     if (obsolete) {
         throw new Error('obsolete_development_registry');
     }
@@ -20,8 +22,7 @@ module.exports = async function syncHosting(db) {
         groupId: T.INTEGER,
         creatorId: T.INTEGER,
         // A null site UUID identifies the original group publication.
-        site: {type: T.UUID, unique: true},
-        zone: {type: T.STRING(253), unique: true}
+        site: {type: T.UUID, unique: true}
     }, {timestamps: false});
     await SiteDomain.sync({});
 

@@ -2,17 +2,16 @@ import {createHash, randomBytes, randomUUID, timingSafeEqual} from 'node:crypto'
 import {Resolver} from 'node:dns/promises';
 import {isIP} from 'node:net';
 import {QueryTypes, type Sequelize, Transaction} from 'sequelize';
-import {parse} from 'tldts';
 import {validDomain} from './domains.js';
 
 type Scope = 'read' | 'stage' | 'activate';
 type Lookup = (name: string) => Promise<string[][]>;
 type Subject = {site: string, owner: number, publisher: string};
 type Binding = {
-    domain: string, site: string, zone: string, owner: number, state: string, epoch: number,
+    domain: string, site: string, owner: number, state: string, epoch: number,
     policy: string, challenge: string | null, validUntil: Date | null
 };
-type Options = {enabled: boolean, reservedZones: string[], lookup: Lookup};
+type Options = {enabled: boolean, reservedHosts: string[], lookup: Lookup};
 const scopes = new Set(['read', 'stage', 'activate']);
 const policy = 'registry-v1';
 const digest = (value: string) => createHash('sha256').update(value).digest('hex');
@@ -27,7 +26,7 @@ function requireState(ok: unknown, code: string): asserts ok {
 export function registryOptions(env: NodeJS.ProcessEnv): Options {
     return {
         enabled: env.GEESOME_HOSTING_REGISTRY === '1',
-        reservedZones: env.GEESOME_HOSTING_RESERVED_ZONES?.split(',') ?? [],
+        reservedHosts: env.GEESOME_HOSTING_RESERVED_HOSTS?.split(',') ?? [],
         async lookup(name) {
             const server = env.GEESOME_HOSTING_DNS_SERVER;
             requireState(server && isIP(server), 'trusted_resolver_required');
@@ -38,11 +37,8 @@ export function registryOptions(env: NodeJS.ProcessEnv): Options {
     };
 }
 
-function registrable(domain: string) {
-    requireState(validDomain(domain) && !domain.split('.').some(label => label.startsWith('xn--')), 'invalid_domain');
-    const info = parse(domain, {allowPrivateDomains: true});
-    requireState(info.domain && !info.isPrivate && (info.isIcann || info.publicSuffix === 'test'), 'invalid_zone');
-    return info.domain;
+function canonicalHost(host: string) {
+    return validDomain(host) && !host.split('.').some(label => label.startsWith('xn--'));
 }
 
 function proofName(host: string) {
@@ -56,11 +52,10 @@ function proofName(host: string) {
 export class HostingRegistry {
     constructor(private db: Sequelize, private options: Options = registryOptions(process.env)) {}
 
-    private checkZone(host: string) {
-        const zone = registrable(host);
-        requireState(this.options.reservedZones.length &&
-            !this.options.reservedZones.some(name => registrable(name) === zone), 'reserved_zone');
-        return zone;
+    private checkHost(host: string) {
+        requireState(canonicalHost(host), 'invalid_domain');
+        const reserved = this.options.reservedHosts;
+        requireState(reserved.length && reserved.every(canonicalHost) && !reserved.includes(host), 'reserved_host');
     }
 
     private async guarded<T>(work: (tx: Transaction) => Promise<T>, disabling = false) {
@@ -72,7 +67,7 @@ export class HostingRegistry {
             const [guards] = await this.db.query<{ok: boolean}>(`
                 SELECT current_setting('session_replication_role') = 'origin'
                     AND EXISTS (SELECT FROM pg_trigger WHERE tgrelid='"siteDomains"'::regclass
-                        AND tgname='hosting_guard' AND tgtype=23 AND tgenabled IN ('O','A'))
+                        AND tgname='hosting_guard' AND tgtype=19 AND tgenabled IN ('O','A'))
                     AND EXISTS (SELECT FROM pg_constraint WHERE conrelid='"hostingSites"'::regclass
                         AND conname='hosting_domain' AND convalidated) AS ok`,
                 {type: QueryTypes.SELECT, transaction: tx});
@@ -83,12 +78,12 @@ export class HostingRegistry {
 
     private async lock(tx: Transaction, site: string, active = false) {
         const [row] = await this.db.query<Binding>(
-            'SELECT s.*, domain, zone, "userId" AS owner FROM "hostingSites" s JOIN "siteDomains" USING(site) WHERE site=$site FOR UPDATE',
+            'SELECT s.*, domain, "userId" AS owner FROM "hostingSites" s JOIN "siteDomains" USING(site) WHERE site=$site FOR UPDATE',
             {bind: {site}, transaction: tx, type: QueryTypes.SELECT});
         requireState(row && row.state !== 'revoked', 'site_unavailable');
         if (active) {
-            requireState(row.state === 'verified' && row.policy === policy &&
-                row.zone === this.checkZone(row.domain), 'site_unavailable');
+            requireState(row.state === 'verified' && row.policy === policy, 'site_unavailable');
+            this.checkHost(row.domain);
             await this.requireOwner(tx, row.owner);
         }
         return row;
@@ -103,21 +98,21 @@ export class HostingRegistry {
 
     async request(domain: string, owner: number) {
         return this.guarded(async tx => {
-            const zone = this.checkZone(domain);
+            this.checkHost(domain);
             const name = proofName(domain);
             await this.requireOwner(tx, owner);
             const site = randomUUID();
             const value = 'geesome-site=' + secret();
             // Only never-verified, expired reservations may be released.
             const [expired] = await this.db.query(`DELETE FROM "hostingSites" s USING "siteDomains" d
-                WHERE s.site=d.site AND d.zone=$zone AND state='pending' AND deadline <= clock_timestamp()
-                RETURNING s.site`, {bind: {zone}, transaction: tx});
+                WHERE s.site=d.site AND d.domain=$domain AND state='pending' AND deadline <= clock_timestamp()
+                RETURNING s.site`, {bind: {domain}, transaction: tx});
             if (expired.length) {
                 await this.db.query('DELETE FROM "siteDomains" WHERE site=$site',
                     {bind: {site: (expired[0] as {site: string}).site}, transaction: tx});
             }
-            await this.db.query(`INSERT INTO "siteDomains" (domain, "userId", site, zone)
-                VALUES ($domain,$owner,$site,$zone)`, {bind: {domain, owner, site, zone}, transaction: tx});
+            await this.db.query(`INSERT INTO "siteDomains" (domain, "userId", site)
+                VALUES ($domain,$owner,$site)`, {bind: {domain, owner, site}, transaction: tx});
             await this.db.query(`INSERT INTO "hostingSites" (site, state, policy, challenge, deadline)
                 VALUES ($site,'pending',$policy,$challenge,clock_timestamp()+interval '15 minutes')`,
                 {bind: {site, policy, challenge: digest(value)}, transaction: tx});
@@ -135,7 +130,8 @@ export class HostingRegistry {
         return this.guarded(async tx => {
             const row = await this.lock(tx, site);
             await this.requireOwner(tx, row.owner);
-            requireState(row.zone === this.checkZone(row.domain) && row.policy === policy, 'site_changed');
+            this.checkHost(row.domain);
+            requireState(row.policy === policy, 'site_changed');
             const [updated] = await this.db.query(`UPDATE "hostingSites"
                 SET state='verified', verified=clock_timestamp(), "validUntil"=$validUntil,
                     proof=challenge, challenge=NULL, deadline=NULL
@@ -231,7 +227,7 @@ export class HostingRegistry {
     }
 
     async status(site: string) {
-        const [row] = await this.db.query(`SELECT site, domain, zone, "userId" AS owner, state, epoch, policy, deadline,
+        const [row] = await this.db.query(`SELECT site, domain, "userId" AS owner, state, epoch, policy, deadline,
             verified, "validUntil", "validUntil" <= clock_timestamp() AS expired
             FROM "hostingSites" JOIN "siteDomains" USING(site) WHERE site=$site`, {bind: {site}, type: QueryTypes.SELECT});
         requireState(row, 'site_unavailable');

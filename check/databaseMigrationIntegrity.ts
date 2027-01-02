@@ -78,7 +78,7 @@ const migrationDirs: Record<MigrationModule, string> = {
 };
 
 const coveredMigrations: CoveredMigration[] = [
-  {module: 'staticSiteGenerator', file: '20270101010000-single-domain-registry.cjs', verifies: ['single domain registry, zone guard and site references']},
+  {module: 'staticSiteGenerator', file: '20270101010000-single-domain-registry.cjs', verifies: ['single domain registry, identity guard and site references']},
   {module: 'staticSiteGenerator', file: '20261228020000-managed-origin.cjs', verifies: ['managed origin defaults off']},
   {module: 'staticSiteGenerator', file: '20261228010000-owner-site.cjs', verifies: ['owner CID defaults off']},
   {module: 'staticSiteGenerator', file: '20261228000000-independent-origin.cjs', verifies: ['site domain approval defaults off']},
@@ -1679,16 +1679,16 @@ async function auditIndexes(schema: SchemaCache): Promise<AuditResult[]> {
 }
 
 async function auditHostingRegistry(sequelize: Sequelize): Promise<AuditResult> {
-  const name = 'hosting single domain registry, zone guard and site references';
+  const name = 'hosting single domain registry, identity guard and site references';
   const [schema] = await sequelize.query<{ok: boolean}>(`
     SELECT EXISTS (SELECT FROM pg_trigger WHERE tgenabled IN ('O','A')
-        AND tgrelid=to_regclass('"siteDomains"') AND tgname='hosting_guard' AND tgtype=23)
+        AND tgrelid=to_regclass('"siteDomains"') AND tgname='hosting_guard' AND tgtype=19)
       AND (SELECT count(*) FROM pg_constraint WHERE convalidated AND (
         (conrelid=to_regclass('"siteDomains"') AND conname IN ('siteDomains_pkey',
-          'siteDomains_site_key','siteDomains_zone_key','hosting_mode'))
+          'siteDomains_site_key','hosting_mode'))
         OR (conrelid=to_regclass('"hostingSites"') AND conname IN ('hostingSites_pkey','hosting_domain'))
         OR (conrelid=to_regclass('"hostingGrants"') AND conname IN ('hostingGrants_pkey','hostingGrants_site_fkey'))
-      )) = 8 AS ok`, {type: QueryTypes.SELECT});
+      )) = 7 AS ok`, {type: QueryTypes.SELECT});
   if (!schema.ok) {
     return {name, status: 'fail', details: 'missing registry trigger or constraint'};
   }

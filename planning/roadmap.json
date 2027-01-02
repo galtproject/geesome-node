@@ -176,7 +176,7 @@
       "id": "hosting-registry",
       "milestone": "p2",
       "module": "staticSiteGenerator",
-      "title": "1. Define the disabled site contract, operator controls and exclusive registry",
+      "title": "1. Define the disabled site contract, operator controls and exact hostname reservations",
       "kind": "task",
       "parent": "universal-static-hosting",
       "issue": "https://github.com/galtproject/geesome-node/issues/1833",

@@ -62,7 +62,7 @@
           ],
           "text": "Record pilot authority, update the graph and separate shipped and future responsibilities.",
           "check": "Review changes to the specification and run planning checks.",
-          "done": false
+          "done": true
         },
         {
           "refs": [
@@ -72,7 +72,7 @@
           ],
           "text": "Build the registry, migration, local operator boundary and offline regression fixtures.",
           "check": "Run against disposable PostgreSQL with synthetic challenges, independent sessions and revoked grants.",
-          "done": false
+          "done": true
         }
       ]
     },
@@ -91,7 +91,7 @@
           ],
           "text": "Verify on clean models and a populated legacy fixture. Inspect both affected and unaffected workflows.",
           "check": "Compare every requirement with reproducible results. Record limits. Require independent re-review after fixes.",
-          "done": false
+          "done": true
         }
       ]
     },

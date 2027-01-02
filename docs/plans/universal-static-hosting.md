@@ -46,13 +46,11 @@ No DNS writes or gateway administration rights belong in publication grants.
    Preserve the validated Host over an authenticated private hop or loopback.
    Block public bypasses to the origin, web, Kubo gateway and administrative RPC.
 2. A local operator command assigns a site UUID, owner, canonical lower-case
-   ASCII hostname and policy version. Staging will enforce quotas. Reject IP literals, public
-   suffixes, ambiguous IDNs, trailing dots, ports, nested tenant domains and
-   aliases. Verify exclusive control of a fresh registrable domain, including
-   siblings, with no inherited cookies, previous workers or sensitive routes.
-   Use maintained public suffix data and manual ownership review. Reserve the
-   entire domain against cross-tenant reuse. Require a second domain for a
-   second tenant. No domain recycling after revocation.
+   ASCII hostname and policy version. Staging will enforce quotas. Reject IP literals,
+   ambiguous IDNs, trailing dots, ports, wildcards and aliases. The operator
+   verifies a fresh hostname, checks for public suffixes, inherited cookies,
+   previous workers and sensitive routes, and rejects unsafe shared state.
+   Each hostname requires separate approval. Never recycle a revoked name.
 3. Prove control once using a random, single-use, time-limited DNS TXT challenge
    bound to site, hostname and owner. Verify via trusted
    resolver, record time and evidence digest, expire unused reservations.
@@ -63,16 +61,16 @@ No DNS writes or gateway administration rights belong in publication grants.
 4. Introduce a shared hostname reservation registry with unique canonical host,
    mode, owner and immutable target ID. Extend siteDomains in place under a
    binding-write pause. Keep one row per name and store proof and grants
-   separately by site UUID. Check legacy collisions and reserved base domains,
+   separately by site UUID. Check legacy collisions and reserved hostnames,
    fail closed on conflicts and make both legacy and new bind/revoke paths
    participate in one transaction. Enforce exclusivity even with older writers
    using database constraints or disable them before opening enrollment.
    Never add a new public mode through a lookup miss. Roll out readers before
    writes. A revoked or conflicting reservation cannot fall through to legacy.
-   Serialize binders on a common transaction lock before checking exact hosts. A legacy-only zone may keep existing siblings but
-   cannot admit a universal site. An exclusive zone rejects every competing
-   parent, child and sibling bind, including through legacy commands. A unique zone key protects concurrent reservations. Revalidate suffix
-   data changes before admitting more names. Race both bind orders in tests.
+   The existing domain primary key resolves concurrent claims for the same
+   name. Race both bind orders. Parent, child and sibling names can have
+   independent owners. Never inherit proofs, grants or routing from another
+   hostname. Expiry or revocation affects only the exact name.
 5. The operator issues a separate expiring credential bound to site ID,
    publisher identity, grant version and scopes. Store a verifier only, return
    the secret once and redact it at every layer. Keep independent operator
@@ -325,7 +323,7 @@ early slice cannot certify public launch. No future approval is implied.
 
 | Stage and owner | Prerequisite and write scope | Exit evidence |
 | --- | --- | --- |
-| `hosting-registry` · 1. Node contract and registry | Land this proposal. Resolve policy decisions needed for a disabled prototype. Specify API schemas, state transitions, database constraints, access matrix, operator CLI and feature flag. | Two hosts cannot claim the same namespace. Legacy enrollment and revocation tests pass. Document release migration, downgrade and integrity checks under repository rules. |
+| `hosting-registry` · 1. Node contract and registry | Land this proposal. Resolve policy decisions needed for a disabled prototype. Specify API schemas, state transitions, database constraints, access matrix, operator CLI and feature flag. | Two sites cannot claim the same hostname. Legacy enrollment and revocation tests pass. Document release migration, downgrade and integrity checks under repository rules. |
 | `hosting-staging` · 2. Node staging and storage | Stage 1. Separate archive validation, jobs, lifecycle holds and maintenance integration. | Deterministic local tree and pin proofs survive interruption and disposable GC. No public activation. |
 | `hosting-activation` · 3. Node activation | Stages 1–2. Scoped API, receipts, switch, suspension and rollback. | Race and failure matrix passes across processes. Update apiDoc, route ownership, security and database inventories. |
 | `hosting-delivery` · 4. Node delivery | Design against stage 1 fixtures in parallel with 2. Integrate after 3. Own sites nginx, gateway, policy and synthetic Compose tests. | Two isolated sites, legacy regression suite, direct bypass checks and rollback in a disposable stack. No changes per new tenant. |

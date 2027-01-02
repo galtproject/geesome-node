@@ -367,7 +367,7 @@ domain=second.test request 200 / -H "$condition"
 grep -qx two "$directory/body"
 domain=other.test request 421 /
 # A mixed registry must neither advertise nor serve an independent reservation.
-GEESOME_HOSTING_REGISTRY=1 GEESOME_HOSTING_RESERVED_ZONES=admin.test \
+GEESOME_HOSTING_REGISTRY=1 GEESOME_HOSTING_RESERVED_HOSTS=admin.test \
     node --import tsx bash/hosting.ts request reserved.test 1 >/dev/null
 operator list >"$directory/legacy-list"
 if grep -q reserved.test "$directory/legacy-list" || operator revoke reserved.test >"$directory/out" 2>&1; then
