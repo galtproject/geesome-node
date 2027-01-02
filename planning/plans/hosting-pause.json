@@ -1,0 +1,132 @@
+{
+  "title": "Record the owner pause on universal static hosting",
+  "source": "Direct owner instruction to defer further universal hosting work after #1834 and preserve the staging analysis.",
+  "scope": "Documentation and roadmap only. Preserve historical plans, product decisions, specifications, registry and runtime. No infrastructure actions.",
+  "stages": [
+    {
+      "kind": "requirements",
+      "owner": "Coordinator",
+      "orchestration": "Compare the request with current behavior. Agree on acceptance criteria. Assign an independent review using the pre-implementation review guide. Show the approved file map and commit it in preReview before coding.",
+      "tasks": [
+        {
+          "refs": [
+            "R1"
+          ],
+          "text": "Park hosting-staging, hosting-activation, hosting-delivery, hosting-client and hosting-isolation outside the active graph. Retain the epic, landed registry, prior research and unrelated work.",
+          "check": "Compare baseline IDs, edges and refs. Verify next, ready, review, breakdown, parallel and simulated dev. No future stage is done or selectable.",
+          "done": true
+        },
+        {
+          "refs": [
+            "R2"
+          ],
+          "text": "Document the pause, owner-only resumption and exact first step. Preserve D1–D8, exact hostname D7 and proposed storage criteria.",
+          "check": "Verify navigation, recovery of all five tasks with original dependencies and unchanged decision and specification files.",
+          "done": true
+        },
+        {
+          "refs": [
+            "R3"
+          ],
+          "text": "Preserve the staging investigation as dated options, risks and open questions.",
+          "check": "Trace recommendations to BASE source, R1, R2 and D4. Distinguish gaps from existing guarantees. Review all evidence and planning history.",
+          "done": true
+        }
+      ]
+    },
+    {
+      "kind": "implementation",
+      "owner": "Coordinator",
+      "orchestration": "Edit the graph and handoff after independent approval. Keep runtime and history outside the map.",
+      "tasks": [
+        {
+          "refs": [
+            "R1",
+            "R2",
+            "R3"
+          ],
+          "text": "Park the five tasks and publish a linked handoff.",
+          "check": "Compare the graph, links and code references against BASE.",
+          "done": false
+        }
+      ]
+    },
+    {
+      "kind": "verification",
+      "owner": "Coordinator",
+      "orchestration": "Integrate the changes and verify the same revision against the requirements. Return failures to the implementer and rerun checks.",
+      "tasks": [
+        {
+          "refs": [
+            "R1",
+            "R2",
+            "R3"
+          ],
+          "text": "Verify queue selection, recovery and preserved contracts.",
+          "check": "Run planning tests and compare snapshots on BASE and HEAD. Verify coverage, done and history on report.",
+          "done": false
+        }
+      ]
+    },
+    {
+      "kind": "review",
+      "owner": "subagent",
+      "orchestration": "Give an independent reviewer the post-implementation review guide, the request, plan, and BASE, PLAN, and IMPL SHAs. Check the diff against the requirements and file map. Verify tests and safety. Record postReview and publish the report in the PR.",
+      "tasks": [
+        {
+          "refs": [
+            "R1",
+            "R2",
+            "R3"
+          ],
+          "text": "Verify every requirement from the first stage and look for a reproducible counterexample.",
+          "check": "Every requirement has evidence on the reviewed commit. No blockers remain.",
+          "done": false
+        }
+      ]
+    }
+  ],
+  "preReview": {
+    "base": "149ba229d82f1e5f745d15db19a1bc7a176bb385",
+    "verdict": "approved",
+    "files": [
+      {
+        "path": "planning/plans/hosting-pause.json",
+        "change": "Record the pause contract and reviews",
+        "check": "Plan ready and done"
+      },
+      {
+        "path": "planning/roadmap.json",
+        "change": "Retain the tracking epic with combined references and landed registry. Remove five deferred tasks. Link this documentation review separately.",
+        "check": "Compare queue and history"
+      },
+      {
+        "path": "planning/README.md",
+        "change": "Point to owner hold and restoration instructions",
+        "check": "Check paths and CLI"
+      },
+      {
+        "path": "docs/hosting-pause.md",
+        "change": "Add owner hold, restoration map and staging findings",
+        "check": "Trace to pinned tree"
+      },
+      {
+        "path": "docs/implemented.md",
+        "change": "Link registry boundary to pause",
+        "check": "No claims of later delivery"
+      },
+      {
+        "path": "app/modules/staticSiteGenerator/docs/overview.md",
+        "change": "Link operators to pause",
+        "check": "No new enablement or changes to commands"
+      }
+    ],
+    "risks": [
+      "An unplanned task can surface as a decision. A completed documentation review must not imply completed product work."
+    ],
+    "recommendations": [
+      "Follow deferred-work rules. Preserve original graph via pinned Git source. Verify the unchanged proposed requirements even on an empty delta."
+    ]
+  },
+  "postReview": null
+}
