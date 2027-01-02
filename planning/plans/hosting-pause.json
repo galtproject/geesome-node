@@ -47,7 +47,7 @@
           ],
           "text": "Park the five tasks and publish a linked handoff.",
           "check": "Compare the graph, links and code references against BASE.",
-          "done": false
+          "done": true
         }
       ]
     },
@@ -64,7 +64,7 @@
           ],
           "text": "Verify queue selection, recovery and preserved contracts.",
           "check": "Run planning tests and compare snapshots on BASE and HEAD. Verify coverage, done and history on report.",
-          "done": false
+          "done": true
         }
       ]
     },

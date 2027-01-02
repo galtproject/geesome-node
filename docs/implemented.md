@@ -5,7 +5,8 @@
 The [local registry](../app/modules/staticSiteGenerator/docs/overview.md#independent-hosting-registry)
 adds disabled-by-default enrollment, exact hostname reservations and scoped grant
 checks. See the [PostgreSQL and review evidence](../planning/plans/single-domain-registry.json).
-Publication, activation and site delivery remain future work.
+The owner [paused the remaining stages](hosting-pause.md) after the registry.
+Archive staging, activation and delivery remain unimplemented.
 
 ## TODO audit and roadmap transfer (#1823)
 
