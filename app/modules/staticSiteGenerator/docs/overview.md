@@ -14,6 +14,110 @@ The `staticSiteGenerator` module renders GeeSome groups and content lists into s
 - Storage ID allow checks for generated site responses.
 - Search indexing policy for generated sites: `allowSearchIndexing` must be explicitly set to boolean `true`; otherwise generated HTML and gateway responses are marked `noindex, nofollow`.
 
+## Independent hosting registry
+
+This first stage reserves names and authorizes future publication operations.
+It adds no HTTP routes, upload storage, activation, rollback command or serving.
+See the [pilot decisions](../specs/decisions.json), [proposal and API schemas](../../../../docs/plans/universal-static-hosting.md)
+and [reviewed plan](../../../../planning/plans/single-domain-registry.json).
+
+### Installation and upgrade
+
+1. Keep `GEESOME_HOSTING_REGISTRY` unset. Back up PostgreSQL. Pause domain
+   changes on all versions, inventory legacy sites and check reserved zones.
+   Use the normal `npm run database:sync-models`, `npm run migrate-all-database`
+   and `npm run database:migration-integrity` sequence. A model sync alone
+   cannot enable the registry. Stop on any conflict or missing guard.
+   This upgrade targets fresh databases and the original siteDomains schema.
+   A withdrawn development build created a temporary hostingBindings table.
+   If detected, registry sync and migration stop without removing its data.
+   Use a new disposable database for testing. Preserve any unexpected data
+   for separate review. Never reset a shared installation.
+2. The migration extends `siteDomains` in place. Schedule downtime for
+   the table lock. Existing rows retain all pins and flags. A null `site`
+   UUID means a legacy publication. A non-null UUID reserves a zone and
+   excludes all group publication fields. Proof and grant data live in
+   `hostingSites` and `hostingGrants` keyed by UUID. Neither stores a domain.
+   The foreign key prevents an old delete by hostname from releasing a
+   reservation, including after revocation. A single trigger serializes
+   inserts and renames by the last two labels at read committed isolation.
+   The zone check after the wait allows unrelated names and legacy siblings.
+3. Audit the lockfile's public suffix data before enabling or updating it.
+   Recheck existing zones and reserved names on any change. Restrict DDL,
+   trigger changes and TRUNCATE to trusted maintenance. Grant legacy operators
+   SELECT and DELETE on `siteDomains`, INSERT on legacy columns only and UPDATE
+   only on approval fields. Give them no rights on proofs or grants. Old
+   versions of list can show all domains and UUIDs. Use the updated CLI for
+   legacy-only output. Verify the upgraded pins, bind and revoke with the
+   intended role. The old reader requires a matching group publication, so it
+   cannot serve a reservation. Keep the migration when rolling binaries back.
+4. To disable, stop enrollment and grant consumers, remove the flag from
+   every process and revoke affected grants. Disabling alone does not destroy
+   reservations or invalidate credentials on a later restart. Preserve the
+   database, including tombstones. Migration down refuses any independent
+   record, even revoked. Before first use only, down removes the guard and
+   added domain columns and restores the original required fields. Never force it.
+
+### Local administrator commands
+
+Use a restricted local shell. Point `DATABASE_HOST`, `DATABASE_PORT` and
+`DATABASE_NAME` at the service database. Supply dedicated administrator
+credentials in `DATABASE_USER` and `DATABASE_PASSWORD`. Never reuse the web
+service credentials. The role needs registry and grant DML, user row locks
+and permission to lock siteDomains in ROW EXCLUSIVE mode. Database access
+is the administrator boundary. Never expose this CLI as a remote command. Use the
+following synthetic arguments only in a disposable environment. Only an
+administrator sets `GEESOME_HOSTING_REGISTRY=1`, a comma-separated
+`GEESOME_HOSTING_RESERVED_ZONES` list (include the operator's own domains)
+and `GEESOME_HOSTING_DNS_SERVER` to a trusted resolver IP. The flag enables
+registry operations only. No public traffic is authorized.
+
+| Command after `npm run --silent hosting --` | Result |
+| --- | --- |
+| `request www.alpha.test 1` | Reserve the entire fresh zone for local user 1. Return site UUID, TXT name and random value once. Pending proof expires after 15 minutes. A new request may reclaim an expired, never verified reservation. |
+| `verify SITE VALID_UNTIL --fresh-history --cloudflare-tls --closed-origin` | Check exactly one TXT answer against the stored digest and consume the challenge once. Set the verified control expiry. |
+| `status SITE` | Show state, epoch and expiry without credentials. |
+| `grant SITE 1 publisher read,stage EXPIRES` | Issue one verifier-backed grant per site and publisher. The expiry cannot exceed the verified control expiry. |
+| `rotate SITE 1 publisher read,stage EXPIRES` | Replace that publisher's grant atomically. The old token stops working immediately. |
+| `revoke-grant SITE publisher` | Stop that publisher without revoking the site. |
+| `suspend SITE` | Invalidate all grants and pending proofs for a verified site. |
+| `renew SITE` | Suspend, fence old grants and return a fresh challenge. Verify again before reissuing grants. |
+| `revoke SITE` | Permanently reserve the name and zone against reuse. |
+
+Use absolute UTC timestamps for VALID_UNTIL and EXPIRES. Set the first no
+later than the next ownership review or domain expiry. Remove the TXT record
+after verification. DNS failure, extra answers or late proof never grant
+authority. The CLI flags attest to **separate manual checks**. Examine prior
+use, sensitive routes, cookies and workers across the entire zone. Verify
+Cloudflare TLS, exact SNI and Host, blocked direct ingress and the shared
+listener without any per-site Docker changes. Reject ambiguous history.
+Monitor ownership outside the publication path. On transfer, loss of control
+or policy change suspend immediately. Expired control denies authorization
+even if the stored state still says verified. Never transfer an existing
+binding to another owner. Status, suspension and revocation work when disabled.
+
+### Publication boundary
+
+Only the local administrator manages registrations, grants and incidents.
+The publisher gets at most `read` for state and own receipts, `stage` for
+reserve/upload/cancel and `activate` for a verified switch. No user login,
+general uploads, arbitrary pinning, rollback, domain or configuration rights.
+A scope does not create an endpoint. Only the authorization primitive exists
+in this stage. Future workers must authorize again at each durable transition
+under the site lock with the original version and epoch. Never hold the
+transaction across network I/O.
+
+Read the secret once from protected stdout and write it directly to the
+deployment secret store. Do not retain output in logs, shell history,
+arguments, artifacts or a checkout. Only a protected post-merge deployment
+job can receive a token. Isolate that job from PRs and builds. The issuer
+must enforce this CI policy. A bearer token alone cannot attest to job
+provenance. Rotate immediately on uncertain disclosure.
+
+For isolated verification run `npm run test:hosting-registry` against a
+disposable PostgreSQL database and `bash bash/test-sites.sh` for the
+existing sites stack. Never use live credentials or domains in tests.
+
 ## Queue Boundaries
 
 - Queue module name is `static-site-generator`.

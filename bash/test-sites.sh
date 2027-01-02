@@ -135,6 +135,7 @@ import {Sequelize} from 'sequelize';
 import config from './app/modules/database/config.ts';
 import migration from './app/modules/staticSiteGenerator/migrations/20261228000000-independent-origin.cjs';
 import ownerMigration from './app/modules/staticSiteGenerator/migrations/20261228010000-owner-site.cjs';
+import hostingMigration from './app/modules/staticSiteGenerator/migrations/20270101010000-single-domain-registry.cjs';
 import managedMigration from './app/modules/staticSiteGenerator/migrations/20261228020000-managed-origin.cjs';
 const db = new Sequelize(config);
 const schema = db.getQueryInterface();
@@ -156,6 +157,8 @@ await managedMigration.down(schema);
 assert.deepEqual(await pins(), previous);
 await managedMigration.up(schema);
 await db.query('UPDATE "siteDomains" SET "independentOrigin"=false, "approvedOwnerCid"=NULL');
+await defaults();
+await hostingMigration.up(schema);
 await defaults();
 await db.close();
 JS
@@ -363,6 +366,14 @@ grep -qx ne "$directory/body"
 domain=second.test request 200 / -H "$condition"
 grep -qx two "$directory/body"
 domain=other.test request 421 /
+# A mixed registry must neither advertise nor serve an independent reservation.
+GEESOME_HOSTING_REGISTRY=1 GEESOME_HOSTING_RESERVED_ZONES=admin.test \
+    node --import tsx bash/hosting.ts request reserved.test 1 >/dev/null
+operator list >"$directory/legacy-list"
+if grep -q reserved.test "$directory/legacy-list" || operator revoke reserved.test >"$directory/out" 2>&1; then
+    exit 1
+fi
+domain=reserved.test request 421 /
 test "$(curl --noproxy '*' -s -o /dev/null -w '%{http_code}' -H 'Host: isolated.test' \
     -H 'X-Forwarded-Host: second.test' "http://127.0.0.1:$PORT/_sites/other.test/")" = 421
 domain=isolated.test:8080 request 200 /
