@@ -3,51 +3,51 @@
   "decisions": [
     {
       "id": "D1",
-      "status": "accepted",
-      "text": "An administrator enrolls a fresh dedicated domain after manual history and inherited-state review, a single-use expiring DNS TXT challenge and separate ingress verification. Use Cloudflare TLS, exact Host and SNI, a closed origin and one shared sites listener without per-site Docker changes.",
-      "rationale": "DNS control alone cannot establish browser isolation or prevent origin bypass. Source: direct owner approval of the recommended pilot choices D1–D8, recorded in #1831."
+      "status": "proposed",
+      "text": "Which trusted edge and one-time proof process can establish exclusive domain control?",
+      "rationale": "SNI, authority validation and ownership changes must be enforced before routing."
     },
     {
       "id": "D2",
-      "status": "accepted",
-      "text": "Issue a separate expiring, rotatable and revocable publication token for one site. Store only its verifier and bind owner, publisher, scopes and epoch. Expose it only to a trusted post-merge deployment job, never PRs or builds. No administrative authority.",
-      "rationale": "A publisher can eventually control one origin. A leaked or outdated grant must not confer other rights. Source: direct owner approval of the recommended pilot choices D1–D8, recorded in #1831."
+      "status": "proposed",
+      "text": "Choose publisher identity, grant expiry and rotation policy.",
+      "rationale": "A publisher controls first-party JavaScript on one origin. Rotation must fence old workers."
     },
     {
       "id": "D3",
-      "status": "accepted",
-      "text": "Allow static HTML, local JS, CSS and JSON, raster images, fonts and the documented service files. Require strict CSP, no SVG, inline code, service workers, external code or CDN caching.",
-      "rationale": "Constrain execution and prevent stale responses after withdrawal. Source: direct owner approval of the recommended pilot choices D1–D8, recorded in #1831."
+      "status": "proposed",
+      "text": "Which static asset types and script policies can the isolated viewer safely support?",
+      "rationale": "SVG and inline scripts require separate review. Shared viewer restrictions must remain intact."
     },
     {
       "id": "D4",
-      "status": "accepted",
-      "text": "Start with the admission limits in docs/plans/universal-static-hosting.md and measure before launch. Protect active, verified predecessor, asset-grace and reader roots. Refuse insufficient capacity and require manual retirement. No fixed three-copy rule.",
-      "rationale": "Reference lifetimes and recovery determine retention, independent of a fixed copy count. Source: direct owner approval of the recommended pilot choices D1–D8, recorded in #1831."
+      "status": "proposed",
+      "text": "Set measured archive, worker and storage limits, retention windows and replica budget.",
+      "rationale": "Unbounded staging and early retirement can exhaust capacity or break rollback."
     },
     {
       "id": "D5",
-      "status": "accepted",
-      "text": "Reserve rollback and incident actions for an administrator through the local CLI.",
-      "rationale": "Recovery must preserve newer generations and handle loss of a safe predecessor. Source: direct owner approval of the recommended pilot choices D1–D8, recorded in #1831."
+      "status": "proposed",
+      "text": "Choose the rollback actor and incident owner.",
+      "rationale": "Recovery must preserve newer generations and handle loss of a safe predecessor."
     },
     {
       "id": "D6",
-      "status": "accepted",
-      "text": "Use the HTTP protocol and defer the optional geesome-libs SDK.",
-      "rationale": "Protocol verification must not depend on a client release. Source: direct owner approval of the recommended pilot choices D1–D8, recorded in #1831."
+      "status": "proposed",
+      "text": "Should geesome-libs expose the publication operations as a typed SDK?",
+      "rationale": "The HTTP protocol must remain independently testable with bounded retries and cancellation."
     },
     {
       "id": "D7",
-      "status": "accepted",
-      "text": "Use one PostgreSQL registry. Reserve the entire registrable zone exclusively against all writers, including legacy bindings. Never fall through to another mode.",
-      "rationale": "Missing or ambiguous authority must not expose unrelated content or bypass suspension. Source: direct owner approval of the recommended pilot choices D1–D8, recorded in #1831."
+      "status": "proposed",
+      "text": "Which registry constraints and reader checks enforce a single routing authority for each host?",
+      "rationale": "A missing, revoked or ambiguous binding must fail closed. Falling through to another mode could expose unrelated content or bypass suspension."
     },
     {
       "id": "D8",
-      "status": "accepted",
-      "text": "Only an administrator can enable the feature through configuration. It defaults to off.",
-      "rationale": "A publisher grant and successful tests provide no launch authority. Source: direct owner approval of the recommended pilot choices D1–D8, recorded in #1831."
+      "status": "proposed",
+      "text": "Which operator role may enable the platform feature after validation?",
+      "rationale": "A synthetic test result cannot authorize public traffic. Keep enablement separate from publication grants and deny by default."
     }
   ]
 }
