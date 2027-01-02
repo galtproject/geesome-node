@@ -1,7 +1,7 @@
 {
   "title": "Implement the disabled independent hosting registry",
-  "source": "https://github.com/galtproject/geesome-node/issues/1833 and #1831. Owner approved D1–D8 and a single domain registry. After revert #1835 the owner confirmed intermediate schemas held no required data.",
-  "scope": "First platform stage only. Local administrator CLI, enrollment and access primitives, database exclusion and documented contracts. No upload, activation, public handlers, routing changes, infrastructure, production secrets or deployment. Extend siteDomains in place. Keep proofs and grants separately by site UUID. No compatibility migration for unpublished drafts of this PR. Apply directly to dev after #1835. Reject intermediate databases without changing them.",
+  "source": "https://github.com/galtproject/geesome-node/issues/1833 and #1831. Owner approved D1–D8 and a single domain registry. After revert #1835 the owner confirmed intermediate schemas held no required data. Owner subsequently requested exact hostname reservations and removal of tldts in #1834.",
+  "scope": "First platform stage only. Local administrator CLI, enrollment and access primitives, database exclusion and documented contracts. No upload, activation, public handlers, routing changes, infrastructure, production secrets or deployment. Extend siteDomains in place. Keep proofs and grants separately by site UUID. No compatibility migration for unpublished drafts of this PR. Apply directly to dev after #1835. Reject intermediate databases without changing them. Reserve only the canonical hostname, allowing independently enrolled parents, children and siblings.",
   "stages": [
     {
       "kind": "requirements",
@@ -20,8 +20,8 @@
           "refs": [
             "R2"
           ],
-          "text": "Implement hosting/R1 and R6 enrollment and enablement boundaries. Local administrators use a dedicated fresh registrable zone, one-time DNS proof, separate history and trusted ingress checks. Default off.",
-          "check": "Use synthetic DNS and isolated PostgreSQL. Reject invalid zones, expired, wrong and repeated proofs, absent attestation, disabled use, lost authority and domain recycling. No public traffic.",
+          "text": "Implement hosting/R1 and R6 enrollment and enablement boundaries. Local administrators use a dedicated fresh hostname, one-time DNS proof, separate history and trusted ingress checks. Default off.",
+          "check": "Use synthetic DNS and isolated PostgreSQL. Reject invalid hostnames, expired, wrong and repeated proofs, absent attestation, disabled use, lost authority and domain recycling. No public traffic.",
           "done": true
         },
         {
@@ -62,7 +62,7 @@
           ],
           "text": "Record pilot authority, update the graph and separate shipped and future responsibilities.",
           "check": "Review changes to the specification and run planning checks.",
-          "done": true
+          "done": false
         },
         {
           "refs": [
@@ -72,7 +72,7 @@
           ],
           "text": "Build the registry, migration, local operator boundary and offline regression fixtures.",
           "check": "Run against disposable PostgreSQL with synthetic challenges, independent sessions and revoked grants.",
-          "done": true
+          "done": false
         }
       ]
     },
@@ -91,7 +91,7 @@
           ],
           "text": "Verify on clean models and a populated legacy fixture. Inspect both affected and unaffected workflows.",
           "check": "Compare every requirement with reproducible results. Record limits. Require independent re-review after fixes.",
-          "done": true
+          "done": false
         }
       ]
     },
@@ -110,13 +110,13 @@
           ],
           "text": "Challenge the implementation, specification changes, all writer paths, concurrency and rollback.",
           "check": "Compare every requirement with reproducible results. Record limits. Require independent re-review after fixes.",
-          "done": true
+          "done": false
         }
       ]
     }
   ],
   "preReview": {
-    "base": "d7da14d8f761ce0ca0cd81d9b9fa0780e8b2934d",
+    "base": "6568c565c05f5885e4d482e3e20aeaf9eca75113",
     "verdict": "approved",
     "files": [
       {
@@ -151,7 +151,7 @@
       },
       {
         "path": "package.json",
-        "change": "Declare tldts already locked, registry CLI and focused tests",
+        "change": "Remove direct tldts requirement, retain CLI and focused tests",
         "check": "Frozen install and scripts"
       },
       {
@@ -166,12 +166,12 @@
       },
       {
         "path": "app/modules/staticSiteGenerator/migrations/20270101010000-single-domain-registry.cjs",
-        "change": "Extend siteDomains in place with one zone guard. Require the site foreign key after schema upgrade.",
+        "change": "Extend siteDomains in place with one identity guard. Require the site foreign key after schema upgrade.",
         "check": "Race both orders and test guarded down"
       },
       {
         "path": "check/databaseMigrationIntegrity.ts",
-        "change": "Check single registry, zone and site uniqueness, guards and details",
+        "change": "Check single registry, host and site uniqueness, guards and details",
         "check": "Run full migration audit"
       },
       {
@@ -198,6 +198,11 @@
         "path": "bash/test-sites.sh",
         "change": "Exercise real upgrade and public isolation",
         "check": "Run isolated dynamic sites script"
+      },
+      {
+        "path": "app/modules/staticSiteGenerator/specs/hosting.json",
+        "change": "Align R1 with exact-host D7",
+        "check": "Review independent hosts and conflict examples"
       }
     ],
     "risks": [
@@ -206,22 +211,12 @@
     "recommendations": [
       "Require fail-closed database enforcement, proof outside SQL locks and atomic rechecks, operator attestations and verifier-only credentials. Keep history and proposed later work intact.",
       "D1, D2, D7 and D8 gate this stage. Retain broader proposed refs on the epic and future verification stages for reverse impact. Document the trusted post-merge secret boundary and never pass tokens in argv or logs. Test one-time output and denial of administration.",
-      "Fail closed before migration and on missing triggers, stale proof after lock wait, and unsafe isolation. Guard downgrade even after revocation. Test legacy direct SQL rename, approval updates, delete and rebind, both conflict orders and unrelated suffix boundaries.",
+      "Fail closed before migration and on missing triggers, stale proof after lock wait, and conflicting names. Guard downgrade even after revocation. Test legacy direct SQL rename, approval updates, delete and rebind, both conflict orders and unrelated suffix boundaries.",
       "Renewal covers all earlier work. No mirror. Distinguish modes by site UUID and enforce mutually exclusive fields. Preserve existing reader joins and original CLI inserts. Protect details with a foreign key to the siteDomains UUID after ALTER. Test old DELETE, legacy rename, concurrent claims and migration ordering.",
-      "After the dev revert, the merge base and refreshed base trees match. Retain the single hosting-registry task. Only upgrade original siteDomains. Refuse an obsolete development mirror explicitly. Test fresh, populated, repeated, blocked and downgrade paths. No automatic reset of data."
+      "After the dev revert, the merge base and refreshed base trees match. Retain the single hosting-registry task. Only upgrade original siteDomains. Refuse an obsolete development mirror explicitly. Test fresh, populated, repeated, blocked and downgrade paths. No automatic reset of data.",
+      "Use the existing domain primary key across both writers. Keep only the identity update guard. Remove suffix logic, zone locks and direct dependency. Test exact duplicates, independent revocation, expired replacement, reserved host names and both race orders."
     ],
     "prBase": "c703fc8bda8f2491d80bdfb8557dd64413e905a8"
   },
-  "postReview": {
-    "plan": "bb7e40f10921f89b39ed8f54e2900562a6e4ae87",
-    "commit": "b7b2860a0c2306430a0e986a22e65e13846f8d8c",
-    "verdict": "approved",
-    "evidence": {
-      "R1": "Compared both specification reviews and the complete PR scope after #1835 with the original owner direction. D1–D8 apply only to the pilot. Registry context uses D1, D2, D7 and D8. D7 impact includes this stage. Wider requirements remain proposed.",
-      "R2": "Eight registry scenarios passed on PostgreSQL 17 and fresh Docker PostgreSQL 14. Checked disabled enrollment, known owner, dedicated zones, manual attestations, synthetic TXT, ambiguous, expired and replayed proofs and suspension. No live DNS or ingress operations.",
-      "R3": "One migration extends siteDomains. PostgreSQL 17 sync and migrations on the original populated schema preserved a pin and independent flag. Integrity audit 305 passed, 0 failed, 14 optional skips. Tested migration before and after sync, obsolete schema refusal without data removal, guarded down, both SQL race orders and missing trigger. Restricted role could manage legacy bindings but could neither read proofs nor delete a revoked reservation.",
-      "R4": "Verifier-only token and one-time output checks passed. Exercised site, owner, publisher, scope, epoch, rotation, expiry and revocation. Tested queued authorization under read committed and rollback on expiry during SQL. CI secret isolation belongs to the operator.",
-      "R5": "Independent reviews approved the renewed 16-path scope. Original dev and renewed base trees match. bash bash/test-sites.sh passed, including filtered CLI and HTTP 421 isolation. Planning 8/8 and inventories passed. Additional TypeScript check matched nine baseline diagnostics. Prior full Docker run reported failures outside registry tests. Current targeted Docker and CLI results are recorded separately in the PR."
-    }
-  }
+  "postReview": null
 }
