@@ -110,7 +110,7 @@
           ],
           "text": "Challenge the implementation, specification changes, all writer paths, concurrency and rollback.",
           "check": "Compare every requirement with reproducible results. Record limits. Require independent re-review after fixes.",
-          "done": false
+          "done": true
         }
       ]
     }
@@ -212,5 +212,16 @@
     ],
     "prBase": "c703fc8bda8f2491d80bdfb8557dd64413e905a8"
   },
-  "postReview": null
+  "postReview": {
+    "plan": "bb7e40f10921f89b39ed8f54e2900562a6e4ae87",
+    "commit": "b7b2860a0c2306430a0e986a22e65e13846f8d8c",
+    "verdict": "approved",
+    "evidence": {
+      "R1": "Compared both specification reviews and the complete PR scope after #1835 with the original owner direction. D1–D8 apply only to the pilot. Registry context uses D1, D2, D7 and D8. D7 impact includes this stage. Wider requirements remain proposed.",
+      "R2": "Eight registry scenarios passed on PostgreSQL 17 and fresh Docker PostgreSQL 14. Checked disabled enrollment, known owner, dedicated zones, manual attestations, synthetic TXT, ambiguous, expired and replayed proofs and suspension. No live DNS or ingress operations.",
+      "R3": "One migration extends siteDomains. PostgreSQL 17 sync and migrations on the original populated schema preserved a pin and independent flag. Integrity audit 305 passed, 0 failed, 14 optional skips. Tested migration before and after sync, obsolete schema refusal without data removal, guarded down, both SQL race orders and missing trigger. Restricted role could manage legacy bindings but could neither read proofs nor delete a revoked reservation.",
+      "R4": "Verifier-only token and one-time output checks passed. Exercised site, owner, publisher, scope, epoch, rotation, expiry and revocation. Tested queued authorization under read committed and rollback on expiry during SQL. CI secret isolation belongs to the operator.",
+      "R5": "Independent reviews approved the renewed 16-path scope. Original dev and renewed base trees match. bash bash/test-sites.sh passed, including filtered CLI and HTTP 421 isolation. Planning 8/8 and inventories passed. Additional TypeScript check matched nine baseline diagnostics. Prior full Docker run reported failures outside registry tests. Current targeted Docker and CLI results are recorded separately in the PR."
+    }
+  }
 }
